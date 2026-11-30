@@ -643,6 +643,28 @@ A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
 
+## Upgrading to 3.4
+
+From 3.3.1. Nothing is removed; with a server that saves no questions the
+window is 3.3.1's, except that every turn now says `"replaysQuestions": true`.
+
+- A question the assistant asked (`ask_user`) can be drawn again after a
+  reload, in another tab, or after switching conversations mid-turn. A
+  server that saves it returns it from the transcript read as a
+  `{ kind: "question", messageId, payload }` artifact (BACKEND.md, "A
+  question that outlives its stream"). `buildThreadReplay` turns it into a
+  new item, `{ kind: "question", questionId, prompt, context?, options?,
+  multi?, critical?, answered }` (type `ReplayQuestionItem`): a live card
+  while nothing has answered it, the answered card showing the prompt once
+  the person's next message follows it. A card already on screen with the
+  same `questionId` stays as it is (picks, focus, typed text). A host that
+  switches over `LoadedThreadItem` kinds should add the case.
+- The window replays questions and says so: each turn's body carries
+  `"replaysQuestions": true`, and a host that builds its own transcript read
+  should add `REPLAYS_QUESTIONS_QUERY` (`replaysQuestions=1`) to the read's
+  query beside `parts=1`, so a server can hold question artifacts back from
+  older windows. No new words: the cards use the labels they used before.
+
 ## Upgrading to 3.3.1
 
 From 3.3.0. Nothing is removed; a host that passes nothing new gets 3.3.0's

@@ -295,9 +295,11 @@ export function createSiteChatPreview(opts: {
 import {
   buildThreadReplay,
   endsWithQuestion,
+  settleQuestions,
   type LoadedThreadItem,
   type ReplayMessageItem,
   type ReplayProposalItem,
+  type ReplayQuestionItem,
 } from "./replay";
 import { startMarkMotion, type MarkMotionHandle } from "./mark-motion";
 
@@ -2775,8 +2777,8 @@ export function createAiChatWidget(
     items: LoadedThreadItem[],
     tid: string | undefined = threadId
   ): void {
-    // A `question` card is NOT persisted server-side (unlike a data widget),
-    // and this re-render runs at the END of every turn — which is
+    // A `question` card may not be persisted server-side (an older api keeps
+    // none), and this re-render runs at the END of every turn — which is
     // exactly when `ask_user` has just drawn one. Rebuilding purely from the
     // transcript would erase the decision the assistant is waiting on: the card
     // flashed in and vanished a moment later, so ask_user was dead on the
@@ -2786,14 +2788,29 @@ export function createAiChatWidget(
     // transcript by now, and keeping the card would print the same decision
     // twice. Only for the thread already on screen: switching conversations must
     // not drag another one's question along. Same semantics as the React panel.
-    const carriedQuestions =
-      tid === threadId
-        ? Array.from(
-            log.querySelectorAll<HTMLElement>(
-              `.${PREFIX}-question:not(.${PREFIX}-question-done)`
-            )
-          )
-        : [];
+    //
+    // Keyed by `questionId`: a server that keeps questions returns this very
+    // one, and the card on screen goes in its place (its picks, focus and typed
+    // text with it) instead of a second card drawn from the row.
+    const carriedQuestions = new Map<string, HTMLElement>();
+    const carriedUnkeyed: HTMLElement[] = [];
+    if (tid === threadId) {
+      for (const node of Array.from(
+        log.querySelectorAll<HTMLElement>(
+          `.${PREFIX}-question:not(.${PREFIX}-question-done)`
+        )
+      )) {
+        const id = node.dataset.questionId;
+        if (id && !carriedQuestions.has(id)) carriedQuestions.set(id, node);
+        else carriedUnkeyed.push(node);
+      }
+    }
+    // What had focus inside a carried card: detaching it drops the focus.
+    const focused =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.closest(`.${PREFIX}-question`)
+        ? document.activeElement
+        : null;
     // PROPOSAL CARDS SURVIVE THE WIPE TOO (#503), keyed by the server's id so
     // the transcript can put each one back where it belongs. It has to be the
     // SAME node: a card someone is filling in, or one whose Apply is in flight,
@@ -2817,7 +2834,9 @@ export function createAiChatWidget(
     log.innerHTML = "";
     history.length = 0;
     for (const it of items) {
-      if ("kind" in it && it.kind === "proposal") {
+      if ("kind" in it && it.kind === "question") {
+        renderReplayedQuestion(it, carriedQuestions);
+      } else if ("kind" in it && it.kind === "proposal") {
         renderReplayedProposal(it, carriedProposals);
       } else if ("kind" in it && it.kind === "widget") {
         renderServerWidget(
@@ -2867,7 +2886,10 @@ export function createAiChatWidget(
     // The transcript we just drew is the finished record; anything this thread
     // started that is STILL running goes back underneath it, live — and so does
     // the question the assistant is still blocked on.
-    for (const q of carriedQuestions) log.appendChild(q);
+    for (const q of carriedQuestions.values()) log.appendChild(q);
+    for (const q of carriedUnkeyed) log.appendChild(q);
+    if (focused && focused.isConnected && document.activeElement !== focused)
+      focused.focus({ preventScroll: true });
     // Undecided cards the transcript did not include (their turn is still
     // being written, or their save failed) go back at the end, still live. An
     // applied one it did not include is dropped: its outcome was shown, and
@@ -2878,6 +2900,28 @@ export function createAiChatWidget(
     for (const node of carriedUnsaved) log.appendChild(node);
     reattachTrackedJobs(tid);
     scrollDown(true);
+  }
+
+  /**
+   * One saved question, replayed: the card already on screen if there is one
+   * and nothing has answered it, else the answered card, else a live card
+   * that answers exactly as the streamed one does (it is the same card).
+   */
+  function renderReplayedQuestion(
+    it: ReplayQuestionItem,
+    onScreen: Map<string, HTMLElement>
+  ): void {
+    const node = onScreen.get(it.questionId);
+    if (node) {
+      onScreen.delete(it.questionId);
+      // Answered elsewhere (another tab): the live card would invite a second
+      // answer, so the transcript's answered card replaces it.
+      if (!it.answered) {
+        log.appendChild(node);
+        return;
+      }
+    }
+    renderQuestion(it);
   }
 
   /**
@@ -3305,15 +3349,17 @@ export function createAiChatWidget(
       endsWithQuestion(items, f.content)
     )
       return items;
+    // A saved question ends the turn that asked it (`ask_user` ends the
+    // turn), so the message being sent comes after it, and answers it.
     let lastMsg = -1;
     items.forEach((it, i) => {
-      if ("role" in it) lastMsg = i;
+      if ("role" in it || it.kind === "question") lastMsg = i;
     });
-    return [
+    return settleQuestions([
       ...items.slice(0, lastMsg + 1),
       { role: "user", content: f.content },
       ...items.slice(lastMsg + 1),
-    ];
+    ]);
   }
 
   // Smooth auto-scroll: stay pinned to the newest message ONLY while the user is

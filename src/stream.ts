@@ -823,6 +823,10 @@ export function createTurnStream(ctx: TurnStreamContext) {
           // This window draws `part` frames (sgiant-platform#701). Without
           // it the api sends each part as its tag in the text, as before.
           partsVersion: PARTS_VERSION,
+          // This window draws a saved `question` artifact again (a reload,
+          // another tab, a thread switched away from mid-turn). The transcript
+          // read says the same with `?replaysQuestions=1`.
+          replaysQuestions: true,
         }),
       }).catch(stopEnds);
       // What this status proves about the api, for the launcher's offline state

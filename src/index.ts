@@ -32,7 +32,12 @@ export type {
 
 // A saved conversation, replayed into the window: the server payload in,
 // render items out.
-export { buildThreadReplay, type LoadedThreadItem } from "./replay";
+export {
+  buildThreadReplay,
+  REPLAYS_QUESTIONS_QUERY,
+  type LoadedThreadItem,
+  type ReplayQuestionItem,
+} from "./replay";
 
 // The host protocol: the page context a host sends with a turn, its page
 // manifest, and the handler for the actions the model names. The widget runs

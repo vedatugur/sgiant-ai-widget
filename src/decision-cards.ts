@@ -112,6 +112,8 @@ export interface DecisionCards {
     options?: Array<{ id: string; label: string; description?: string }>;
     multi?: boolean;
     critical?: boolean;
+    /** Replayed after the person's answer: the prompt, read-only. */
+    answered?: boolean;
   }) => void;
   renderProposal: (
     name: string,
@@ -222,8 +224,12 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
     options?: Array<{ id: string; label: string; description?: string }>;
     multi?: boolean;
     critical?: boolean;
+    answered?: boolean;
   }): void {
     const wrap = el("div", `${PREFIX}-question`);
+    // What a reload matches a saved question to (renderThreadItems): the card
+    // on screen is kept, not drawn a second time.
+    wrap.dataset.questionId = q.questionId;
     if (q.critical) wrap.classList.add(`${PREFIX}-question-critical`);
 
     const title = el("div", `${PREFIX}-question-title`);
@@ -234,6 +240,15 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
       const ctx = el("div", `${PREFIX}-question-ctx`);
       ctx.textContent = q.context;
       wrap.appendChild(ctx);
+    }
+
+    // A REPLAYED question the person already answered: what was asked, in
+    // the answered card's look, with nothing to press. The answer is the
+    // person's message right after it.
+    if (q.answered) {
+      wrap.classList.add(`${PREFIX}-question-done`);
+      ctx.log.appendChild(wrap);
+      return;
     }
 
     const answered = (summary: string): void => {

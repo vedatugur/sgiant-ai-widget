@@ -29,7 +29,8 @@ authorization: Bearer <token>        # only when `token` / `getToken` is set
   "attachments": ["mediaId", …],             // only if files were attached
   "parentId": "…",                           // only when editing/branching
   "regenerate": true,                        // only when re-running a turn
-  "partsVersion": 1                          // always: this window reads `part` frames
+  "partsVersion": 1,                         // always: this window reads `part` frames
+  "replaysQuestions": true                   // always: this window draws a saved `question` again
 }
 ```
 
@@ -203,6 +204,35 @@ and apply the write (where the draft is, the call Apply should make). The
 widget reads nothing inside it; it hands it to `proposalSummary` and
 `onApplyProposal` with the `proposalId` (README, "Phrasing a proposal card").
 Save the same value in the payload above and a replayed card gets it too.
+
+### A question that outlives its stream
+
+A `question` frame draws its card only while the turn is live on the
+conversation on screen. A reload, another tab, or switching conversations
+while the turn runs loses it, and the reply goes on to say "pick one above".
+To keep it:
+
+1. **Save the question** when you stream the frame.
+2. **Return it from your transcript read** as an artifact
+   `{ kind: "question", messageId, createdAt, payload: { questionId, prompt,
+   context?, options?, multi?, critical? } }`, the payload exactly as the
+   frame carried it. `messageId` is the turn's own message: the person's
+   message that started it, or the reply that asked. `buildThreadReplay`
+   draws it after that turn's reply: as the same answerable card while no
+   message of the person's follows it on the active branch, and read-only,
+   showing the prompt, once one does (the answer is that next message).
+   A card already on screen with the same `questionId` is kept, not drawn
+   twice.
+3. **Send question artifacts only to a window that says it replays them.**
+   Every turn carries `"replaysQuestions": true`; a host's transcript read
+   adds `replaysQuestions=1` to its query (exported as
+   `REPLAYS_QUESTIONS_QUERY`), as it adds `parts=1`. A window before 3.4.0
+   says neither and skips the artifact kind anyway.
+
+Answering a replayed card sends exactly what answering the live card sends:
+the chosen labels (or the typed text) as the next turn's `content`, and
+`onAnswer({ questionId, optionIds, text })`. Skip all of this and questions
+work exactly as they always have.
 
 ### When an apply is refused
 

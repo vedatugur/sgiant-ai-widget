@@ -63,7 +63,41 @@ export type LoadedThreadItem =
       /** Credits they cost; null when nothing was charged. */
       credits: number | null;
     }
-  | ReplayProposalItem;
+  | ReplayProposalItem
+  | ReplayQuestionItem;
+
+/**
+ * A QUESTION THE ASSISTANT ASKED (`ask_user`), replayed from the thread.
+ *
+ * A `question` frame used to exist only in the live stream: a reload, another
+ * tab, or switching conversations while the turn ran lost it, and the reply
+ * that said "pick one above" pointed at nothing. A server that keeps each
+ * question returns it as an artifact `{ kind: "question", messageId,
+ * payload }`, the payload exactly as the live frame carried it. It is drawn
+ * as the same answerable card while nothing has answered it, and read-only
+ * once a message of the person's follows it on the branch on screen (the
+ * answer IS that message: a question is answered by the next turn).
+ */
+export interface ReplayQuestionItem {
+  kind: "question";
+  /** The frame's id: what the card is matched by, and what `onAnswer` echoes. */
+  questionId: string;
+  prompt: string;
+  context?: string;
+  options?: Array<{ id: string; label: string; description?: string }>;
+  multi?: boolean;
+  critical?: boolean;
+  /** A message of the person's follows it on the active path. */
+  answered: boolean;
+}
+
+/**
+ * What a window that replays questions adds to its transcript read's query
+ * (the read's `?parts=1` is the same kind of flag). The turn says the same
+ * with `replaysQuestions: true` in its body. A server may hold question
+ * artifacts back from a read without it: an older window would not draw them.
+ */
+export const REPLAYS_QUESTIONS_QUERY = "replaysQuestions=1";
 
 /**
  * A write the assistant PROPOSED, replayed from the thread (sgiant-platform#503).
@@ -201,6 +235,27 @@ const said = (content: unknown): content is string =>
  * `buildThreadReplay`'s `items`.
  */
 const RANK = { question: 0, step: 1, reply: 2, decision: 3 } as const;
+
+/**
+ * Decide, for every replayed question, whether it has been answered: a
+ * message of the person's comes after it in the list. Run on the list as it
+ * will be drawn, so a question the person answered from this window a moment
+ * before a reload (their answer added back by the window, not saved yet)
+ * counts as answered too. Returns a new list; the items it changes are copies.
+ */
+export function settleQuestions(items: LoadedThreadItem[]): LoadedThreadItem[] {
+  let userAfter = false;
+  const out = items.slice();
+  for (let i = out.length - 1; i >= 0; i--) {
+    const it = out[i]!;
+    if ("role" in it) {
+      if (it.role === "user") userAfter = true;
+    } else if (it.kind === "question" && it.answered !== userAfter) {
+      out[i] = { ...it, answered: userAfter };
+    }
+  }
+  return out;
+}
 
 /**
  * Map a thread's messages + artifacts (the `/ai/threads/:id/messages` response)
@@ -411,7 +466,23 @@ export function buildThreadReplay(payload: {
     // Branch-scoped artifacts (tied to a message) only belong to the active
     // branch; artifacts with no messageId are thread-wide and always stay.
     if (activeSet && a.messageId && !activeSet.has(a.messageId)) continue;
-    if (a.kind === "proposal") {
+    if (a.kind === "question") {
+      const item = questionItem(a.payload);
+      if (!item) continue;
+      // Where the live card was: after the words of the turn that asked it.
+      // A `messageId` naming that turn's reply places it under the reply
+      // itself, whenever the server saved it; one naming the turn's question
+      // (or none) is placed as a step or a proposal is.
+      const own = a.messageId ? byId.get(a.messageId) : undefined;
+      if (own && own.role === "assistant") {
+        items.push({
+          t: own.createdAt ?? a.createdAt ?? "",
+          rank: RANK.decision,
+          t2: a.createdAt ?? "",
+          item,
+        });
+      } else byTurn(a, RANK.decision, item);
+    } else if (a.kind === "proposal") {
       const item = proposalItem(a);
       if (!item) continue;
       // After the reply: the explanation, then the decision.
@@ -481,7 +552,40 @@ export function buildThreadReplay(payload: {
     (x, y) =>
       x.t.localeCompare(y.t) || x.rank - y.rank || x.t2.localeCompare(y.t2)
   );
-  return items.map((s) => s.item);
+  return settleQuestions(items.map((s) => s.item));
+}
+
+/** A saved question artifact's payload as a replay item, or null when it has
+ *  nothing to draw or answer by: no `questionId` or no `prompt`, which a live
+ *  frame needs too. Options that are not `{ id, label }` are dropped. */
+function questionItem(payload: unknown): ReplayQuestionItem | null {
+  const p = (payload ?? {}) as Record<string, unknown>;
+  const str = (v: unknown): string | undefined =>
+    typeof v === "string" && v ? v : undefined;
+  const questionId = str(p.questionId);
+  const prompt = str(p.prompt);
+  if (!questionId || !prompt) return null;
+  const options = Array.isArray(p.options)
+    ? p.options.flatMap((o) => {
+        const r = (o ?? {}) as Record<string, unknown>;
+        const id = str(r.id);
+        const label = str(r.label);
+        if (!id || !label) return [];
+        const description = str(r.description);
+        return [{ id, label, ...(description ? { description } : {}) }];
+      })
+    : [];
+  const context = str(p.context);
+  return {
+    kind: "question",
+    questionId,
+    prompt,
+    ...(context ? { context } : {}),
+    ...(options.length ? { options } : {}),
+    ...(p.multi === true ? { multi: true } : {}),
+    ...(p.critical === true ? { critical: true } : {}),
+    answered: false,
+  };
 }
 
 /** A persisted proposal artifact as a replay item, or null when it has nothing
