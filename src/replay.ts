@@ -472,7 +472,10 @@ export function buildThreadReplay(payload: {
       // Where the live card was: after the words of the turn that asked it.
       // A `messageId` naming that turn's reply places it under the reply
       // itself, whenever the server saved it; one naming the turn's question
-      // (or none) is placed as a step or a proposal is.
+      // (or none) is placed as a step or a proposal is. A turn that saved no
+      // reply (its stream ended without `done`) names the PERSON's message:
+      // byTurn then puts the question right after that message, never above
+      // it, and it is answered only by a later message of theirs.
       const own = a.messageId ? byId.get(a.messageId) : undefined;
       if (own && own.role === "assistant") {
         items.push({

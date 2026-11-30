@@ -153,6 +153,41 @@ test("a question on another branch is not drawn; a regenerated branch has no ans
   ]);
 });
 
+test("a turn that saved no reply: the question names the person's message and sits right after it, open", () => {
+  // Turn 2 asked and its stream ended without a reply being saved. The api
+  // then sets messageId to the PERSON's message.
+  const base = [
+    msg("u1", "user", "10:00:00", null),
+    msg("a1", "assistant", "10:00:20", "u1"),
+    msg("u2", "user", "10:01:00", "a1", "Book it"),
+  ];
+  for (const at of ["10:01:10", "10:00:50"]) {
+    // Saved after the person's message, or (clock skew, or the message saved
+    // at the turn's end) before it: either way after it, never under a1.
+    const items = buildThreadReplay({
+      messages: base,
+      artifacts: [{ ...question(at, "u2"), status: "proposed" }],
+      activePath: ["u1", "a1", "u2"],
+    });
+    assert.deepEqual(shape(items), ["u1", "a1", "u2", "question:q1:open"], at);
+  }
+});
+
+test("a turn that saved no reply: its question is answered only when a LATER message of the person's follows", () => {
+  const items = buildThreadReplay({
+    messages: [
+      msg("u1", "user", "10:00:00", null),
+      msg("a1", "assistant", "10:00:20", "u1"),
+      msg("u2", "user", "10:01:00", "a1", "Book it"),
+      msg("u3", "user", "10:02:00", "u2", "6-7 December"),
+      msg("a3", "assistant", "10:02:20", "u3"),
+    ],
+    artifacts: [{ ...question("10:01:10", "u2"), status: "proposed" }],
+    activePath: ["u1", "a1", "u2", "u3", "a3"],
+  });
+  assert.deepEqual(shape(items), ["u1", "a1", "u2", "question:q1:answered", "u3", "a3"]);
+});
+
 test("a saved question without an id or a prompt is not drawn, and bad options are dropped", () => {
   const items = buildThreadReplay({
     messages: [msg("u1", "user", "10:00:00", null), msg("a1", "assistant", "10:00:20", "u1")],
