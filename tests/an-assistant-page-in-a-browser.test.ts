@@ -220,6 +220,7 @@ for (const [w, h, mobile] of [[375, 812, true], [1280, 800, false]] as const)
               log: document.querySelector(".${P}-log").getAttribute("role"),
               small,
               focused: document.activeElement === document.querySelector(".${P}-input"),
+              fine: matchMedia("(pointer:fine)").matches,
             };
           })()`);
           assert.equal(look.dark, scheme === "dark");
@@ -231,8 +232,10 @@ for (const [w, h, mobile] of [[375, 812, true], [1280, 800, false]] as const)
           assert.equal(look.h1, "Örnek Koy Otel");
           assert.equal(look.log, "log");
           assert.deepEqual(look.small, []);
-          // The box is focused with a mouse, never on a touch screen.
-          assert.equal(look.focused, !mobile);
+          // The box is focused with a mouse, never on a touch screen. Asked
+          // of the browser: a headless one on a CI runner reports no mouse.
+          assert.equal(look.focused, look.fine);
+          if (mobile) assert.equal(look.fine, false);
           // A conversation: still no sideways scroll, the box still in sight.
           await ask(page, "x".repeat(300));
           const after = await page.evaluate<any>(`({ overflow: document.documentElement.scrollWidth - innerWidth, box: document.querySelector(".${P}-input").getBoundingClientRect().bottom <= innerHeight })`);
