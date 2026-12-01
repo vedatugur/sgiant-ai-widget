@@ -32,8 +32,11 @@ import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
 import { injectPageStyles } from "./page-styles";
 import { PREFIX } from "./prefix";
-import { readItem, writeItem } from "./storage";
+import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
+import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, stayOfAnswers } from "./availability";
+import { availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
+import { bookingExtras } from "./booking-fields";
 
 /** What the visitor is seeing, for a page that wants to follow along. */
 export type SitePageState =
@@ -92,16 +95,15 @@ const BRAND = "Sleeping Giant";
 const PAGE_BG = { light: "#ffffff", dark: "#111317" } as const;
 
 /**
- * PARTS A PAGE DRAWS ITSELF: NONE YET. The seam for phase 2, where the
- * server will draw an availability card and a booking-request form in the
- * conversation (`seams_for_later` in the contract). A part named here is
- * drawn by its renderer whether or not the window's parts dictionary knows
- * it; the column gives it the full width.
+ * PARTS A PAGE DRAWS ITSELF (3.6.0): the availability card,
+ * `[[availability:{"id":…}]]` (channel-calendar.yaml `stage_d`). A part
+ * named here is drawn by its renderer whether or not the window's parts
+ * dictionary knows it, live and again from a kept conversation; the column
+ * gives it the full width. Its renderer needs the page (its api, its
+ * visitor pass, its language), so each page builds its own; the names are
+ * fixed here.
  */
-const PAGE_PARTS: Record<
-  string,
-  (host: HTMLElement, spec: unknown) => (() => void) | void
-> = {};
+export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG];
 
 /** Codes of a refusal that is not "we are busy". */
 const NOT_BUSY = new Set([
@@ -517,6 +519,49 @@ function build(
       log.scrollTop = controls.hasUserMessage() ? log.scrollHeight : 0;
     };
 
+    // ── The availability card and the booking request (3.6.0) ────────────
+    // The hotel's zone, as the last card said it: the booking request's
+    // "today" follows it (the contract's default until a card is seen).
+    let hotelZone = DEFAULT_TIME_ZONE;
+    const cardCtx: CardContext = {
+      api,
+      siteKey: page.siteKey,
+      lang: page.language,
+      words: pack.booking,
+      checkIn: pack.window.siteFormCheckIn,
+      checkOut: pack.window.siteFormCheckOut,
+      tryAgain: pack.window.tryAgain,
+      cancel: pack.window.cancel,
+      threadId: () => controls?.threadId() ?? null,
+      async passBody(fresh) {
+        if (!pass) return {};
+        const p = await pass.get(fresh);
+        return p ? { visitorPass: p } : {};
+      },
+      openForm: (formId, prefill, roomId) =>
+        controls ? controls.openForm(formId, prefill, roomId) : Promise.resolve("failed"),
+      scrollDown: () => controls?.scrollDown(),
+      memoryKey: o.preview
+        ? null
+        : page.keepConversation === "device"
+          ? `aiw:avail:${page.siteKey}`
+          : tabKey(`aiw:avail:${page.siteKey}`),
+      onTimeZone: (tz) => {
+        hotelZone = tz;
+      },
+    };
+    const parts: Record<string, (host: HTMLElement, spec: unknown) => (() => void) | void> = {
+      [AVAILABILITY_TAG]: availabilityPart(cardCtx),
+    };
+    /** A check the page runs itself, drawn as a new card under the form. */
+    const checkStay = (stay: { checkIn: string; checkOut: string; adults: number; childrenAges: number[] }) => {
+      if (!controls) return;
+      const host = node("div", "widget custom");
+      controls.log.append(host);
+      checkIntoHost(host, cardCtx, stay);
+      controls.scrollDown(true);
+    };
+
     const busyAfter = (card: HTMLElement): void => {
       const c = contactBlock(page.contact, w, w.busyContact);
       if (c) card.append(c);
@@ -583,7 +628,27 @@ function build(
         return p ? { visitorPass: p } : {};
       },
       onForm: (kind) => setState(kind === "open" ? "form" : "submitted"),
-      partNames: new Set(Object.keys(PAGE_PARTS)),
+      partNames: new Set(PAGE_PART_NAMES),
+      formExtras(def) {
+        if (def.kind !== "booking_request") return null;
+        return bookingExtras(
+          def,
+          {
+            lang: page.language,
+            words: pack.booking,
+            checkIn: pack.window.siteFormCheckIn,
+            checkOut: pack.window.siteFormCheckOut,
+            timeZone: () => hotelZone,
+          },
+          {
+            label: pack.booking.checkAgain,
+            run(answers) {
+              const stay = stayOfAnswers(def.fields, answers);
+              if (stay) checkStay(stay);
+            },
+          }
+        );
+      },
       mount(c) {
         controls = c;
         panelEl = c.panel;
@@ -633,7 +698,7 @@ function build(
       // backgrounds: the contrast guard. Its fills keep the accent itself,
       // with a foreground chosen to read on it.
       theme: { "accent-ink-light": inkLight, "accent-ink-dark": inkDark },
-      renderers: PAGE_PARTS,
+      renderers: parts,
     };
     attachPage(chatOpts, hooks);
     // What another site's key left in this tab could never be shown again.

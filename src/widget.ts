@@ -130,11 +130,13 @@ import { pageOf } from "./page-hooks";
 import {
   buildSiteForm,
   parseSiteFormDirective,
+  prefillSiteForm,
   readSiteForms,
   siteFormAddresses,
   type SiteFormDirective,
   type SiteFormOutcome,
 } from "./site-form";
+import { BOOKING_REFUSALS, roomOptionFor } from "./availability";
 
 /**
  * The assistant on a visitor's page: see `./site-chat`.
@@ -2722,12 +2724,39 @@ export function createAiChatWidget(
   // Append a complete assistant message rendered as markdown (history restore,
   // greeting, "no response"). The streaming path stays plain until finalize.
   function addAssistantMessage(text: string): HTMLElement {
+    // A PART AN ASSISTANT PAGE DRAWS ITSELF (3.6.0: the availability card)
+    // is drawn again from a kept conversation, by its own renderer, in a
+    // host marked as a replay: it reads its card again and says whether
+    // that is still current. Only on a page; every other window is as it
+    // was.
+    const replayParts: Array<{ tag: string; spec: unknown }> = [];
+    if (page)
+      for (const tag of page.partNames) {
+        if (!customRenderers[tag]) continue;
+        for (let i = 0; i < 4; i++) {
+          const d = parseJsonDirective<unknown>(text, tag);
+          if (!d) break;
+          text = d.stripped;
+          replayParts.push({ tag, spec: d.spec });
+        }
+      }
     // Replay: render clean prose (directives the live turn already handled are
     // stripped) + an inert note per directive — never raw [[…]] code.
     const { clean, notes, navs, uis, widgets, components } =
       stripDirectivesForReplay(text);
     const bubble = addMsg(log, "assistant", "");
     applyAssistantRich(bubble, clean);
+    for (const part of replayParts) {
+      const host = el("div", `${PREFIX}-widget ${PREFIX}-custom`);
+      host.setAttribute("data-replay", "");
+      log.appendChild(host);
+      try {
+        const dispose = customRenderers[part.tag]!(host, part.spec);
+        if (dispose) richDisposers.push(dispose);
+      } catch {
+        host.remove();
+      }
+    }
     for (const n of notes) {
       const note = el("div", `${PREFIX}-replay-note`);
       note.textContent = n;
@@ -5026,12 +5055,17 @@ export function createAiChatWidget(
    * the id is not one of them, the read fails, or there is no conversation
    * to send it from.
    */
-  async function openSiteForm(spec: SiteFormDirective): Promise<void> {
+  async function openSiteForm(
+    spec: SiteFormDirective,
+    /** From a page's card: the room the guest chose (a room type id). */
+    room?: { ref: string }
+  ): Promise<"opened" | "sent" | "failed"> {
     const sf = opts.siteForms;
     const from = threadId;
     // One form per conversation: once one was sent from it, none is drawn
     // again (the api would refuse it, and "try again" could never succeed).
-    if (!sf || !from || siteFormSentFrom.has(from)) return;
+    if (from && siteFormSentFrom.has(from)) return "sent";
+    if (!sf || !from) return "failed";
     let list: ReturnType<typeof readSiteForms> = null;
     try {
       const res = await fetch(
@@ -5043,18 +5077,37 @@ export function createAiChatWidget(
       list = null;
     }
     const def = list?.forms.find((f) => f.id === spec.id);
-    if (!list || !def) return;
+    if (!list || !def) return "failed";
+    let prefill = spec.prefill;
+    if (room) {
+      const field = def.fields.find((f) => f.role === "room_type");
+      const shown = field ? roomOptionFor(field, room.ref) : undefined;
+      if (field && shown !== undefined) prefill = { ...prefill, [field.id]: shown };
+    }
+    // The same form already open and not sent (a second "Request this
+    // room"): the new stay and room go into it, and what was typed stays.
+    const openNow = openSiteForms.get(def.id);
+    if (page && openNow?.isConnected && prefillSiteForm(openNow, prefill)) {
+      openNow.scrollIntoView?.({ block: "nearest" });
+      openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
+      page.onForm("open");
+      return "opened";
+    }
     // On an assistant page: the consent sentence in the page's language, and
-    // that language sent with it (the api checks the two together).
+    // that language sent with it (the api checks the two together). A
+    // booking request has its own sentences (they name the reservation
+    // system); the api checks against those.
+    const sentences = def.consent ?? list.consent;
     const consent = page
-      ? page.consentFor(list.consent)
+      ? page.consentFor(sentences)
       : {
-          text: own === WIDGET_LABELS_TR ? list.consent.tr : list.consent.en,
+          text: own === WIDGET_LABELS_TR ? sentences.tr : sentences.en,
           language: null,
         };
     const node = buildSiteForm({
       def,
-      prefill: spec.prefill,
+      prefill,
+      extras: page?.formExtras?.(def) ?? null,
       consentText: consent.text,
       privacyUrl: list.privacyUrl,
       words: {
@@ -5103,6 +5156,7 @@ export function createAiChatWidget(
           code?: string;
           problems?: Record<string, unknown>;
           thanks?: string | null;
+          message?: string;
         };
         let res = await post(false);
         let body = (await res.json().catch(() => ({}))) as Said;
@@ -5115,18 +5169,33 @@ export function createAiChatWidget(
         // with the business, and the visitor is thanked once.
         if (res.ok || body.code === "ALREADY_SENT") {
           siteFormSentFrom.add(from);
+          openSiteForms.delete(def.id);
           page?.onForm("submitted");
           return { ok: true, thanks: body.thanks ?? null };
         }
         if (body.code === "FIELDS") return { ok: false, problems: body.problems };
+        // A booking request turned down for availability: the server's own
+        // sentence, in the visitor's language (channel-calendar.yaml).
+        if (res.status === 409 && body.code && BOOKING_REFUSALS.has(body.code))
+          return {
+            ok: false,
+            refused: {
+              code: body.code,
+              message: typeof body.message === "string" && body.message.trim() ? body.message : null,
+            },
+          };
         if (body.code === "CONSENT") return { ok: false, consent: true };
         if (body.code === "NO_CONVERSATION" || body.code === "TOO_MANY")
           return { ok: false, closed: true };
         return { ok: false };
       },
       // "Şimdi değil": back to the box, where the conversation goes on.
-      onClose: () => input.focus(),
+      onClose: () => {
+        openSiteForms.delete(def.id);
+        input.focus();
+      },
     });
+    openSiteForms.set(def.id, node);
     log.appendChild(node);
     scrollDown(true);
     if (page) {
@@ -5136,16 +5205,20 @@ export function createAiChatWidget(
       // would open the keyboard over the form before it was read.
       const fine = window.matchMedia?.("(pointer:fine)").matches === true;
       const title = node.querySelector<HTMLElement>(`.${PREFIX}-form-title`);
+      // A booking request's first field is its dates' first button.
       const first = node.querySelector<HTMLElement>(
-        "input:not([tabindex='-1']),select,textarea"
+        `input:not([tabindex='-1']),select,textarea,.${PREFIX}-dr-end`
       );
       if (title) title.tabIndex = -1;
       (fine ? first : title ?? first)?.focus({ preventScroll: true });
     }
+    return "opened";
   }
 
   /** Conversations a business's form was sent from, in this window. */
   const siteFormSentFrom = new Set<string>();
+  /** The forms drawn and not sent, by form id (a page's card fills them). */
+  const openSiteForms = new Map<string, HTMLElement>();
 
   /** Render an AI-described input form inline; submit → host action. */
   function renderForm(spec: FormSpec): void {
@@ -5799,6 +5872,12 @@ export function createAiChatWidget(
       },
       relayout: growComposer,
       scrollDown,
+      threadId: () => threadId ?? null,
+      openForm: (formId, prefill, roomId) =>
+        openSiteForm(
+          { id: formId, prefill: { ...prefill } },
+          roomId !== undefined ? { ref: roomId } : undefined
+        ),
     });
   }
 

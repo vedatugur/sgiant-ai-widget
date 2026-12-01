@@ -14,6 +14,7 @@
  * and its public options are exactly what they were, and every other window
  * finds no hooks and runs exactly as before.
  */
+import type { SiteFormDef, SiteFormExtras } from "./site-form";
 
 /** A turn's progress, as the page tells its visitor about it. */
 export type PageTurnEvent =
@@ -50,6 +51,16 @@ export interface PageControls {
   relayout(): void;
   /** Scroll to the last line. */
   scrollDown(force?: boolean): void;
+  /** The conversation's id, once the server gave one. */
+  threadId(): string | null;
+  /** Open a business form as `[[site-form]]` would, with a room chosen on
+   *  a card (a room type id, matched through the room field's optionRefs).
+   *  "sent": this conversation already sent one; "failed": not drawn. */
+  openForm(
+    formId: string,
+    prefill: Record<string, unknown>,
+    roomId?: string
+  ): Promise<"opened" | "sent" | "failed">;
 }
 
 export interface PageHooks {
@@ -74,9 +85,12 @@ export interface PageHooks {
   /** Extra fields for a form's submission; `fresh` asks for a new pass. */
   submitBody(fresh: boolean): Promise<Record<string, unknown>>;
   onForm(kind: "open" | "submitted"): void;
-  /** Parts the page draws itself (none yet: the seam for phase 2's
-   *  availability card and booking-request form). */
+  /** Parts the page draws itself (3.6.0: the availability card). A reply
+   *  from a kept conversation draws them again, in a host marked
+   *  `data-replay`. */
   partNames: ReadonlySet<string>;
+  /** What the page adds to one form (a booking request's own controls). */
+  formExtras?(def: SiteFormDef): SiteFormExtras | null;
   /** The core's nodes, once. */
   mount(controls: PageControls): void;
   /** The log was emptied and the greeting drawn again. */

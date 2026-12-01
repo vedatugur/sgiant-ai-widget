@@ -1,0 +1,471 @@
+/**
+ * THE AVAILABILITY CARD, READ AND WORDED (3.6.0, sgiant-platform#725 stage D).
+ *
+ * The assistant writes `[[availability:{"id":"<check id>"}]]`; the page reads
+ * the card by that id (`GET /public/ai/availability/:id`) and draws it
+ * (./availability-card). This file is the part with no DOM: the card read
+ * defensively, the dates in the hotel's own time zone, and every sentence the
+ * card says, built from the page's words and `Intl` in the page's language.
+ *
+ * THE CARD NEVER SAYS HOW MANY ROOMS ARE LEFT. The contract never sends a
+ * count; `readAvailabilityCard` keeps only the fields it names, so a count a
+ * server sent by mistake is dropped here, before anything is drawn.
+ *
+ * A PRICE IS THE EXACT TOTAL, TAXES INCLUDED, OR NOTHING. A price without
+ * `taxesIncluded: true`, or with an amount that is not a plain decimal, is
+ * read as no price at all, never rounded or shown as a "from" price.
+ */
+import { fill, plural, type BookingWords } from "./page-words";
+
+export const AVAILABILITY_TAG = "availability";
+
+/** The reasons a room is not available, as the contract names them. */
+export type CardReason =
+  | { code: "sold_out" }
+  | { code: "stop_sell" }
+  | { code: "closed" }
+  | { code: "closed_to_arrival" }
+  | { code: "closed_to_departure" }
+  | { code: "min_stay"; nights: number }
+  | { code: "max_stay"; nights: number }
+  | { code: "too_many_guests"; max: number }
+  /** A code this window does not know yet: drawn as "not available". */
+  | { code: string };
+
+export interface CardPrice {
+  /** A decimal string, at most two decimals ("812.40"). */
+  total: string;
+  currency: string;
+  nights: number;
+  taxesIncluded: true;
+  asOf: string;
+}
+
+export interface CardRoom {
+  id: string;
+  name: string;
+  verdict: "available" | "not_available";
+  reasons: CardReason[];
+  price: CardPrice | null;
+}
+
+export interface CardStay {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  adults: number;
+  childrenAges: number[];
+}
+
+export interface AvailabilityCard {
+  v: 1;
+  id: string;
+  status: "checked" | "cannot_check";
+  asOf: string | null;
+  timeZone: string;
+  stay: CardStay;
+  anyAvailable: boolean;
+  rooms: CardRoom[];
+  priceState: "shown" | "pending" | "none";
+  retryAfterMs?: number;
+  bookingRequest: {
+    formId: string;
+    prefill: Record<string, string | number | { from: string; to: string }>;
+  } | null;
+  isDemo: boolean;
+}
+
+/** The hotels' default zone (channel-calendar.yaml `types.dates`). */
+export const DEFAULT_TIME_ZONE = "Europe/Istanbul";
+
+/** How long after it was shown a check still carries a request: the
+ *  server's gate (`AVAILABILITY_NOT_SHOWN`, 30 minutes). */
+export const CHECK_FRESH_MS = 30 * 60 * 1000;
+
+/** The submit's refusals that are about availability (channel-calendar.yaml
+ *  `stage_d.booking_request_form.gate`), each with the server's sentence. */
+export const BOOKING_REFUSALS: ReadonlySet<string> = new Set([
+  "AVAILABILITY_NOT_SHOWN",
+  "NOT_AVAILABLE_FOR_DATES",
+  "NO_LONGER_AVAILABLE",
+]);
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const int = (v: unknown, lo: number, hi: number): number | null =>
+  typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+
+/** A real calendar day, written YYYY-MM-DD. */
+export function isIsoDate(s: unknown): s is string {
+  if (typeof s !== "string" || !ISO.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+/** A zone `Intl` knows, else the default. */
+export function validZone(tz: unknown): string {
+  if (typeof tz !== "string" || !tz) return DEFAULT_TIME_ZONE;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return tz;
+  } catch {
+    return DEFAULT_TIME_ZONE;
+  }
+}
+
+function readReason(r: unknown): CardReason | null {
+  if (!isObj(r) || typeof r.code !== "string" || !r.code) return null;
+  if (r.code === "min_stay" || r.code === "max_stay") {
+    const n = int(r.nights, 1, 365);
+    return n === null ? { code: "other" } : { code: r.code, nights: n };
+  }
+  if (r.code === "too_many_guests") {
+    const n = int(r.max, 1, 99);
+    return n === null ? { code: "other" } : { code: r.code, max: n };
+  }
+  // Only the code: nothing else a reason carries is drawn.
+  return { code: r.code.slice(0, 40) };
+}
+
+function readPrice(p: unknown): CardPrice | null {
+  if (!isObj(p)) return null;
+  if (p.taxesIncluded !== true) return null;
+  if (typeof p.total !== "string" || !MONEY.test(p.total)) return null;
+  if (typeof p.currency !== "string" || !/^[A-Z]{3}$/.test(p.currency)) return null;
+  const nights = int(p.nights, 1, 365);
+  if (nights === null) return null;
+  return {
+    total: p.total,
+    currency: p.currency,
+    nights,
+    taxesIncluded: true,
+    asOf: typeof p.asOf === "string" ? p.asOf : "",
+  };
+}
+
+/**
+ * The api's card, read field by field. Null when it is not a card the page
+ * can draw. Only the contract's fields are kept: a room count, or anything
+ * else a server should not have sent, never reaches the page.
+ */
+export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
+  if (!isObj(body) || typeof body.id !== "string" || !body.id) return null;
+  if (body.status !== "checked" && body.status !== "cannot_check") return null;
+  const s = body.stay;
+  if (!isObj(s) || !isIsoDate(s.checkIn) || !isIsoDate(s.checkOut)) return null;
+  if (s.checkOut <= s.checkIn) return null;
+  const adults = int(s.adults, 1, 99);
+  if (adults === null) return null;
+  const childrenAges = Array.isArray(s.childrenAges)
+    ? s.childrenAges.filter((a): a is number => int(a, 0, 17) !== null).slice(0, 12)
+    : [];
+  const stay: CardStay = {
+    checkIn: s.checkIn,
+    checkOut: s.checkOut,
+    nights: daysBetween(s.checkIn, s.checkOut),
+    adults,
+    childrenAges,
+  };
+  const rooms: CardRoom[] = [];
+  for (const r of Array.isArray(body.rooms) ? body.rooms.slice(0, 30) : []) {
+    if (!isObj(r) || typeof r.id !== "string" || typeof r.name !== "string" || !r.name.trim())
+      continue;
+    if (r.verdict !== "available" && r.verdict !== "not_available") continue;
+    rooms.push({
+      id: r.id,
+      name: r.name.trim().slice(0, 120),
+      verdict: r.verdict,
+      reasons:
+        r.verdict === "not_available" && Array.isArray(r.reasons)
+          ? r.reasons.map(readReason).filter((x): x is CardReason => x !== null).slice(0, 4)
+          : [],
+      // A price only beside a room that is available.
+      price: r.verdict === "available" ? readPrice(r.price) : null,
+    });
+  }
+  const priceState =
+    body.priceState === "shown" || body.priceState === "pending" ? body.priceState : "none";
+  const br = body.bookingRequest;
+  let bookingRequest: AvailabilityCard["bookingRequest"] = null;
+  if (isObj(br) && typeof br.formId === "string" && br.formId) {
+    const prefill: Record<string, string | number | { from: string; to: string }> = {};
+    if (isObj(br.prefill))
+      for (const [k, v] of Object.entries(br.prefill)) {
+        if (typeof v === "string" || (typeof v === "number" && Number.isFinite(v))) prefill[k] = v;
+        else if (isObj(v) && isIsoDate(v.from) && isIsoDate(v.to))
+          prefill[k] = { from: v.from, to: v.to };
+      }
+    bookingRequest = { formId: br.formId, prefill };
+  }
+  const retry = typeof body.retryAfterMs === "number" && Number.isFinite(body.retryAfterMs)
+    ? Math.min(Math.max(body.retryAfterMs, 500), 60_000)
+    : undefined;
+  return {
+    v: 1,
+    id: body.id,
+    status: body.status,
+    asOf: typeof body.asOf === "string" && !Number.isNaN(Date.parse(body.asOf)) ? body.asOf : null,
+    timeZone: validZone(body.timeZone),
+    stay,
+    anyAvailable: rooms.some((r) => r.verdict === "available"),
+    rooms,
+    priceState,
+    ...(priceState === "pending" ? { retryAfterMs: retry ?? 8000 } : {}),
+    bookingRequest,
+    isDemo: body.isDemo === true,
+  };
+}
+
+// ── Dates ──────────────────────────────────────────────────────────────────
+
+/** Today in a time zone, YYYY-MM-DD: the hotel's today, not the visitor's. */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: validZone(timeZone),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export function addMonths(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const first = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d, last));
+  return first.toISOString().slice(0, 10);
+}
+
+/** Nights between two days (check-out exclusive). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000
+  );
+}
+
+/** 0 = Sunday … 6 = Saturday, as `Date.getUTCDay`. */
+export function weekdayOf(iso: string): number {
+  return new Date(`${iso}T00:00:00Z`).getUTCDay();
+}
+
+/**
+ * The first day of the week where the language is spoken, as `getUTCDay`
+ * counts (0 Sunday, 1 Monday). From `Intl.Locale`'s week info where the
+ * browser has it; else Monday, except English (Sunday, as in the US).
+ */
+export function firstDayOfWeek(lang: string): number {
+  try {
+    const loc = new Intl.Locale(lang) as Intl.Locale & {
+      getWeekInfo?: () => { firstDay: number };
+      weekInfo?: { firstDay: number };
+    };
+    const info = loc.getWeekInfo?.() ?? loc.weekInfo;
+    if (info && typeof info.firstDay === "number") return info.firstDay % 7;
+  } catch {
+    /* an odd code: the table below */
+  }
+  return /^en(-US|-CA)?$/i.test(lang) || lang === "en" ? 0 : 1;
+}
+
+/** A calendar day in the page's language (`Intl`, read as a day, not an
+ *  instant, so no zone moves it). */
+export function formatDay(
+  iso: string,
+  lang: string,
+  opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }
+): string {
+  try {
+    return new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" }).format(
+      new Date(`${iso}T00:00:00Z`)
+    );
+  } catch {
+    return iso;
+  }
+}
+
+/**
+ * The stay as one line ("Sat, Jun 12 – Wed, Jun 16, 2027"): each end with
+ * its weekday, the year once at the end unless both days are this year
+ * (each end's year when the stay crosses into another).
+ */
+export function formatStay(from: string, to: string, lang: string, now: Date = new Date()): string {
+  const thisYear = String(now.getUTCFullYear());
+  const cross = from.slice(0, 4) !== to.slice(0, 4);
+  const day: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" };
+  const a = formatDay(from, lang, cross ? { ...day, year: "numeric" } : day);
+  const b = formatDay(to, lang, cross || to.slice(0, 4) !== thisYear ? { ...day, year: "numeric" } : day);
+  return `${a} – ${b}`;
+}
+
+/**
+ * "As of" the card's time, in the hotel's zone: the time alone when it is the
+ * hotel's today, else the day too. The zone's short name is added when the
+ * visitor's own zone is not the hotel's, so "14:05" is never read as theirs.
+ */
+export function formatAsOf(
+  asOf: string,
+  timeZone: string,
+  lang: string,
+  now: Date = new Date(),
+  visitorZone?: string
+): string {
+  const tz = validZone(timeZone);
+  const at = new Date(asOf);
+  if (Number.isNaN(at.getTime())) return "";
+  const sameDay = todayIn(tz, at) === todayIn(tz, now);
+  let mine = visitorZone;
+  if (mine === undefined)
+    try {
+      mine = new Intl.DateTimeFormat(lang).resolvedOptions().timeZone;
+    } catch {
+      mine = tz;
+    }
+  const offset = (zone: string) => {
+    try {
+      return new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "longOffset" })
+        .formatToParts(at)
+        .find((p) => p.type === "timeZoneName")?.value;
+    } catch {
+      return zone;
+    }
+  };
+  const differs = offset(mine) !== offset(tz);
+  try {
+    return new Intl.DateTimeFormat(lang, {
+      timeZone: tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(sameDay ? {} : { day: "numeric", month: "short" }),
+      ...(differs ? { timeZoneName: "short" } : {}),
+    }).format(at);
+  } catch {
+    return asOf;
+  }
+}
+
+/** The total as money in the page's language ("₺13.000,00", "812,40 €"). */
+export function formatMoney(total: string, currency: string, lang: string): string {
+  try {
+    return new Intl.NumberFormat(lang, { style: "currency", currency }).format(Number(total));
+  } catch {
+    return `${total} ${currency}`;
+  }
+}
+
+/** A list in the page's language ("4 and 7", "4 ve 7"). */
+export function formatList(items: string[], lang: string): string {
+  try {
+    return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(items);
+  } catch {
+    return items.join(", ");
+  }
+}
+
+/** "2 adults, 1 child (age 4)". */
+export function guestsText(
+  adults: number,
+  ages: readonly number[],
+  w: BookingWords,
+  lang: string
+): string {
+  const parts = [plural(w.adults, adults, lang)];
+  if (ages.length) {
+    const list = formatList(
+      ages.map((a) => new Intl.NumberFormat(lang).format(a)),
+      lang
+    );
+    parts.push(
+      `${plural(w.children, ages.length, lang)} (${plural(w.childAges, ages.length, lang, { ages: list })})`
+    );
+  }
+  return formatList(parts, lang);
+}
+
+/** Why a room is not available, in plain words. */
+export function reasonText(
+  r: CardReason,
+  stay: CardStay,
+  w: BookingWords,
+  lang: string
+): string {
+  switch (r.code) {
+    case "sold_out":
+      return w.reasonSoldOut;
+    case "stop_sell":
+      return w.reasonStopSell;
+    case "closed":
+      return w.reasonClosed;
+    case "closed_to_arrival":
+      return fill(w.reasonClosedToArrival, { date: formatDay(stay.checkIn, lang) });
+    case "closed_to_departure":
+      return fill(w.reasonClosedToDeparture, { date: formatDay(stay.checkOut, lang) });
+    case "min_stay":
+      return "nights" in r ? plural(w.reasonMinStay, r.nights, lang) : w.reasonOther;
+    case "max_stay":
+      return "nights" in r ? plural(w.reasonMaxStay, r.nights, lang) : w.reasonOther;
+    case "too_many_guests":
+      return "max" in r ? plural(w.reasonTooManyGuests, r.max, lang) : w.reasonOther;
+    default:
+      return w.reasonOther;
+  }
+}
+
+// ── The booking request's fields, by their roles ──────────────────────────
+
+/** The fields of a form as the booking request needs them. */
+export interface RoleField {
+  id: string;
+  role?: string;
+  options?: string[];
+  optionValues?: string[];
+  optionRefs?: string[];
+}
+
+/** "4, 7" → [4, 7]; anything that is not an age 0-17 is left out. */
+export function readAges(text: unknown): number[] {
+  if (Array.isArray(text)) return text.filter((a): a is number => int(a, 0, 17) !== null);
+  if (typeof text !== "string" && typeof text !== "number") return [];
+  return String(text)
+    .split(/[^\d]+/)
+    .filter(Boolean)
+    .map(Number)
+    .filter((a) => a >= 0 && a <= 17);
+}
+
+/** The stay a booking request's answers name, for a check, or null. */
+export function stayOfAnswers(
+  fields: readonly RoleField[],
+  answers: Readonly<Record<string, unknown>>
+): { checkIn: string; checkOut: string; adults: number; childrenAges: number[] } | null {
+  const of = (role: string) => {
+    const f = fields.find((x) => x.role === role);
+    return f ? answers[f.id] : undefined;
+  };
+  const stay = of("stay");
+  if (!isObj(stay) || !isIsoDate(stay.from) || !isIsoDate(stay.to) || stay.to <= stay.from)
+    return null;
+  const adults = Number(of("adults"));
+  return {
+    checkIn: stay.from,
+    checkOut: stay.to,
+    adults: Number.isInteger(adults) && adults >= 1 ? adults : 1,
+    childrenAges: readAges(of("children_ages")),
+  };
+}
+
+/** The room field's option, as shown, for a room type id; undefined when the
+ *  field does not list it. */
+export function roomOptionFor(field: RoleField, roomId: string): string | undefined {
+  const at = field.optionRefs?.indexOf(roomId) ?? -1;
+  return at >= 0 ? field.options?.[at] : undefined;
+}

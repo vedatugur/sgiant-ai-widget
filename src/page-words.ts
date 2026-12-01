@@ -47,6 +47,129 @@ export interface PageWords {
   demo: string;
 }
 
+/**
+ * A sentence that changes with a number: one form per plural category the
+ * language has (`Intl.PluralRules`). `other` is always there; English needs
+ * `one`, Russian `one`, `few` and `many`, Turkish and Chinese only `other`.
+ * `{n}` is the number, written the language's way.
+ */
+export interface Plural {
+  one?: string;
+  two?: string;
+  few?: string;
+  many?: string;
+  zero?: string;
+  other: string;
+}
+
+/**
+ * THE AVAILABILITY CARD AND THE BOOKING REQUEST (3.6.0, sgiant-platform#725
+ * stage D): every word a guest can meet in them. Plain words: a guest is
+ * not a hotelier, so no "stop-sell", no "inventory", no "rate plan".
+ */
+export interface BookingWords {
+  /** The card's heading. */
+  cardTitle: string;
+  /** `{n}` nights. */
+  nights: Plural;
+  /** `{n}` adults. */
+  adults: Plural;
+  /** `{n}` children. */
+  children: Plural;
+  /** After the children: their ages, `{ages}` a list ("4 and 7"); by the
+   *  number of children. */
+  childAges: Plural;
+  /** When the calendar answered: `{time}` in the hotel's time. */
+  asOf: string;
+  available: string;
+  notAvailable: string;
+  reasonSoldOut: string;
+  /** The hotel stopped selling these dates (never the word "stop-sell"). */
+  reasonStopSell: string;
+  reasonClosed: string;
+  /** `{date}`: the check-in day. */
+  reasonClosedToArrival: string;
+  /** `{date}`: the check-out day. */
+  reasonClosedToDeparture: string;
+  /** `{n}` nights at least. */
+  reasonMinStay: Plural;
+  /** `{n}` nights at most. */
+  reasonMaxStay: Plural;
+  /** `{n}` guests at most. */
+  reasonTooManyGuests: Plural;
+  /** A reason the window has no words for. */
+  reasonOther: string;
+  /** Under the total: for `{n}` nights (the total itself is drawn apart). */
+  priceFor: Plural;
+  taxesIncluded: string;
+  /** While the hotel's total is being asked for: words, never a figure. */
+  pricePending: string;
+  /** The owner's rule, on every card: a request, the hotel confirms. */
+  requestNote: string;
+  /** The demo hotel's card. */
+  demoNote: string;
+  requestRoom: string;
+  /** A request for no particular room (the card could not check). */
+  sendRequest: string;
+  otherDates: string;
+  noneAvailable: string;
+  cannotCheckTitle: string;
+  cannotCheckBody: string;
+  loading: string;
+  loadFailed: string;
+  /** A card from a kept conversation, older than what can still be sent. */
+  pastTitle: string;
+  pastBody: string;
+  /** The check itself is gone (the server no longer has it). */
+  pastGone: string;
+  checkAgain: string;
+  /** The editor's button: run the check. */
+  checkDates: string;
+  checking: string;
+  /** The editor's heading. */
+  editTitle: string;
+  checkFailed: string;
+  /** The server refused the dates themselves. */
+  stayInvalid: string;
+  /** Too many checks from this visitor. */
+  checkLimited: string;
+  /** The request form could not be read. */
+  formFailed: string;
+  /** A request was already sent from this conversation. */
+  alreadySent: string;
+  /** The date range: the button's words before a date is chosen. */
+  chooseDate: string;
+  prevMonth: string;
+  nextMonth: string;
+  /** Said once check-in is chosen. */
+  pickCheckOut: string;
+  /** Said once both are chosen: `{from}`, `{to}`, `{nights}`. */
+  rangeChosen: string;
+  clearDates: string;
+  /** Validation sentences. */
+  stayRequired: string;
+  stayPast: string;
+  agesRequired: string;
+  /** The editor's guest fields, where the form's own labels are not there. */
+  adultsLabel: string;
+  childrenLabel: string;
+  /** `{n}`: the child's place in the list. */
+  childAge: string;
+  /** The age picker's empty choice. */
+  agePick: string;
+  ageUnder1: string;
+  /** `{n}` years old. */
+  ageYears: Plural;
+  /** The stepper's buttons, `{label}` the field's name. */
+  fewer: string;
+  more: string;
+  /** The room field's choice for any room. */
+  noPreference: string;
+  /** After sending: the heading of what was asked, and what happens next. */
+  yourRequest: string;
+  whatNext: string;
+}
+
 /** The window's words a visitor can meet on a page. */
 export const VISITOR_WINDOW_KEYS = [
   "siteUnavailable",
@@ -108,6 +231,8 @@ export interface PageLanguagePack {
   code: string;
   page: PageWords;
   window: VisitorWindowLabels;
+  /** The availability card and the booking request (3.6.0). */
+  booking: BookingWords;
 }
 
 /** `{token}` filled from `params`; a token with no value is left as it is. */
@@ -125,4 +250,27 @@ export function visitorWords(all: WidgetLabels): VisitorWindowLabels {
   const out: Record<string, string> = {};
   for (const k of VISITOR_WINDOW_KEYS) out[k] = all[k];
   return out as VisitorWindowLabels;
+}
+
+/**
+ * A plural sentence for `n`, with `{n}` written the language's way and any
+ * other token from `params`. The category the language's rules give, else
+ * `other`.
+ */
+export function plural(
+  p: Plural,
+  n: number,
+  lang: string,
+  params: Readonly<Record<string, string | number>> = {}
+): string {
+  let cat: string = "other";
+  let shown = String(n);
+  try {
+    cat = new Intl.PluralRules(lang).select(n);
+    shown = new Intl.NumberFormat(lang).format(n);
+  } catch {
+    /* an odd code: the plain number and the other form */
+  }
+  const text = (p as unknown as Record<string, string | undefined>)[cat] ?? p.other;
+  return fill(text, { ...params, n: shown });
 }

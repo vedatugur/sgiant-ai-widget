@@ -6,7 +6,11 @@
  * the page read (the contract's fixtures, and the same page in English,
  * Russian and Chinese), the visitor pass (a real challenge, checked for real),
  * the chat (streamed, a canned answer, a form when asked for a room, a busy
- * refusal when asked to be busy) and the business's form. The same function
+ * refusal when asked to be busy), the business's forms, and since 3.6.0 the
+ * hotel's availability: a card for a question with dates in it (available,
+ * mixed, a price that arrives later, a check that cannot answer), the
+ * page's own check, and a booking request that may be turned down (409) or
+ * taken. The same function
  * runs in the browser as a stand-in for `fetch` (GitHub Pages, no server) and
  * behind scripts/page-mock-server.mjs (a real server, real streaming).
  *
@@ -109,14 +113,81 @@ const REPLY = {
 const LONG =
   "Here is everything about getting to Örnek Koy Otel.\n\n**From the airport.** The nearest airport is about 45 minutes away by car. We can book a transfer for you; the driver waits at arrivals with a sign carrying your name.\n\n**By bus.** Coaches leave the city's main station every hour. Get off at Örnek Koy; the hotel is a ten-minute walk downhill, and we can pick up your luggage.\n\n**By car.** Follow the coast road south and take the second exit after the harbour. Parking at the hotel is free.\n\n**Check-in** is from 14:00 and check-out until 11:00. If you arrive early, leave your bags at reception and have breakfast on the terrace.";
 
-/** The business's form, in each language; options carry their Turkish values. */
-const FORM_WORDS = {
-  tr: { name: "Rezervasyon talebi", stay: "Giriş ve çıkış tarihi", people: "Kişi sayısı", room: "Oda tipi", rooms: ["Standart oda", "Deniz manzaralı oda", "Aile odası"], guest: "Adınız soyadınız", phone: "Telefon", email: "E-posta", note: "Notunuz", noteHelp: "Özel bir isteğiniz varsa yazın.", consent: "Bilgilerimin Örnek Koy Otel tarafından bu talebe dönmek için kullanılmasını kabul ediyorum." },
-  en: { name: "Booking request", stay: "Check-in and check-out dates", people: "Number of guests", room: "Room type", rooms: ["Standard room", "Sea-view room", "Family room"], guest: "Your full name", phone: "Phone", email: "Email", note: "Your note", noteHelp: "Tell us about any special wish.", consent: "I agree that Örnek Koy Otel uses my details to answer this request." },
-  de: { name: "Reservierungsanfrage", stay: "Anreise- und Abreisedatum", people: "Anzahl der Gäste", room: "Zimmerart", rooms: ["Standardzimmer", "Zimmer mit Meerblick", "Familienzimmer"], guest: "Ihr vollständiger Name", phone: "Telefon", email: "E-Mail", note: "Ihre Nachricht", noteHelp: "Schreiben Sie uns besondere Wünsche.", consent: "Ich bin damit einverstanden, dass das Örnek Koy Otel meine Angaben verwendet, um diese Anfrage zu beantworten." },
-  ru: { name: "Заявка на бронирование", stay: "Даты заезда и выезда", people: "Количество гостей", room: "Тип номера", rooms: ["Стандартный номер", "Номер с видом на море", "Семейный номер"], guest: "Ваше имя и фамилия", phone: "Телефон", email: "Эл. почта", note: "Ваше сообщение", noteHelp: "Напишите, если у вас есть особые пожелания.", consent: "Я согласен(на), что Örnek Koy Otel использует мои данные, чтобы ответить на эту заявку." },
-  zh: { name: "预订请求", stay: "入住和退房日期", people: "入住人数", room: "房型", rooms: ["标准间", "海景房", "家庭房"], guest: "您的姓名", phone: "电话", email: "电子邮箱", note: "备注", noteHelp: "如有特殊要求，请写在这里。", consent: "我同意 Örnek Koy Otel 使用我的信息来回复此请求。" },
+/**
+ * THE BOOKING REQUEST, as the platform's preset makes it (core/api
+ * lib/site-forms.ts `bookingRequestPreset`): its words in each language, the
+ * hotel's rooms with their ids, and its own consent sentence. Options carry
+ * their Turkish values (the business's language).
+ */
+const BOOKING = {
+  tr: { name: "Rezervasyon isteği", thanks: "Teşekkürler! Otel müsaitliği ve fiyatı teyit edip size dönecek.", stay: "Giriş – çıkış", adults: "Yetişkin", children: "Çocuk", children_ages: "Çocukların yaşları", room_type: "Oda tipi", any: "Fark etmez", first_name: "Ad", last_name: "Soyad", email: "E-posta", phone: "Telefon", country: "Ülke", notes: "Notunuz", rooms: ["Standart oda", "Deniz manzaralı oda", "Aile odası", "Bahçe süiti"], consent: "Bilgilerimin Örnek Koy Otel tarafından bu talebe dönmek ve rezervasyon sisteminde benim adıma rezervasyon kaydetmek için kullanılmasını kabul ediyorum." },
+  en: { name: "Booking request", thanks: "Thank you! The hotel will confirm availability and price and get back to you.", stay: "Check-in – check-out", adults: "Adults", children: "Children", children_ages: "Children's ages", room_type: "Room type", any: "No preference", first_name: "First name", last_name: "Last name", email: "Email", phone: "Phone", country: "Country", notes: "Your note", rooms: ["Standard room", "Sea-view room", "Family room", "Garden suite"], consent: "I agree that Örnek Koy Otel may use my details to reply to this request and to record a reservation for me in its reservation system." },
+  de: { name: "Buchungsanfrage", thanks: "Vielen Dank! Das Hotel bestätigt Verfügbarkeit und Preis und meldet sich bei Ihnen.", stay: "Anreise – Abreise", adults: "Erwachsene", children: "Kinder", children_ages: "Alter der Kinder", room_type: "Zimmertyp", any: "Egal", first_name: "Vorname", last_name: "Nachname", email: "E-Mail", phone: "Telefon", country: "Land", notes: "Ihre Nachricht", rooms: ["Standardzimmer", "Zimmer mit Meerblick", "Familienzimmer", "Gartensuite"], consent: "Ich bin einverstanden, dass Örnek Koy Otel meine Angaben verwendet, um auf diese Anfrage zu antworten und in seinem Reservierungssystem eine Reservierung für mich anzulegen." },
+  ru: { name: "Запрос на бронирование", thanks: "Спасибо! Отель подтвердит наличие мест и цену и свяжется с вами.", stay: "Заезд – выезд", adults: "Взрослые", children: "Дети", children_ages: "Возраст детей", room_type: "Тип номера", any: "Не важно", first_name: "Имя", last_name: "Фамилия", email: "Эл. почта", phone: "Телефон", country: "Страна", notes: "Ваше сообщение", rooms: ["Стандартный номер", "Номер с видом на море", "Семейный номер", "Садовый люкс"], consent: "Я согласен(на), что Örnek Koy Otel может использовать мои данные, чтобы ответить на этот запрос и оформить для меня бронь в своей системе бронирования." },
+  zh: { name: "预订请求", thanks: "谢谢！酒店将确认空房和价格并与您联系。", stay: "入住 – 退房", adults: "成人", children: "儿童", children_ages: "儿童年龄", room_type: "房型", any: "无偏好", first_name: "名", last_name: "姓", email: "电子邮箱", phone: "电话", country: "国家", notes: "备注", rooms: ["标准间", "海景房", "家庭房", "花园套房"], consent: "我同意 Örnek Koy Otel 使用我的信息回复此请求，并在其预订系统中为我登记预订。" },
 };
+
+/** The hotel's room types: ids, the price a night, how many guests. */
+const ROOMS = [
+  { id: "3f2a9c1e-0b7d-4e55-9a61-7d2c8e4b1a01", night: { TRY: 3250, EUR: 95 }, max: 2 },
+  { id: "3f2a9c1e-0b7d-4e55-9a61-7d2c8e4b1a02", night: { TRY: 4400, EUR: 128.5 }, max: 3 },
+  { id: "3f2a9c1e-0b7d-4e55-9a61-7d2c8e4b1a03", night: { TRY: 5600, EUR: 162 }, max: 4 },
+  { id: "3f2a9c1e-0b7d-4e55-9a61-7d2c8e4b1a04", night: { TRY: 7900, EUR: 229 }, max: 4 },
+];
+
+/** The general consent (the transfer form's), by language. */
+const CONSENT = {
+  tr: "Bilgilerimin Örnek Koy Otel tarafından bu talebe dönmek için kullanılmasını kabul ediyorum.",
+  en: "I agree that Örnek Koy Otel uses my details to answer this request.",
+  de: "Ich bin damit einverstanden, dass das Örnek Koy Otel meine Angaben verwendet, um diese Anfrage zu beantworten.",
+  ru: "Я согласен(на), что Örnek Koy Otel использует мои данные, чтобы ответить на эту заявку.",
+  zh: "我同意 Örnek Koy Otel 使用我的信息来回复此请求。",
+};
+
+/** The submit's refusals, in the platform's own words (core/api
+ *  lib/availability.ts SUBMIT_REFUSALS). */
+const REFUSALS = {
+  AVAILABILITY_NOT_SHOWN: { en: "Check availability for these dates first.", tr: "Önce bu tarihler için müsaitliğe bakın.", de: "Prüfen Sie zuerst die Verfügbarkeit für diese Daten.", ru: "Сначала проверьте наличие мест на эти даты.", zh: "请先查询这些日期的空房情况。" },
+  NOT_AVAILABLE_FOR_DATES: { en: "There are no rooms of this type for these dates. Try other dates or room types.", tr: "Bu tarihlerde bu tipte oda yok. Başka tarih ya da oda tipi deneyin.", de: "Für diese Daten gibt es keine Zimmer dieser Art. Versuchen Sie andere Daten oder Zimmertypen.", ru: "На эти даты нет номеров этого типа. Попробуйте другие даты или другой тип номера.", zh: "这些日期没有此类房间。请尝试其他日期或房型。" },
+  NO_LONGER_AVAILABLE: { en: "Since you checked, these dates are no longer available. Try other dates.", tr: "Baktığınızdan bu yana bu tarihler doldu. Başka tarih deneyin.", de: "Seit Ihrer Abfrage sind diese Daten nicht mehr verfügbar. Versuchen Sie andere Daten.", ru: "С момента вашей проверки эти даты стали недоступны. Попробуйте другие даты.", zh: "自您查询以来，这些日期已无空房。请尝试其他日期。" },
+};
+
+/**
+ * A CANNED CONVERSATION FOR THE AVAILABILITY CARD: one question per kind of
+ * card, in each language. `?avail` on the example puts them in the opening
+ * questions. A question with a date in it and one of the kind's words gets
+ * the same card when typed.
+ */
+export const CANNED = {
+  tr: { available: "12–16 Haziran için 2 yetişkin ve 6 yaşında bir çocuk için oda var mı?", mixed: "12–16 Haziran'da aile odası müsait mi?", pending: "12–16 Haziran için fiyatlarla odalar?", cannot: "12–16 Haziran'a şimdi bakabilir misiniz?" },
+  en: { available: "Is there a room for 12–16 June, 2 adults and a child of 6?", mixed: "Is the family room free on 12–16 June?", pending: "Rooms with prices for 12–16 June?", cannot: "Can you check 12–16 June right now?" },
+  de: { available: "Gibt es ein Zimmer vom 12. bis 16. Juni für 2 Erwachsene und ein Kind (6)?", mixed: "Ist das Familienzimmer vom 12. bis 16. Juni frei?", pending: "Zimmer mit Preisen für den 12. bis 16. Juni?", cannot: "Können Sie den 12. bis 16. Juni jetzt prüfen?" },
+  ru: { available: "Есть ли номер на 12–16 июня для 2 взрослых и ребёнка 6 лет?", mixed: "Свободен ли семейный номер 12–16 июня?", pending: "Номера с ценами на 12–16 июня?", cannot: "Можете проверить 12–16 июня прямо сейчас?" },
+  zh: { available: "6月12日至16日，2位成人和1位6岁儿童，有房吗？", mixed: "6月12日至16日家庭房有空吗？", pending: "6月12日至16日的房间和价格？", cannot: "现在能查一下6月12日至16日吗？" },
+};
+
+/** What the assistant says before each card. */
+const LEAD = {
+  tr: { available: "12–16 Haziran için baktım. Seçenekler aşağıda; fiyatlar tüm konaklamanın toplamıdır.", mixed: "12–16 Haziran için baktım. Aile odası bu tarihlerde uygun değil; diğerleri aşağıda.", pending: "12–16 Haziran için baktım; otelin fiyatları geliyor.", cannot: "Şu anda müsaitliğe bakamıyorum, ama talebinizi otele iletebilirsiniz." },
+  en: { available: "I checked 12–16 June. Here is what is free; prices are the total for the whole stay.", mixed: "I checked 12–16 June. The family room is not available for these dates; the others are below.", pending: "I checked 12–16 June; the hotel's prices are on their way.", cannot: "I can't check availability right now, but you can still send the hotel a request." },
+  de: { available: "Ich habe den 12. bis 16. Juni geprüft. Das ist frei; die Preise gelten für den ganzen Aufenthalt.", mixed: "Ich habe den 12. bis 16. Juni geprüft. Das Familienzimmer ist an diesen Daten nicht verfügbar; die anderen sehen Sie unten.", pending: "Ich habe den 12. bis 16. Juni geprüft; die Preise des Hotels kommen gleich.", cannot: "Ich kann die Verfügbarkeit gerade nicht prüfen, aber Sie können dem Hotel eine Anfrage senden." },
+  ru: { available: "Я проверил 12–16 июня. Вот что свободно; цены указаны за всё проживание.", mixed: "Я проверил 12–16 июня. Семейного номера на эти даты нет; остальные ниже.", pending: "Я проверил 12–16 июня; цены отеля сейчас подойдут.", cannot: "Сейчас я не могу проверить наличие мест, но вы можете отправить отелю запрос." },
+  zh: { available: "我查询了6月12日至16日。以下是有空的房间，价格为整个住宿的总价。", mixed: "我查询了6月12日至16日。家庭房这些日期无房，其他房型见下方。", pending: "我查询了6月12日至16日，酒店的价格马上就到。", cannot: "目前无法查询空房，但您仍可以向酒店发送请求。" },
+};
+
+const KIND_WORDS = {
+  mixed: /aile|family|famil|семейн|家庭/i,
+  pending: /fiyat|price|preis|цен|价格/i,
+  cannot: /şimdi|right now|jetzt|сейчас|现在/i,
+  available: /oda|room|zimmer|номер|房|müsait|available|frei/i,
+};
+
+/** The stay every canned question asks about. */
+const STAY = { checkIn: "2027-06-12", checkOut: "2027-06-16", adults: 2, childrenAges: [6] };
+
+/** A kept conversation's cards (`?kept` on the example): an old check
+ *  the api still has, and one it no longer has. */
+export const KEPT_CHECKS = { old: "6c1d0f3a-5e2b-4a7c-8d90-0a1b2c3d4e5f", gone: "6c1d0f3a-5e2b-4a7c-8d90-ffffffffffff" };
 
 const b64url = (bytes) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -150,6 +221,10 @@ export function createPageMock(o) {
   const bits = o.bits ?? 18;
   const wordMs = o.wordMs ?? 28;
   const passes = new Set();
+  /** The checks made, by id: their kind, stay, conversation and reads. */
+  const checks = new Map();
+  /** The language of the last turn: a check carries none of its own. */
+  let lastLang = "tr";
   const used = new Set();
   /** What was sent, for a test or a curious reader. */
   const log = [];
@@ -227,6 +302,7 @@ export function createPageMock(o) {
   async function chat(body) {
     log.push({ route: "chat", body });
     const lang = REPLY[body.language] ? body.language : "en";
+    lastLang = lang;
     const r = REPLY[lang];
     const threadId = body.threadId ?? crypto.randomUUID();
     if (!passes.has(body.visitorPass))
@@ -237,11 +313,26 @@ export function createPageMock(o) {
       frames.push({ type: "error", code: "site_hourly_limit", retry: false, message: r.busy });
       return stream(frames);
     }
+    // A question with a date in it about rooms: the availability card.
+    const canned = Object.entries(CANNED[lang] ?? {}).find(([, t]) => t.toLowerCase() === q.trim());
+    const kind = canned
+      ? canned[0]
+      : /\d/.test(q)
+        ? Object.entries(KIND_WORDS).find(([, re]) => re.test(q))?.[0]
+        : undefined;
+    if (kind) {
+      const id = crypto.randomUUID();
+      checks.set(id, { kind, stay: STAY, threadId, lang, gets: 0 });
+      for (const w of words(LEAD[lang][kind], lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      frames.push({ type: "text", d: `\n\n[[availability:${JSON.stringify({ id })}]]` });
+      frames.push({ type: "done", messageId: crypto.randomUUID() });
+      return stream(frames);
+    }
     const wantsForm = /talep|request|anfrage|заявк|请求|oda ayır|book|reserv|бронир|预订/.test(q);
     const text = /long|uzun|ulaşım|get here/.test(q) ? LONG : wantsForm ? r.form : r.plain;
     for (const w of words(text, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
     if (wantsForm) {
-      const prefill = { stay: { from: "2027-06-12", to: "2027-06-16" }, people: "2", room: "Deniz manzaralı oda" };
+      const prefill = { stay: { from: "2027-06-12", to: "2027-06-16" }, adults: 2, "room-type": "Deniz manzaralı oda" };
       frames.push({ type: "text", d: `\n\n[[site-form:${JSON.stringify({ id: FORM_STAY, prefill })}]]` });
     }
     frames.push({ type: "done", messageId: crypto.randomUUID() });
@@ -249,32 +340,113 @@ export function createPageMock(o) {
   }
 
   function forms(lang) {
-    const w = FORM_WORDS[lang] ?? FORM_WORDS.tr;
-    const tr = FORM_WORDS.tr;
-    const consent = Object.fromEntries(Object.entries(FORM_WORDS).map(([k, v]) => [k, v.consent]));
+    const w = BOOKING[lang] ?? BOOKING.tr;
+    const tr = BOOKING.tr;
     const translated = lang !== "tr";
+    const f = (role, type, required, extra = {}) => ({ id: role.replace(/_/g, "-"), type, label: w[role], required, role, ...extra });
+    const consentOf = (pick) => Object.fromEntries(Object.keys(BOOKING).map((k) => [k, pick(k)]));
     return {
       privacyUrl: "https://ornek-koy-otel.example/gizlilik",
-      language: FORM_WORDS[lang] ? lang : "tr",
-      consent,
+      language: BOOKING[lang] ? lang : "tr",
+      consent: consentOf((k) => CONSENT[k]),
       forms: [
         {
           id: FORM_STAY,
           name: w.name,
-          thanks: null,
+          thanks: w.thanks,
+          kind: "booking_request",
+          consent: consentOf((k) => BOOKING[k].consent),
           fields: [
-            { id: "stay", type: "dateRange", label: w.stay, required: true },
-            { id: "people", type: "number", label: w.people, required: true, min: 1, max: 8 },
-            { id: "room", type: "select", label: w.room, required: false, options: w.rooms, ...(translated ? { optionValues: tr.rooms } : {}) },
-            { id: "name", type: "text", label: w.guest, required: true },
-            { id: "phone", type: "phone", label: w.phone, required: true },
-            { id: "email", type: "email", label: w.email, required: false },
-            { id: "note", type: "textarea", label: w.note, help: w.noteHelp, required: false },
+            f("stay", "dateRange", true),
+            f("adults", "number", true, { min: 1, max: 10 }),
+            f("children", "number", false, { min: 0, max: 6 }),
+            f("children_ages", "text", false),
+            f("room_type", "select", false, {
+              options: [...w.rooms, w.any],
+              ...(translated ? { optionValues: [...tr.rooms, tr.any] } : {}),
+              optionRefs: [...ROOMS.map((r) => r.id), ""],
+            }),
+            f("first_name", "text", true),
+            f("last_name", "text", true),
+            f("email", "email", true),
+            f("phone", "phone", false),
+            f("country", "text", false),
+            f("notes", "textarea", false),
           ],
         },
-        { id: FORM_TRANSFER, name: lang === "tr" ? "Transfer talebi" : w.name, thanks: null, fields: [{ id: "name", type: "text", label: w.guest, required: true }] },
+        { id: FORM_TRANSFER, name: lang === "tr" ? "Transfer talebi" : "Transfer", thanks: null, fields: [{ id: "name", type: "text", label: w.first_name, required: true }] },
       ],
     };
+  }
+
+  /** A card as the api answers it, for a kind of check and a stay. */
+  function card(id, kind, stay, lang, gets) {
+    const w = BOOKING[lang] ?? BOOKING.en;
+    const currency = lang === "tr" ? "TRY" : "EUR";
+    const nights = Math.round((Date.parse(stay.checkOut) - Date.parse(stay.checkIn)) / 86400000);
+    const guests = stay.adults + stay.childrenAges.length;
+    const asOf = new Date(Date.now() - 3 * 60_000).toISOString();
+    const priced = !(kind === "pending" && gets < 2);
+    const price = (r) =>
+      priced ? { total: (r.night[currency] * nights).toFixed(2), currency, nights, taxesIncluded: true, asOf } : null;
+    const room = (i, reasons) => ({
+      id: ROOMS[i].id,
+      name: w.rooms[i],
+      verdict: reasons.length ? "not_available" : "available",
+      reasons,
+      price: reasons.length ? null : price(ROOMS[i]),
+    });
+    const fits = (i) => (guests > ROOMS[i].max ? [{ code: "too_many_guests", max: ROOMS[i].max }] : []);
+    let rooms;
+    if (kind === "cannot") rooms = [];
+    else if (kind === "mixed")
+      rooms = [room(0, fits(0)), room(1, fits(1)), room(2, nights < 5 ? [{ code: "min_stay", nights: 5 }] : fits(2)), room(3, [{ code: "closed_to_arrival" }])];
+    else if (kind === "check")
+      rooms = [room(0, fits(0)), room(1, nights < 3 ? [{ code: "min_stay", nights: 3 }] : fits(1)), room(2, fits(2)), room(3, [{ code: "sold_out" }])];
+    else rooms = [room(0, fits(0)), room(1, fits(1)), room(2, fits(2))];
+    return {
+      v: 1,
+      id,
+      status: kind === "cannot" ? "cannot_check" : "checked",
+      asOf: kind === "cannot" ? null : asOf,
+      timeZone: "Europe/Istanbul",
+      stay: { ...stay, nights },
+      anyAvailable: rooms.some((r) => r.verdict === "available"),
+      rooms,
+      priceState: kind === "cannot" ? "none" : priced ? "shown" : "pending",
+      ...(priced ? {} : { retryAfterMs: 2500 }),
+      bookingRequest: {
+        formId: FORM_STAY,
+        prefill: {
+          stay: { from: stay.checkIn, to: stay.checkOut },
+          adults: stay.adults,
+          children: stay.childrenAges.length,
+          "children-ages": stay.childrenAges.join(", "),
+        },
+      },
+      isDemo: true,
+    };
+  }
+
+  /** A booking request, judged as the api's gate would. */
+  function judge(b, lang) {
+    const said = (code) => json({ error: REFUSALS[code].en, code, message: REFUSALS[code][lang] ?? REFUSALS[code].en }, 409);
+    const a = b.answers ?? {};
+    const stay = a.stay ?? {};
+    const shown = [...checks.entries()].filter(
+      ([, c]) => c.threadId === b.threadId && c.kind !== "cannot" && c.stay.checkIn === stay.from && c.stay.checkOut === stay.to
+    );
+    const cannot = [...checks.values()].some((c) => c.threadId === b.threadId && c.kind === "cannot");
+    if (!shown.length && !cannot) return said("AVAILABILITY_NOT_SHOWN");
+    if (shown.length) {
+      const [id, c] = shown[shown.length - 1];
+      const at = BOOKING.tr.rooms.indexOf(a["room-type"]);
+      const rooms = card(id, c.kind, c.stay, lang, 9).rooms;
+      if (at >= 0 && rooms[at] && rooms[at].verdict !== "available") return said("NOT_AVAILABLE_FOR_DATES");
+      if (!rooms.some((r) => r.verdict === "available")) return said("NOT_AVAILABLE_FOR_DATES");
+    }
+    if (/^late@/i.test(String(a.email ?? ""))) return said("NO_LONGER_AVAILABLE");
+    return null;
   }
 
   async function handle(request) {
@@ -284,7 +456,8 @@ export function createPageMock(o) {
     if (request.method === "OPTIONS")
       return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST" } });
     if (path === "/public/ai/site-page") {
-      const p = await pageFor(url.searchParams.get("lang") ?? "tr", url.searchParams.get("fixture") ?? "v1");
+      lastLang = url.searchParams.get("lang") ?? "tr";
+      const p = await pageFor(lastLang, url.searchParams.get("fixture") ?? "v1");
       return json(p);
     }
     if (path === "/public/ai/visitor-pass/challenge") {
@@ -309,7 +482,33 @@ export function createPageMock(o) {
       const b = await request.json();
       log.push({ route: "submit", body: b });
       if (!passes.has(b.visitorPass)) return json({ code: "VISITOR_PASS" }, 400);
+      if (b.formId === FORM_STAY) {
+        const refused = judge(b, b.language ?? "tr");
+        if (refused) return refused;
+        return json({ ok: true, id: crypto.randomUUID(), thanks: (BOOKING[b.language] ?? BOOKING.tr).thanks }, 201);
+      }
       return json({ ok: true, thanks: null }, 201);
+    }
+    if (path === "/public/ai/availability/check") {
+      const b = await request.json();
+      log.push({ route: "check", body: b });
+      if (!passes.has(b.visitorPass)) return json({ code: "VISITOR_PASS" }, 400);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(b.checkIn ?? "") || !(b.checkOut > b.checkIn))
+        return json({ error: "not a stay", code: "STAY", reason: "dates" }, 400);
+      const id = crypto.randomUUID();
+      const stay = { checkIn: b.checkIn, checkOut: b.checkOut, adults: b.adults ?? 1, childrenAges: b.childrenAges ?? [] };
+      checks.set(id, { kind: "check", stay, threadId: b.threadId, lang: lastLang, gets: 1 });
+      return json(card(id, "check", stay, lastLang, 9));
+    }
+    const m = /^\/public\/ai\/availability\/([0-9a-f-]{36})$/.exec(path);
+    if (m) {
+      const id = m[1];
+      log.push({ route: "card", id });
+      if (id === KEPT_CHECKS.old) return json(card(id, "available", STAY, lastLang, 9));
+      const c = checks.get(id);
+      if (!c || c.threadId !== url.searchParams.get("threadId")) return json({ code: "NOT_FOUND" }, 404);
+      c.gets++;
+      return json(card(id, c.kind, c.stay, c.lang, c.gets));
     }
     return json({ code: "NOT_FOUND" }, 404);
   }

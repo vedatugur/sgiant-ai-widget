@@ -24,7 +24,9 @@
       //
       // ?lang=tr|en|de|ru|zh  ?fixture=v1|off|moved  ?q=a question for the box
       // ?long  (a conversation already under way)
-      import { createPageMock } from "./page-mock.mjs";
+      // ?avail (the availability questions among the opening ones)
+      // ?kept  (a kept conversation with an earlier card and an expired one)
+      import { createPageMock, CANNED, KEPT_CHECKS } from "./page-mock.mjs";
       const qs = new URLSearchParams(location.search);
       const lang = qs.get("lang") || "tr";
       const fixture = qs.get("fixture") || "v1";
@@ -60,6 +62,27 @@
         document.documentElement.lang = answer.language;
         document.documentElement.dir = answer.dir;
         document.title = answer.title;
+        if (qs.has("avail") && CANNED[answer.language])
+          answer.suggestions = Object.values(CANNED[answer.language]);
+        if (qs.has("kept")) {
+          // A conversation from earlier, kept in this tab: its two cards are
+          // read again, one as an earlier check, one whose check is gone.
+          const q = CANNED[answer.language] ?? CANNED.en;
+          const card = (id) => `[[availability:${JSON.stringify({ id })}]]`;
+          sessionStorage.setItem(
+            `aiw:v1:site:${answer.siteKey}`,
+            JSON.stringify({
+              threadId: crypto.randomUUID(),
+              messages: [
+                { role: "user", content: q.available },
+                { role: "assistant", content: card(KEPT_CHECKS.old) },
+                { role: "user", content: q.mixed },
+                { role: "assistant", content: card(KEPT_CHECKS.gone) },
+              ],
+              savedAt: Date.now(),
+            })
+          );
+        }
         if (qs.has("long")) {
           // A conversation already under way, kept in this tab.
           const messages = [];

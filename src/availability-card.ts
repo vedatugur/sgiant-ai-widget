@@ -1,0 +1,658 @@
+/**
+ * THE AVAILABILITY CARD, DRAWN ON A BUSINESS'S PAGE (3.6.0,
+ * sgiant-platform#725 stage D; contract: channel-calendar.yaml `stage_d`).
+ *
+ * `[[availability:{"id":"<check id>"}]]` in a reply is drawn here: the card
+ * is read from the api by that id and shown with the stay, each room's
+ * verdict (and, when not available, why, in plain words), the exact total
+ * where the server sent one, and when the calendar answered. Its buttons
+ * open the hotel's booking request prefilled with the stay and the room,
+ * or check other dates through the page's own check
+ * (`POST /public/ai/availability/check`), which draws the new card in the
+ * old one's place.
+ *
+ * THE OWNER'S RULE, MADE VISIBLE: the assistant speaks "as of a time", and
+ * the hotel confirms. Every card says when it was checked, says that this is
+ * a request the hotel confirms, shows a total only when the server sent the
+ * exact one with taxes included, and shows nothing about price otherwise.
+ * A check that could not answer says so plainly and still offers the
+ * request, without any claim about rooms.
+ *
+ * A CARD FROM A KEPT CONVERSATION is read again by its id. When it was shown
+ * more than 30 minutes ago (the server's gate for a request), or the window
+ * cannot tell when, it is drawn as an earlier check: the stay, when it was
+ * checked, and "Check again"; no verdicts, prices or request buttons, which
+ * could no longer be relied on. Which check replaced which ("Try other
+ * dates") is kept beside the conversation, so a reopened page shows the
+ * latest.
+ */
+import { PREFIX } from "./prefix";
+import {
+  CHECK_FRESH_MS,
+  formatAsOf,
+  formatMoney,
+  formatStay,
+  guestsText,
+  readAvailabilityCard,
+  reasonText,
+  todayIn,
+  type AvailabilityCard,
+  type CardRoom,
+} from "./availability";
+import { buildDateRange, type DateRangeControl } from "./date-range";
+import { buildAges, buildStepper } from "./booking-fields";
+import { plural, type BookingWords } from "./page-words";
+import { readItem, writeItem } from "./storage";
+
+export interface CardContext {
+  api: string;
+  siteKey: string;
+  lang: string;
+  words: BookingWords;
+  /** The window's own words: the stay's two ends and "try again". */
+  checkIn: string;
+  checkOut: string;
+  tryAgain: string;
+  cancel: string;
+  threadId(): string | null;
+  /** `{ visitorPass }` for a check; `fresh` asks for a new one. */
+  passBody(fresh: boolean): Promise<Record<string, unknown>>;
+  /** Open the booking request; "sent" when this conversation already sent
+   *  one, "failed" when the form could not be read. */
+  openForm(
+    formId: string,
+    prefill: Record<string, unknown>,
+    roomId?: string
+  ): Promise<"opened" | "sent" | "failed">;
+  scrollDown(): void;
+  /** Where the checks shown are remembered (null: nowhere). */
+  memoryKey: string | null;
+  /** A card told the hotel's zone: the booking form's "today" follows it. */
+  onTimeZone(tz: string): void;
+  now?(): Date;
+}
+
+export interface StayQuery {
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  childrenAges: number[];
+}
+
+const ICON = {
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.6c1.6.6 2.7 2.2 3 4.9"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.3v.2"/></svg>',
+  history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8M12 7.5V12l3 2"/></svg>',
+} as const;
+
+function n<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls.split(" ").map((c) => `${PREFIX}-${c}`).join(" ");
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function withIcon(cls: string, icon: string, text: string): HTMLElement {
+  const e = n("div", cls);
+  e.innerHTML = icon;
+  e.append(n("span", undefined, text));
+  return e;
+}
+
+// ── What was shown, kept beside the conversation ──────────────────────────
+
+type Memory = Record<string, [number, string?]>;
+
+function readMemory(key: string | null): Memory {
+  if (!key) return {};
+  try {
+    const m = JSON.parse(readItem(key, "{}")) as unknown;
+    return m && typeof m === "object" && !Array.isArray(m) ? (m as Memory) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeMemory(key: string | null, m: Memory): void {
+  if (!key) return;
+  const ids = Object.keys(m)
+    .sort((a, b) => (m[b]?.[0] ?? 0) - (m[a]?.[0] ?? 0))
+    .slice(0, 40);
+  const kept: Memory = {};
+  for (const id of ids) kept[id] = m[id]!;
+  writeItem(key, JSON.stringify(kept));
+}
+
+/** A check was shown now; `replaces` is the one it took the place of. */
+export function rememberCheck(key: string | null, id: string, now: number, replaces?: string): void {
+  if (!key) return;
+  const m = readMemory(key);
+  if (!m[id]) m[id] = [now];
+  if (replaces && replaces !== id) m[replaces] = [m[replaces]?.[0] ?? now, id];
+  writeMemory(key, m);
+}
+
+/** The latest check that took this one's place, and when it was shown. */
+export function latestCheck(key: string | null, id: string): { id: string; shownAt: number | null } {
+  const m = readMemory(key);
+  let at = id;
+  for (let i = 0; i < 10; i++) {
+    const next = m[at]?.[1];
+    if (!next || next === at) break;
+    at = next;
+  }
+  const t = m[at]?.[0];
+  return { id: at, shownAt: typeof t === "number" ? t : null };
+}
+
+const ID = /^[A-Za-z0-9-]{1,80}$/;
+
+/**
+ * The page's renderer for `[[availability:…]]` (its `PAGE_PARTS` entry).
+ * A host the window marked `data-replay` is a card from a kept conversation.
+ */
+export function availabilityPart(ctx: CardContext) {
+  return (host: HTMLElement, spec: unknown): (() => void) => {
+    const id =
+      spec && typeof spec === "object" && typeof (spec as { id?: unknown }).id === "string"
+        ? (spec as { id: string }).id
+        : "";
+    const card = mountCard(host, ctx);
+    if (!ID.test(id)) {
+      card.error(ctx.words.loadFailed, null);
+      return card.dispose;
+    }
+    card.load(id, host.hasAttribute("data-replay"));
+    return card.dispose;
+  };
+}
+
+/**
+ * A card drawn from the page's own check (a refused booking request's
+ * "check again"), in a new host the caller placed.
+ */
+export function checkIntoHost(host: HTMLElement, ctx: CardContext, stay: StayQuery): () => void {
+  const card = mountCard(host, ctx);
+  card.check(stay, null);
+  return card.dispose;
+}
+
+function mountCard(host: HTMLElement, ctx: CardContext) {
+  const w = ctx.words;
+  const lang = ctx.lang;
+  const now = () => ctx.now?.() ?? new Date();
+  host.classList.add(`${PREFIX}-avail-host`);
+  const root = n("section", "avail");
+  host.append(root);
+  let alive = true;
+  const timers: number[] = [];
+  const ranges: DateRangeControl[] = [];
+  /** The check this host shows now (what a new check replaces). */
+  let shownId: string | null = null;
+  let seq = 0;
+  let titles = 0;
+
+  const clear = () => {
+    for (const r of ranges.splice(0)) r.destroy();
+    root.replaceChildren();
+    root.removeAttribute("data-state");
+  };
+
+  const btn = (text: string, primary: boolean): HTMLButtonElement => {
+    const b = n("button", `avail-btn${primary ? " avail-primary" : ""}`, text);
+    b.type = "button";
+    return b;
+  };
+
+  const loading = () => {
+    clear();
+    root.setAttribute("data-state", "loading");
+    root.setAttribute("aria-busy", "true");
+    const s = withIcon("avail-loading", '<span class="' + PREFIX + '-avail-spin" aria-hidden="true"></span>', w.loading);
+    s.setAttribute("role", "status");
+    root.append(s);
+  };
+
+  const error = (text: string, retry: (() => void) | null) => {
+    clear();
+    root.removeAttribute("aria-busy");
+    root.setAttribute("data-state", "error");
+    const box = withIcon("avail-callout avail-warn", ICON.alert, text);
+    box.setAttribute("role", "alert");
+    root.append(box);
+    if (retry) {
+      const row = n("div", "avail-actions");
+      const b = btn(ctx.tryAgain, false);
+      b.addEventListener("click", retry);
+      row.append(b);
+      root.append(row);
+    }
+  };
+
+  const fetchCard = async (
+    id: string
+  ): Promise<{ status: number; card: AvailabilityCard | null }> => {
+    const thread = ctx.threadId();
+    if (!thread) return { status: 0, card: null };
+    try {
+      const res = await fetch(
+        `${ctx.api}/public/ai/availability/${encodeURIComponent(id)}?siteKey=${encodeURIComponent(
+          ctx.siteKey
+        )}&threadId=${encodeURIComponent(thread)}`,
+        { credentials: "omit", cache: "no-store" }
+      );
+      const body = res.ok ? await res.json().catch(() => null) : null;
+      return { status: res.status, card: res.ok ? readAvailabilityCard(body) : null };
+    } catch {
+      return { status: 0, card: null };
+    }
+  };
+
+  /** Read a card by id and draw it; a pending price is asked for once more. */
+  const load = async (id: string, replay: boolean): Promise<void> => {
+    const mine = ++seq;
+    loading();
+    // A card from a kept conversation is drawn while the window is still
+    // being set up: its conversation's id is there a moment later.
+    await new Promise((r) => setTimeout(r, 0));
+    if (!alive || mine !== seq) return;
+    const latest = replay ? latestCheck(ctx.memoryKey, id) : { id, shownAt: null };
+    const got = await fetchCard(latest.id);
+    if (!alive || mine !== seq) return;
+    if (!got.card) {
+      if (replay && got.status === 404) return gone(null);
+      return error(w.loadFailed, () => void load(id, replay));
+    }
+    const card = got.card;
+    ctx.onTimeZone(card.timeZone);
+    const fresh =
+      !replay ||
+      (latest.shownAt !== null && now().getTime() - latest.shownAt < CHECK_FRESH_MS);
+    if (!fresh) return draw(card, "past");
+    if (!replay) rememberCheck(ctx.memoryKey, card.id, now().getTime());
+    draw(card, "live");
+    if (card.priceState === "pending") {
+      // Once more after the server's wait, then whatever came is drawn.
+      const t = window.setTimeout(async () => {
+        const again = await fetchCard(card.id);
+        if (!alive || mine !== seq) return;
+        draw(again.card ?? { ...card, priceState: "none" }, "live", true);
+      }, card.retryAfterMs ?? 8000);
+      timers.push(t);
+    }
+  };
+
+  /** The page's own check, drawn in this host. */
+  const check = async (
+    stay: StayQuery,
+    replaces: string | null,
+    button?: HTMLButtonElement,
+    msg?: HTMLElement
+  ) => {
+    const mine = ++seq;
+    const thread = ctx.threadId();
+    // From a button: the card stays, and the sentence goes under the button.
+    const say = (text: string) => {
+      if (button && msg) {
+        msg.textContent = text;
+        msg.hidden = false;
+        button.disabled = false;
+        button.textContent = button.dataset.word ?? button.textContent;
+        return;
+      }
+      error(text, () => void check(stay, replaces));
+    };
+    if (button) {
+      button.dataset.word = button.textContent ?? "";
+      button.disabled = true;
+      button.textContent = w.checking;
+    } else loading();
+    if (!thread) return say(w.checkFailed);
+    const post = async (fresh: boolean) =>
+      fetch(`${ctx.api}/public/ai/availability/check`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "omit",
+        body: JSON.stringify({
+          siteKey: ctx.siteKey,
+          threadId: thread,
+          checkIn: stay.checkIn,
+          checkOut: stay.checkOut,
+          adults: stay.adults,
+          ...(stay.childrenAges.length ? { childrenAges: stay.childrenAges } : {}),
+          ...(await ctx.passBody(fresh)),
+        }),
+      });
+    let res: Response;
+    let body: unknown;
+    try {
+      res = await post(false);
+      body = await res.json().catch(() => null);
+      if (res.status === 400 && (body as { code?: string } | null)?.code === "VISITOR_PASS") {
+        res = await post(true);
+        body = await res.json().catch(() => null);
+      }
+    } catch {
+      if (alive && mine === seq) say(w.checkFailed);
+      return;
+    }
+    if (!alive || mine !== seq) return;
+    const card = res.ok ? readAvailabilityCard(body) : null;
+    if (!card) {
+      const code = (body as { code?: string } | null)?.code;
+      return say(
+        res.status === 429 ? w.checkLimited : res.status === 400 && code === "STAY" ? w.stayInvalid : w.checkFailed
+      );
+    }
+    ctx.onTimeZone(card.timeZone);
+    rememberCheck(ctx.memoryKey, card.id, now().getTime(), replaces ?? undefined);
+    draw(card, "live");
+    root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });
+    root.scrollIntoView?.({ block: "nearest" });
+    if (card.priceState === "pending") {
+      const t = window.setTimeout(async () => {
+        const again = await fetchCard(card.id);
+        if (!alive || mine !== seq) return;
+        draw(again.card ?? { ...card, priceState: "none" }, "live", true);
+      }, card.retryAfterMs ?? 8000);
+      timers.push(t);
+    }
+  };
+
+  /** A kept card whose check is gone: its dates can be chosen again. */
+  const gone = (tz: string | null) => {
+    clear();
+    root.removeAttribute("aria-busy");
+    root.setAttribute("data-state", "gone");
+    const head = n("div", "avail-head");
+    const t = n("h3", "avail-title", w.pastTitle);
+    t.tabIndex = -1;
+    head.append(t);
+    root.append(head, withIcon("avail-callout", ICON.history, w.pastGone));
+    const actions = n("div", "avail-actions");
+    const other = btn(w.otherDates, true);
+    actions.append(other);
+    const msg = n("div", "avail-msg");
+    msg.setAttribute("role", "alert");
+    msg.hidden = true;
+    root.append(actions, msg);
+    other.addEventListener("click", () => editor(null, tz, other));
+  };
+
+  /** The dates and guests, to check again. */
+  const editor = (card: AvailabilityCard | null, tz: string | null, opener: HTMLButtonElement) => {
+    if (root.querySelector(`.${PREFIX}-avail-edit`)) return;
+    const zone = card?.timeZone ?? tz ?? "Europe/Istanbul";
+    const today = todayIn(zone, now());
+    const form = n("form", "avail-edit");
+    form.noValidate = true;
+    const baseId = `${PREFIX}-ae${Math.random().toString(36).slice(2, 8)}`;
+    const h = n("h4", "avail-edit-h", w.editTitle);
+    h.id = `${baseId}-h`;
+    form.setAttribute("aria-labelledby", h.id);
+    const stay = card?.stay;
+    const dr = buildDateRange({
+      id: `${baseId}-dr`,
+      lang,
+      min: today,
+      ...(stay && stay.checkIn >= today ? { value: { from: stay.checkIn, to: stay.checkOut } } : {}),
+      words: {
+        checkIn: ctx.checkIn,
+        checkOut: ctx.checkOut,
+        chooseDate: w.chooseDate,
+        prevMonth: w.prevMonth,
+        nextMonth: w.nextMonth,
+        pickCheckOut: w.pickCheckOut,
+        rangeChosen: w.rangeChosen,
+        clearDates: w.clearDates,
+        nights: w.nights,
+      },
+      labelledBy: h.id,
+    });
+    ranges.push(dr);
+    const guests = n("div", "avail-guests");
+    const field = (label: string, id: string, node: HTMLElement) => {
+      const f = n("div", "avail-gf");
+      const l = n("label", "avail-gl", label);
+      l.htmlFor = id;
+      f.append(l, node);
+      return f;
+    };
+    const adults = buildStepper({
+      id: `${baseId}-a`,
+      label: w.adultsLabel,
+      min: 1,
+      max: 10,
+      value: stay?.adults ?? 2,
+      words: w,
+    });
+    const ages = buildAges({
+      id: `${baseId}-age`,
+      lang,
+      count: stay?.childrenAges.length ?? 0,
+      ages: stay?.childrenAges ?? [],
+      words: w,
+      labelledBy: `${baseId}-c`,
+    });
+    const children = buildStepper({
+      id: `${baseId}-c`,
+      label: w.childrenLabel,
+      min: 0,
+      max: 6,
+      value: stay?.childrenAges.length ?? 0,
+      words: w,
+      onChange: (c) => ages.setCount(c),
+    });
+    guests.append(
+      field(w.adultsLabel, `${baseId}-a`, adults.node),
+      field(w.childrenLabel, `${baseId}-c`, children.node)
+    );
+    const err = n("div", "avail-msg");
+    err.setAttribute("role", "alert");
+    err.hidden = true;
+    const row = n("div", "avail-actions");
+    const go = btn(w.checkDates, true);
+    go.type = "submit";
+    const cancel = btn(ctx.cancel, false);
+    row.append(go, cancel);
+    form.append(h, dr.node, guests, ages.node, err, row);
+    const close = () => {
+      form.remove();
+      const at = ranges.indexOf(dr);
+      if (at >= 0) ranges.splice(at, 1);
+      dr.destroy();
+      opener.hidden = false;
+      opener.focus();
+    };
+    cancel.addEventListener("click", close);
+    form.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !e.defaultPrevented) close();
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = dr.read();
+      const list = ages.ages();
+      const problem = !v.from || !v.to
+        ? w.stayRequired
+        : v.from < todayIn(zone, now())
+          ? w.stayPast
+          : list === null
+            ? w.agesRequired
+            : null;
+      if (problem) {
+        err.textContent = problem;
+        err.hidden = false;
+        if (problem === w.agesRequired) ages.focus();
+        else dr.focus();
+        return;
+      }
+      err.hidden = true;
+      void check(
+        { checkIn: v.from, checkOut: v.to, adults: adults.value() || 1, childrenAges: list ?? [] },
+        card?.id ?? shownId,
+        go,
+        err
+      );
+    });
+    // Under the card's buttons, which give it their place while it is open.
+    const actions = opener.closest(`.${PREFIX}-avail-actions`) ?? opener;
+    actions.after(form);
+    opener.hidden = true;
+    dr.focus();
+    ctx.scrollDown();
+    form.scrollIntoView?.({ block: "nearest" });
+  };
+
+  const draw = (card: AvailabilityCard, mode: "live" | "past", pendingDone = false) => {
+    clear();
+    shownId = card.id;
+    root.removeAttribute("aria-busy");
+    const state = mode === "past" ? "past" : card.status === "cannot_check" ? "cannot" : card.anyAvailable ? "available" : "none";
+    root.setAttribute("data-state", state);
+    const titleId = `${PREFIX}-at-${card.id.slice(0, 12)}-${++titles}`;
+    root.setAttribute("aria-labelledby", titleId);
+
+    // The head: what was asked, and when it was answered.
+    const head = n("div", "avail-head");
+    const t = n("h3", "avail-title", mode === "past" ? w.pastTitle : w.cardTitle);
+    t.id = titleId;
+    t.tabIndex = -1;
+    head.append(t);
+    const meta = n("div", "avail-meta");
+    meta.append(
+      withIcon(
+        "avail-mi",
+        ICON.cal,
+        `${formatStay(card.stay.checkIn, card.stay.checkOut, lang)} · ${plural(w.nights, card.stay.nights, lang)}`
+      ),
+      withIcon("avail-mi", ICON.people, guestsText(card.stay.adults, card.stay.childrenAges, w, lang))
+    );
+    head.append(meta);
+    if (card.status === "checked" && card.asOf) {
+      const at = formatAsOf(card.asOf, card.timeZone, lang, now());
+      if (at) head.append(withIcon("avail-asof", ICON.clock, w.asOf.replace("{time}", at)));
+    }
+    root.append(head);
+
+    const msg = n("div", "avail-msg");
+    msg.setAttribute("role", "alert");
+    msg.hidden = true;
+    const actions = n("div", "avail-actions");
+    const other = btn(w.otherDates, false);
+    other.addEventListener("click", () => editor(card, null, other));
+
+    const stay: StayQuery = {
+      checkIn: card.stay.checkIn,
+      checkOut: card.stay.checkOut,
+      adults: card.stay.adults,
+      childrenAges: card.stay.childrenAges,
+    };
+    const request = async (b: HTMLButtonElement, room?: CardRoom) => {
+      if (!card.bookingRequest) return;
+      b.disabled = true;
+      msg.hidden = true;
+      const out = await ctx.openForm(card.bookingRequest.formId, card.bookingRequest.prefill, room?.id);
+      if (!alive) return;
+      b.disabled = false;
+      if (out === "opened") return;
+      msg.textContent = out === "sent" ? w.alreadySent : w.formFailed;
+      msg.hidden = false;
+    };
+
+    if (mode === "past") {
+      root.append(withIcon("avail-callout", ICON.history, w.pastBody));
+      const again = btn(w.checkAgain, true);
+      again.addEventListener("click", () => {
+        // A stay that has begun cannot be checked: its dates are chosen anew.
+        if (stay.checkIn < todayIn(card.timeZone, now())) editor(null, card.timeZone, again);
+        else void check(stay, card.id, again, msg);
+      });
+      actions.append(again, other);
+      root.append(actions, msg);
+      return;
+    }
+
+    if (card.status === "cannot_check") {
+      const box = n("div", "avail-callout avail-warn");
+      box.innerHTML = ICON.alert;
+      const words = n("div");
+      words.append(n("strong", undefined, w.cannotCheckTitle), n("span", undefined, ` ${w.cannotCheckBody}`));
+      box.append(words);
+      root.append(box);
+      if (card.bookingRequest) {
+        const send = btn(w.sendRequest, true);
+        send.addEventListener("click", () => void request(send));
+        actions.append(send);
+      }
+    } else {
+      if (!card.anyAvailable) root.append(n("p", "avail-none", w.noneAvailable));
+      const list = n("ul", "avail-rooms");
+      // The rooms that can be asked for first; the server's order within.
+      const rooms = [
+        ...card.rooms.filter((r) => r.verdict === "available"),
+        ...card.rooms.filter((r) => r.verdict !== "available"),
+      ];
+      for (const r of rooms) {
+        const li = n("li", "avail-room");
+        li.setAttribute("data-verdict", r.verdict);
+        const top = n("div", "avail-room-top");
+        top.append(n("span", "avail-name", r.name));
+        const badge = n("span", "avail-badge", r.verdict === "available" ? w.available : w.notAvailable);
+        top.append(badge);
+        li.append(top);
+        for (const reason of r.reasons)
+          li.append(n("p", "avail-reason", reasonText(reason, card.stay, w, lang)));
+        if (r.verdict === "not_available" && !r.reasons.length)
+          li.append(n("p", "avail-reason", w.reasonOther));
+        if (r.verdict === "available" && (r.price || card.bookingRequest)) {
+          const bottom = n("div", "avail-room-bottom");
+          if (r.price) {
+            const p = n("div", "avail-price");
+            p.append(
+              n("span", "avail-total", formatMoney(r.price.total, r.price.currency, lang)),
+              n("span", "avail-cap", `${plural(w.priceFor, r.price.nights, lang)} · ${w.taxesIncluded}`)
+            );
+            bottom.append(p);
+          }
+          if (card.bookingRequest) {
+            const b = btn(w.requestRoom, true);
+            b.setAttribute("aria-describedby", `${titleId}-r${rooms.indexOf(r)}`);
+            top.id = `${titleId}-r${rooms.indexOf(r)}`;
+            b.addEventListener("click", () => void request(b, r));
+            bottom.append(b);
+          }
+          li.append(bottom);
+        }
+        list.append(li);
+      }
+      if (rooms.length) root.append(list);
+      if (card.priceState === "pending" && !pendingDone && card.rooms.some((r) => r.verdict === "available" && !r.price)) {
+        const p = withIcon("avail-pending", '<span class="' + PREFIX + '-avail-spin" aria-hidden="true"></span>', w.pricePending);
+        p.setAttribute("role", "status");
+        root.append(p);
+      }
+    }
+    actions.append(other);
+    root.append(withIcon("avail-note", ICON.info, w.requestNote));
+    if (card.isDemo) root.append(withIcon("avail-note avail-demo", ICON.info, w.demoNote));
+    root.append(actions, msg);
+  };
+
+  return {
+    load: (id: string, replay: boolean) => void load(id, replay),
+    check: (stay: StayQuery, replaces: string | null) => void check(stay, replaces),
+    error,
+    dispose: () => {
+      alive = false;
+      for (const t of timers.splice(0)) clearTimeout(t);
+      for (const r of ranges.splice(0)) r.destroy();
+    },
+  };
+}

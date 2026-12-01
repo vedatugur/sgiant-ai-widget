@@ -634,6 +634,65 @@ one), and its line in `src/page-labels.ts`; a test checks the two agree. The
 German, Russian and Chinese files were drafted by a machine and are marked
 so until a native speaker has read them.
 
+### A hotel's availability card and booking request (3.6.0)
+
+On a hotel's page the assistant can check its live calendar and end a reply
+with `[[availability:{"id":"<check id>"}]]` (sgiant-platform
+`docs/contracts/channel-calendar.yaml`, `stage_d`). The page draws it as a
+card, read by that id from `GET /public/ai/availability/:checkId?siteKey=&threadId=`:
+
+- **What it says.** The stay (dates, nights, guests); each room type with
+  "Available" or "Not available" and, when not, why in plain words (sold
+  out, not offered, closed, no check-in or check-out on a day, a minimum or
+  maximum stay, too many guests); and **"as of" the time** the calendar
+  answered, in the hotel's time zone (its zone's name added when the
+  visitor's own zone differs). Every card says **this is a request and the
+  hotel confirms**; the demo hotel's card says nothing is booked.
+- **Price.** The exact total for the stay with "taxes included", only
+  where the server sent one (`price` with `taxesIncluded: true` and a
+  two-decimal amount), formatted with `Intl` in the page's language
+  (`₺17.600,00`, `812,40 €`). Otherwise nothing about price is drawn. With
+  `priceState: "pending"` the card says the price is being asked for and is
+  read **once** more after `retryAfterMs`; whatever comes then is drawn.
+- **Never a room count**: the card is read field by field
+  (`readAvailabilityCard`), so a count a server sends by mistake never
+  reaches the page.
+- **Cannot check** (`status: "cannot_check"`): it says so plainly, makes no
+  claim about rooms and still offers the booking request.
+- **Buttons.** "Request this room" opens the hotel's booking request
+  (`bookingRequest.formId`) prefilled with the stay, the guests and that
+  room; "Try other dates" opens dates and guests on the card and runs the
+  page's own check (`POST /public/ai/availability/check`, with the visitor
+  pass), drawing the new card in the old one's place.
+- **A kept conversation** reads its cards again. A card shown more than 30
+  minutes ago (the server's limit for a request), or one the page cannot
+  date, is drawn as an earlier check (its stay, its time and "Check again",
+  no verdicts or prices); a check the server no longer has says it expired.
+  Which check replaced which is kept beside the conversation
+  (`aiw:avail:<siteKey>`, in the tab or on the device as the conversation
+  is), so a reopened page shows the latest.
+
+The **booking request** is the site's own form of `kind: "booking_request"`,
+drawn by the same code as every site form, with the page's controls for the
+fields whose `role` it knows: the stay as a calendar range (the page's
+language, its first day of the week, nothing before the hotel's today, the
+nights counted; arrows, Page Up/Down, Home/End, Enter and Escape on a
+keyboard, 44-pixel days on a phone), adults and children with minus and plus,
+one age per child following the children's number (sent as `"4, 7"`), the
+room with "no preference", and the country with the countries' names to pick
+from. It sends the form's own consent sentence (`forms[].consent`, the one
+that names the reservation system). A send the server turns down for
+availability (409 `AVAILABILITY_NOT_SHOWN`, `NOT_AVAILABLE_FOR_DATES`,
+`NO_LONGER_AVAILABLE`) shows the server's own sentence, in the visitor's
+language, with "Check again", which draws a new card for the form's dates.
+Once sent it says what was asked and that nothing is booked until the hotel
+confirms by email or phone.
+
+The card is the page's only: the window a website loads does not draw it.
+`npm run page:mock` and `examples/page.html?server&avail` show every state
+(`&kept` for a kept conversation; an email starting with `late@` is turned
+down as no longer available).
+
 ## Flagging a conversation
 
 Pass `onFlag` to put a flag control in the header: clicking it asks for a

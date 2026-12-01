@@ -49,6 +49,13 @@ export interface SiteFormField {
   optionValues?: string[];
   min?: number;
   max?: number;
+  /** A booking request's field meaning (sgiant-platform#725 stage D):
+   *  stay, adults, children, children_ages, room_type, first_name,
+   *  last_name, email, phone, country, notes. */
+  role?: string;
+  /** The room field's options as room type ids, one per option, "" for
+   *  "no preference" (a booking request's `room_type` only). */
+  optionRefs?: string[];
 }
 
 export interface SiteFormDef {
@@ -56,7 +63,36 @@ export interface SiteFormDef {
   name: string;
   fields: SiteFormField[];
   thanks: string | null;
+  /** "booking_request" for a hotel's booking request (#725 stage D). */
+  kind?: "booking_request";
+  /** A booking request's own consent sentences, one per language: they name
+   *  the reservation system, so the general ones are not this form's. */
+  consent?: { tr: string; en: string } & Record<string, string>;
 }
+
+/** The roles a booking request's fields may carry (BOOKING_REQUEST_ROLES). */
+export const BOOKING_ROLES: readonly string[] = [
+  "stay",
+  "adults",
+  "children",
+  "children_ages",
+  "room_type",
+  "first_name",
+  "last_name",
+  "email",
+  "phone",
+  "country",
+  "notes",
+];
+
+/** What a browser may fill in for a field, by its role. */
+const AUTOCOMPLETE: Readonly<Record<string, string>> = {
+  first_name: "given-name",
+  last_name: "family-name",
+  email: "email",
+  phone: "tel",
+  country: "country-name",
+};
 
 export interface SiteForms {
   privacyUrl: string;
@@ -150,17 +186,46 @@ export function readSiteForms(body: unknown): SiteForms | null {
         field.optionValues = x.optionValues as string[];
       if (typeof x.min === "number") field.min = x.min;
       if (typeof x.max === "number") field.max = x.max;
+      if (typeof x.role === "string" && BOOKING_ROLES.includes(x.role)) field.role = x.role;
+      // Taken only on the room field, one id per option.
+      if (
+        field.role === "room_type" &&
+        field.options &&
+        Array.isArray(x.optionRefs) &&
+        x.optionRefs.length === field.options.length &&
+        x.optionRefs.every((o) => typeof o === "string")
+      )
+        field.optionRefs = x.optionRefs as string[];
       fields.push(field);
     }
-    forms.push({
+    const def: SiteFormDef = {
       id: f.id,
       name: f.name,
       fields,
       thanks: typeof f.thanks === "string" && f.thanks ? f.thanks : null,
-    });
+    };
+    if (f.kind === "booking_request") {
+      def.kind = "booking_request";
+      const own = readConsent(f.consent);
+      if (own) def.consent = own;
+    }
+    forms.push(def);
   }
+  return {
+    privacyUrl: body.privacyUrl,
+    consent: readConsent(consent)!,
+    forms,
+  };
+}
+
+/** One sentence per language, Turkish and English always there; null when
+ *  either is missing. */
+function readConsent(
+  raw: unknown
+): ({ tr: string; en: string } & Record<string, string>) | null {
+  if (!isObj(raw) || typeof raw.tr !== "string" || typeof raw.en !== "string") return null;
   const others: Record<string, string> = {};
-  for (const [code, text] of Object.entries(consent))
+  for (const [code, text] of Object.entries(raw))
     if (
       code !== "tr" &&
       code !== "en" &&
@@ -169,11 +234,7 @@ export function readSiteForms(body: unknown): SiteForms | null {
       text
     )
       others[code] = text;
-  return {
-    privacyUrl: body.privacyUrl,
-    consent: { tr: consent.tr, en: consent.en, ...others },
-    forms,
-  };
+  return { tr: raw.tr, en: raw.en, ...others };
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -327,13 +388,72 @@ export type SiteFormOutcome =
       problems?: Record<string, unknown>;
       consent?: boolean;
       closed?: boolean;
+      /**
+       * A booking request the server turned down for availability (409
+       * AVAILABILITY_NOT_SHOWN, NOT_AVAILABLE_FOR_DATES, NO_LONGER_AVAILABLE):
+       * its own sentence, already in the visitor's language, shown as it is.
+       */
+      refused?: { code: string; message: string | null };
     };
+
+/** A field a page draws its own way (a booking request's dates, guests and
+ *  room); everything else about the field (its box, its error line, its
+ *  help) stays the form's. */
+export interface CustomField {
+  /** The control, put in the field's box under the caption it drew. */
+  node: HTMLElement;
+  read: () => SiteFormValue | undefined;
+  /** A sentence when the answer cannot be sent, checked before the form's
+   *  own rules; null when it can. */
+  check?: (v: SiteFormValue | undefined) => string | null;
+  /** Put a value in (a later prefill). */
+  set?: (v: unknown) => void;
+  focus?: () => void;
+  /** Called with the field's box once it is built (to hide it, say). */
+  mount?: (box: HTMLElement) => void;
+}
+
+/** What a page adds to one form (./booking-fields for a booking request). */
+export interface SiteFormExtras {
+  /** Draw a field the page's way, or null for the form's own drawing. `ui`
+   *  gives the caption the form would draw, so every label looks alike. */
+  drawField?: (
+    f: SiteFormField,
+    pre: SiteFormValue | undefined,
+    ui: { id: string; errId: string; caption: (forId?: string) => HTMLElement }
+  ) => CustomField | null;
+  /** After the form drew a field its own way: add to it (a list of
+   *  suggestions, say). */
+  decorate?: (f: SiteFormField, control: HTMLElement, box: HTMLElement) => void;
+  /** Under the thanks, once it is sent: what was asked, what happens next. */
+  afterSent?: (answers: Record<string, SiteFormValue>) => HTMLElement | null;
+  /** A refused booking request's one way forward ("check again"). */
+  onRefused?: { label: string; run: (answers: Record<string, SiteFormValue>) => void };
+}
 
 interface Control {
   field: SiteFormField;
   node: HTMLElement;
   err: HTMLElement;
   read: () => SiteFormValue | undefined;
+  check?: (v: SiteFormValue | undefined) => string | null;
+  set?: (v: unknown) => void;
+  focus?: () => void;
+}
+
+/** The forms drawn, each with how to put values in later. */
+const prefillers = new WeakMap<HTMLElement, (prefill: Record<string, unknown>) => void>();
+
+/**
+ * Put values into a form already drawn, in the fields the page drew its own
+ * way (the dates, the guests, the room). False when the node is not a form
+ * that can take them.
+ */
+export function prefillSiteForm(node: HTMLElement, prefill: Record<string, unknown>): boolean {
+  const apply = prefillers.get(node);
+  if (!apply) return false;
+  apply(prefill);
+  return true;
 }
 
 let seq = 0;
@@ -360,7 +480,10 @@ export function buildSiteForm(input: {
   words: SiteFormWords;
   send: (s: SiteFormSend) => Promise<SiteFormOutcome>;
   onClose: () => void;
+  /** What a page adds (none in a window on a website or in the app). */
+  extras?: SiteFormExtras | null;
 }): HTMLElement {
+  const extras = input.extras ?? null;
   const { def, words: w } = input;
   const n = ++seq;
   const wrap = el("div", `${PREFIX}-lead ${PREFIX}-site-form`);
@@ -398,8 +521,16 @@ export function buildSiteForm(input: {
     const pre = prefillFor(f, input_prefill(input.prefill, f.id));
     if (pre !== undefined) anyPrefilled = true;
     let read: () => SiteFormValue | undefined;
+    const custom = extras?.drawField?.(f, pre, {
+      id,
+      errId: err.id,
+      caption: (forId?: string) => caption(f, forId),
+    });
 
-    if (f.type === "checkbox") {
+    if (custom) {
+      box.appendChild(custom.node);
+      read = custom.read;
+    } else if (f.type === "checkbox") {
       const row = el("label", `${PREFIX}-field-check`);
       const c = mkInput("checkbox", id);
       c.className = `${PREFIX}-check`;
@@ -502,7 +633,10 @@ export function buildSiteForm(input: {
       const max = MAX_LENGTH[f.type];
       if (max && !(c instanceof HTMLSelectElement)) c.maxLength = max;
       if (typeof pre === "string") c.value = pre;
+      const auto = f.role ? AUTOCOMPLETE[f.role] : undefined;
+      if (auto && !(c instanceof HTMLSelectElement)) c.autocomplete = auto as AutoFill;
       box.appendChild(c);
+      extras?.decorate?.(f, c, box);
       const ctl = c;
       read = () =>
         ctl instanceof HTMLSelectElement
@@ -516,8 +650,22 @@ export function buildSiteForm(input: {
     }
     box.appendChild(err);
     form.appendChild(box);
-    controls.push({ field: f, node: box, err, read });
+    custom?.mount?.(box);
+    controls.push({
+      field: f,
+      node: box,
+      err,
+      read,
+      ...(custom?.check ? { check: custom.check } : {}),
+      ...(custom?.set ? { set: custom.set } : {}),
+      ...(custom?.focus ? { focus: custom.focus } : {}),
+    });
   }
+  prefillers.set(wrap, (prefill) => {
+    for (const c of controls)
+      if (c.set && Object.prototype.hasOwnProperty.call(prefill, c.field.id))
+        c.set(prefill[c.field.id]);
+  });
 
   if (anyPrefilled) {
     const note = el("div", `${PREFIX}-site-form-prefilled`);
@@ -559,6 +707,19 @@ export function buildSiteForm(input: {
   failed.hidden = true;
   failed.textContent = w.failed;
   form.appendChild(failed);
+  // A refused booking request's way forward, under the server's sentence.
+  let lastAnswers: Record<string, SiteFormValue> = {};
+  const again = extras?.onRefused
+    ? (el("button", `${PREFIX}-site-form-again`) as HTMLButtonElement)
+    : null;
+  if (again && extras?.onRefused) {
+    again.type = "button";
+    again.textContent = extras.onRefused.label;
+    again.hidden = true;
+    const run = extras.onRefused.run;
+    again.addEventListener("click", () => run(lastAnswers));
+    form.appendChild(again);
+  }
 
   const row = el("div", `${PREFIX}-site-form-actions`);
   const submit = el("button", `${PREFIX}-lead-btn`) as HTMLButtonElement;
@@ -576,16 +737,18 @@ export function buildSiteForm(input: {
     input.onClose();
   });
 
-  const say = (c: Control, p: SiteFormProblem | null) => {
+  const say = (c: Control, p: SiteFormProblem | { text: string } | null) => {
     c.err.hidden = p === null;
     c.err.textContent =
-      p === "number"
-        ? c.field.min === undefined && c.field.max === undefined
-          ? w.required
-          : w.number(c.field.min, c.field.max)
-        : p
-          ? w[p]
-          : "";
+      p !== null && typeof p === "object"
+        ? p.text
+        : p === "number"
+          ? c.field.min === undefined && c.field.max === undefined
+            ? w.required
+            : w.number(c.field.min, c.field.max)
+          : p
+            ? w[p]
+            : "";
     c.node.classList.toggle(`${PREFIX}-field-invalid`, p !== null);
     for (const x of c.node.querySelectorAll<HTMLElement>("input,select,textarea")) {
       if (p) {
@@ -598,9 +761,12 @@ export function buildSiteForm(input: {
     }
   };
   const focusFirst = () => {
-    const bad =
-      controls.find((c) => !c.err.hidden)?.node ??
-      (consentErr.hidden ? null : consentRow);
+    const c = controls.find((x) => !x.err.hidden);
+    if (c?.focus) {
+      c.focus();
+      return;
+    }
+    const bad = c?.node ?? (consentErr.hidden ? null : consentRow);
     bad?.querySelector<HTMLElement>("input,select,textarea")?.focus();
   };
 
@@ -611,11 +777,14 @@ export function buildSiteForm(input: {
     e.preventDefault();
     if (sending) return;
     failed.hidden = true;
+    failed.textContent = w.failed;
+    if (again) again.hidden = true;
     let held = false;
     const answers: Record<string, SiteFormValue> = {};
     for (const c of controls) {
       const v = c.read();
-      const p = checkValue(c.field, v);
+      const own = c.check?.(v) ?? null;
+      const p = own ? { text: own } : checkValue(c.field, v);
       say(c, p);
       if (p) held = true;
       if (v !== undefined) answers[c.field.id] = v;
@@ -641,14 +810,31 @@ export function buildSiteForm(input: {
       out = { ok: false };
     }
     sending = false;
+    lastAnswers = answers;
     if (out.ok) {
       wrap.innerHTML = "";
+      prefillers.delete(wrap);
       const done = el("div", `${PREFIX}-lead-ok`);
       done.setAttribute("role", "status");
       done.textContent = out.thanks || def.thanks || w.thanks;
       done.tabIndex = -1;
       wrap.appendChild(done);
+      const more = extras?.afterSent?.(answers);
+      if (more) wrap.appendChild(more);
       done.focus();
+      return;
+    }
+    if (out.refused) {
+      // The server's own sentence, in the visitor's language; never ours.
+      submit.disabled = false;
+      later.disabled = false;
+      submit.textContent = w.send;
+      failed.textContent = out.refused.message || w.failed;
+      failed.hidden = false;
+      if (again) {
+        again.hidden = false;
+        again.focus();
+      }
       return;
     }
     if (out.closed) {

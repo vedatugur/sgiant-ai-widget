@@ -14,6 +14,16 @@ export {
   type SitePageHandle,
   type SitePageState,
 } from "./page-view";
+// The availability card a hotel's page draws (3.6.0, sgiant-platform#725
+// stage D), read field by field as the page reads it: no room count survives.
+export {
+  readAvailabilityCard,
+  type AvailabilityCard,
+  type CardRoom,
+  type CardReason,
+  type CardPrice,
+  type CardStay,
+} from "./availability";
 export {
   readSitePage,
   type SitePage,
