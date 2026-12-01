@@ -65,6 +65,7 @@ test("the examples bundles are the committed copies of a fresh build", () => {
   for (const f of [
     "sgiant-ai-widget.global.js",
     "sgiant-ai-widget-charts.global.js",
+    "sgiant-ai-widget-page.global.js",
   ]) {
     assert.equal(
       readFileSync(`examples/${f}`, "utf8"),

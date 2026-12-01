@@ -1,0 +1,289 @@
+/**
+ * A BUSINESS'S OWN ASSISTANT PAGE: READING ITS ANSWER (sgiant-platform#725).
+ *
+ * The platform hosts one page per business, with its assistant filling it.
+ * The page app reads `GET /public/ai/site-page` on the server and hands the
+ * answer to `createSitePage` (./page-view), which draws the whole page from
+ * it. This file is the reading, and nothing else: pure, no DOM, so the page
+ * app can call it on the server and the tests can call it in node.
+ *
+ * JUDGED FIELD BY FIELD, like the window's site settings (./site-chat). A
+ * page whose answer is not version 1, is a former address (`moved`), or has
+ * no site key is not a page: null, and nothing is drawn. Everything else is
+ * judged on its own and a field that does not fit is the default: a wrong
+ * colour, a picture on another server, a link that is not https. A wrong
+ * colour is not a reason to take a business's page away.
+ *
+ * Both states are read: `open` draws the assistant, `off` the closed view,
+ * which still says who the business is and how to reach it.
+ *
+ * Language codes are plain strings on purpose. A language the platform adds
+ * later reaches a page built today: its texts, its name in the switcher and
+ * its writing direction come in the answer, and the window's own words fall
+ * back to English until it has a words file of its own.
+ */
+
+/** One language the page offers, for the switcher. */
+export interface SitePageLanguageInfo {
+  /** `tr`, `en`, `de`, `ru`, `zh`, or a language added later. */
+  code: string;
+  /** The language's name in itself ("Deutsch"). */
+  name: string;
+  dir: "ltr" | "rtl";
+  /** The page in this language. */
+  address: string;
+}
+
+/** How a visitor reaches the business. Every link is checked. */
+export interface SitePageContact {
+  /** As written, for `tel:`. */
+  phone?: string;
+  /** A WhatsApp chat link: wa.me, a slash and the number in digits. */
+  whatsapp?: string;
+  email?: string;
+  website?: string;
+  /** A street address, as text. */
+  address?: string;
+  mapsUrl?: string;
+}
+
+export interface SitePageLogo {
+  src: string;
+  srcDark: string | null;
+  /** The small square mark the assistant's messages carry. */
+  symbol: string | null;
+  alt: string;
+}
+
+export interface SitePageCover {
+  src: string;
+  /** Empty when any of its addresses was not taken. */
+  srcset: string;
+  /** "" when decorative. */
+  alt: string;
+  width: number;
+  height: number;
+}
+
+export interface SitePageForm {
+  id: string;
+  name: string;
+}
+
+/** The page as the window draws it. */
+export interface SitePage {
+  v: 1;
+  slug: string;
+  address: string;
+  state: "open" | "off";
+  siteKey: string;
+  /** The assistant's (or business's) name; "" when the answer had none. */
+  name: string;
+  title: string;
+  description: string;
+  /** The language of this answer's texts, and so of the page. */
+  language: string;
+  dir: "ltr" | "rtl";
+  defaultLanguage: string;
+  /** Default first; empty or one: no switcher. */
+  languages: SitePageLanguageInfo[];
+  scheme: "light" | "dark" | "auto";
+  color: string | null;
+  greeting: string | null;
+  suggestions: string[];
+  logo: SitePageLogo | null;
+  cover: SitePageCover | null;
+  contact: SitePageContact;
+  privacyUrl: string | null;
+  forms: SitePageForm[];
+  visitorPass: { required: boolean };
+  indexable: boolean;
+  demo: boolean;
+  poweredBy: boolean;
+  keepConversation: "tab" | "device";
+}
+
+const LANGUAGE_CODE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
+const SLUG = /^[a-z0-9](?:[a-z0-9]|-(?!-)){1,38}[a-z0-9]$/;
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function text(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const t = value.trim();
+  return t ? t.slice(0, max) : null;
+}
+
+/** An https address (or http on this machine, for a developer). */
+function webAddress(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (url.protocol === "https:" || (local && url.protocol === "http:"))
+      return url.href;
+  } catch {
+    /* not an address */
+  }
+  return null;
+}
+
+/** A picture's address, taken only on the very server the page reads from:
+ *  every visitor's browser fetches it. */
+function apiImage(value: unknown, apiBase: string): string | null {
+  const href = webAddress(value);
+  if (!href) return null;
+  try {
+    return new URL(href).origin === new URL(apiBase).origin ? href : null;
+  } catch {
+    return null;
+  }
+}
+
+function readContact(v: unknown): SitePageContact {
+  if (!isObj(v)) return {};
+  const out: SitePageContact = {};
+  const phone = text(v.phone, 20);
+  if (phone && /^[+\d][\d\s().-]{5,}$/.test(phone)) out.phone = phone;
+  const wa = webAddress(v.whatsapp);
+  if (wa && /^https:\/\/wa\.me\/\d{6,15}$/.test(wa)) out.whatsapp = wa;
+  const email = text(v.email, 120);
+  if (email && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email))
+    out.email = email;
+  const website = webAddress(v.website);
+  if (website) out.website = website;
+  const address = text(v.address, 200);
+  if (address) out.address = address;
+  const maps = webAddress(v.mapsUrl);
+  if (maps) out.mapsUrl = maps;
+  return out;
+}
+
+function readLanguages(v: unknown): SitePageLanguageInfo[] {
+  if (!Array.isArray(v)) return [];
+  const out: SitePageLanguageInfo[] = [];
+  for (const l of v.slice(0, 20)) {
+    if (!isObj(l) || typeof l.code !== "string" || !LANGUAGE_CODE.test(l.code))
+      continue;
+    if (out.some((x) => x.code === l.code)) continue;
+    const name = text(l.name, 40);
+    const address = webAddress(l.address);
+    if (!name || !address) continue;
+    out.push({ code: l.code, name, dir: l.dir === "rtl" ? "rtl" : "ltr", address });
+  }
+  return out;
+}
+
+function readLogo(v: unknown, apiBase: string): SitePageLogo | null {
+  if (!isObj(v)) return null;
+  const src = apiImage(v.src, apiBase);
+  if (!src) return null;
+  return {
+    src,
+    srcDark: apiImage(v.srcDark, apiBase),
+    symbol: apiImage(v.symbol, apiBase),
+    alt: text(v.alt, 120) ?? "",
+  };
+}
+
+function readCover(v: unknown, apiBase: string): SitePageCover | null {
+  if (!isObj(v)) return null;
+  const src = apiImage(v.src, apiBase);
+  if (!src) return null;
+  // Every candidate or none: a srcset with one foreign address in it would
+  // send some visitors' browsers there.
+  let srcset = "";
+  if (typeof v.srcset === "string") {
+    const parts = v.srcset.split(",").map((p) => p.trim()).filter(Boolean);
+    const ok = parts.every((p) => {
+      const [url, width] = p.split(/\s+/);
+      return Boolean(apiImage(url, apiBase)) && /^\d{2,5}w$/.test(width ?? "");
+    });
+    if (ok && parts.length) srcset = parts.join(", ");
+  }
+  const size = (n: unknown) =>
+    typeof n === "number" && Number.isInteger(n) && n > 0 && n < 20000 ? n : 0;
+  return {
+    src,
+    srcset,
+    alt: typeof v.alt === "string" ? v.alt.trim().slice(0, 160) : "",
+    width: size(v.width),
+    height: size(v.height),
+  };
+}
+
+/**
+ * The page in a `GET /public/ai/site-page` answer, or null when it is not one
+ * the window can draw (see above). `apiBase` is the api's address: pictures
+ * are taken only from it.
+ */
+export function readSitePage(body: unknown, apiBase: string): SitePage | null {
+  if (!isObj(body) || body.v !== 1 || "moved" in body) return null;
+  if (body.state !== "open" && body.state !== "off") return null;
+  const siteKey = text(body.siteKey, 200);
+  if (!siteKey) return null;
+  const languages = readLanguages(body.languages);
+  const defaultLanguage =
+    typeof body.defaultLanguage === "string" && LANGUAGE_CODE.test(body.defaultLanguage)
+      ? body.defaultLanguage
+      : (languages[0]?.code ?? "en");
+  const language =
+    typeof body.language === "string" && LANGUAGE_CODE.test(body.language)
+      ? body.language
+      : defaultLanguage;
+  const off = body.state === "off";
+  const color =
+    typeof body.color === "string" && /^#[0-9a-f]{6}$/i.test(body.color.trim())
+      ? body.color.trim().toLowerCase()
+      : null;
+  const suggestions =
+    !off && Array.isArray(body.suggestions)
+      ? body.suggestions
+          .map((s) => text(s, 80))
+          .filter((s): s is string => s !== null)
+          .slice(0, 4)
+      : [];
+  const forms =
+    !off && Array.isArray(body.forms)
+      ? body.forms
+          .filter(
+            (f): f is { id: string; name: string } =>
+              isObj(f) && typeof f.id === "string" && Boolean(text(f.name, 80))
+          )
+          .slice(0, 10)
+          .map((f) => ({ id: f.id, name: text(f.name, 80)! }))
+      : [];
+  const pass = isObj(body.visitorPass) ? body.visitorPass : {};
+  return {
+    v: 1,
+    slug: typeof body.slug === "string" && SLUG.test(body.slug) ? body.slug : "",
+    address: webAddress(body.address) ?? "",
+    state: off ? "off" : "open",
+    siteKey,
+    name: text(body.name, 80) ?? "",
+    title: text(body.title, 70) ?? "",
+    description: text(body.description, 200) ?? "",
+    language,
+    dir: body.dir === "rtl" ? "rtl" : "ltr",
+    defaultLanguage,
+    languages,
+    scheme:
+      body.scheme === "light" || body.scheme === "dark" ? body.scheme : "auto",
+    color,
+    greeting: off ? null : text(body.greeting, 500),
+    suggestions,
+    logo: readLogo(body.logo, apiBase),
+    cover: off ? null : readCover(body.cover, apiBase),
+    contact: readContact(body.contact),
+    privacyUrl: webAddress(body.privacyUrl),
+    forms,
+    // Asked for unless the page says, with a real false, that it needs none:
+    // a pass sent where it is not needed is ignored, a missing one refused.
+    visitorPass: { required: pass.required !== false },
+    indexable: body.indexable === true,
+    demo: body.demo === true,
+    poweredBy: body.poweredBy === true,
+    keepConversation: body.keepConversation === "device" ? "device" : "tab",
+  };
+}

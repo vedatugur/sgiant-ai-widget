@@ -559,6 +559,81 @@ old. It is left alone when nobody answered the read (a failed request, no
 answer in time): one bad connection erases nothing. Where a browser refuses
 storage, nothing is kept and the chat works one page at a time.
 
+## A business's own assistant page
+
+Since 3.5.0 the package also draws a whole page for one business, with its
+assistant filling it: a bar with the business's name, a language menu, a
+light and dark switch and "New conversation"; the conversation in one
+centred column that opens with the business's cover, name, greeting,
+suggested questions, request buttons and contact links; the box at the
+bottom; a one-line foot with the privacy notice. It works on a phone and a
+desktop, in light and dark, in the page's language (Turkish, English,
+German, Russian and Simplified Chinese built in).
+
+```js
+import { createSitePage, readSitePage } from "sgiant-ai-widget";
+
+// `answer` is the platform's GET /public/ai/site-page answer, read by the
+// page app (on its server, for the first paint).
+const page = createSitePage({
+  container: document.getElementById("page"), // a plain element, 100dvh
+  apiBase: "https://api.example.com",
+  page: answer,
+  initialText: new URL(location.href).searchParams.get("q") ?? undefined,
+  onState: (state) => console.log(state),
+});
+```
+
+- `createSitePage(options): SitePageHandle | null`. Options: `container`,
+  `apiBase` (the chat, forms and visitor pass are its `/public/ai/…`
+  routes; pictures are taken only from it), `page` (the answer), and
+  optionally `initialText` (put in the box, never sent), `labels` (the
+  window's words, as for the window), `poweredByHref` (where the "Powered
+  by" line links; plain text without it) and `onState`. Null, with nothing
+  drawn, when the answer is not a page this version can draw (another
+  version, a former address answered with `moved`, no site key).
+- The handle: `state`, `newConversation()` (clears without asking),
+  `setScheme("light" | "dark" | "auto")`, `destroy()`.
+- `onState` is told what the visitor sees: `ready`, `preparing` (a question
+  waits for the visitor pass: "One moment…"), `sending`, `streaming`,
+  `form`, `submitted`, `limited` (busy or too fast; the contact links are
+  added under the sentence), `offline`, `error`, `off`.
+- `readSitePage(answer, apiBase): SitePage | null` is the reading alone,
+  pure and DOM-free, for a server. Each field is judged on its own: a bad
+  colour is the default colour, a picture on another server or a link that
+  is not https is left out.
+- An answer with `state: "off"` draws the closed view: who the business is
+  and how to reach it, and no box.
+- The page draws its own `header`, `main` and `footer`, sets `lang` and
+  `dir` on its root and is laid out with logical properties, so a
+  right-to-left language needs no change here. Give it a plain element at
+  the top of the body.
+- Every turn carries the page's `language` and a **visitor pass**: a
+  proof-of-work the browser does in a Worker after the first paint (about
+  0.1 s on a laptop at the default 18 bits). A Content-Security-Policy must
+  allow `worker-src blob:` for the Worker; without it the work runs on the
+  main thread in short slices. A refused pass (`visitor_pass_required`) is
+  earned again and the question sent once more; a second refusal shows the
+  server's sentence with a Reload button.
+- The conversation is kept in the tab, or on the device for a day when the
+  answer says `keepConversation: "device"`. A visitor's light or dark
+  choice is kept in `aiw:scheme:<siteKey>`.
+- Without a bundler: `sgiant-ai-widget/page-global`
+  (`dist/sgiant-ai-widget-page.global.js`) defines `window.SgiantAiWidgetPage`
+  with `createSitePage`, `createSitePagePreview` and `readSitePage`. The
+  WordPress global does not carry the page.
+- `createSitePagePreview({ container, page, apiBase?, labels? })` in
+  `./internal` draws the same page from the answer being edited and sends
+  nothing.
+
+The example is `examples/page.html`; `npm run page:mock` serves it against
+a stand-in for the platform (`scripts/page-mock-server.mjs`).
+
+Adding a language is one file, `src/page-labels-<code>.ts` (copy the English
+one), and its line in `src/page-labels.ts`; a test checks the two agree. The
+German, Russian and Chinese files were drafted by a machine and are marked
+so until a native speaker has read them.
+
 ## Flagging a conversation
 
 Pass `onFlag` to put a flag control in the header: clicking it asks for a
@@ -642,6 +717,21 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.5
+
+From 3.4.0. Nothing is removed, and every existing window behaves as it did.
+
+- New: `createSitePage`, `readSitePage` and their types in the main entry,
+  `createSitePagePreview` in `./internal`, and the page's own global,
+  `./page-global` (see "A business's own assistant page"). The WordPress
+  global (`./global`) does not carry them, so it grows by about 1 kB (gzip)
+  and not by the page's 15.
+- A business form whose api sends more consent languages keeps them
+  (`SiteForms.consent` gains keys beside `tr` and `en`), and a field whose
+  options are translated keeps their default-language values
+  (`optionValues`): a suggestion may name either, and the answer sent is
+  the default-language one. A form without them is read as before.
 
 ## Upgrading to 3.4
 

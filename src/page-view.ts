@@ -1,0 +1,807 @@
+/**
+ * A BUSINESS'S OWN ASSISTANT PAGE, DRAWN (sgiant-platform#725).
+ *
+ * `createSitePage` fills one element with a whole page for one business:
+ * a bar with its name, the language menu, the light and dark switch and
+ * "New conversation"; the conversation in one centred column, opening with
+ * the business's cover, name, greeting, suggested questions and how to
+ * reach it; the box at the bottom; a one-line foot. The page app (server
+ * side) reads the page's answer and calls this with it; the customer's
+ * settings screen calls `createSitePagePreview` with the answer it is
+ * editing, and nothing is sent from that.
+ *
+ * The chat in the middle is the window's own (`createAiChatWidget`), with
+ * the same log, box, markdown, cards and business forms as the bubble on a
+ * WordPress site. What a page adds reaches it through ./page-hooks: the
+ * visitor pass on each turn and form, the page's language for the forms,
+ * the conversation kept in the tab or on the device, and what the page
+ * shows around a turn (busy, offline, a form, a request sent).
+ *
+ * THE PAGE DRAWS ITS OWN LANDMARKS: a header, a main and a footer. Give it
+ * a plain element at the top of the body, sized to the screen (the page app
+ * gives it 100dvh, with 100vh before it for older browsers).
+ */
+import { createAiChatWidget, type AiChatWidgetHandle, type AiChatWidgetOptions } from "./widget";
+import type { WidgetLabels } from "./labels";
+import { readSitePage, type SitePage, type SitePageContact } from "./site-page";
+import { pagePack } from "./page-labels";
+import { fill } from "./page-words";
+import { attachPage, type PageControls, type PageHooks } from "./page-hooks";
+import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
+import { forgetSiteChats, siteChatKey } from "./site-chat";
+import { injectStyles } from "./styles";
+import { injectPageStyles } from "./page-styles";
+import { PREFIX } from "./prefix";
+import { readItem, writeItem } from "./storage";
+import { accentInk, resolveAccentContrast } from "./contrast";
+
+/** What the visitor is seeing, for a page that wants to follow along. */
+export type SitePageState =
+  /** The page is drawn and waits for a question. */
+  | "ready"
+  /** A question waits for the visitor pass ("One moment…"). */
+  | "preparing"
+  | "sending"
+  | "streaming"
+  /** A business form is open in the conversation. */
+  | "form"
+  /** A form was sent to the business. */
+  | "submitted"
+  /** The server said it is busy, or the visitor asked too fast. */
+  | "limited"
+  /** No connection. */
+  | "offline"
+  /** The turn failed for another reason (a server error). */
+  | "error"
+  /** The business's assistant is switched off: the closed view. */
+  | "off";
+
+export interface SitePageOptions {
+  /** The element the page fills, at 100% of its size. */
+  container: HTMLElement;
+  /** The api's address, e.g. `https://api.example.com`. The chat, the
+   *  forms and the visitor pass are its `/public/ai/…` routes, and the
+   *  page's pictures are taken only from it. */
+  apiBase: string;
+  /** The `GET /public/ai/site-page` answer, as the page app read it. */
+  page: unknown;
+  /** Put in the box, never sent (a link's `?q=`). */
+  initialText?: string;
+  /** The window's words, where the host words them differently. */
+  labels?: Partial<WidgetLabels>;
+  /** Where the "Powered by" line links; without it, plain text. */
+  poweredByHref?: string;
+  onState?: (state: SitePageState) => void;
+}
+
+export interface SitePageHandle {
+  /** What the visitor is seeing now. */
+  readonly state: SitePageState;
+  /** The conversation cleared and the opening view back, without asking. */
+  newConversation(): void;
+  /** Light, dark, or the device's own. Not kept: the visitor's switch is. */
+  setScheme(scheme: "light" | "dark" | "auto"): void;
+  destroy(): void;
+}
+
+/** The platform's name, for "Powered by". */
+const BRAND = "sgiant";
+
+/** The page's own backgrounds, as the contract names them. */
+const PAGE_BG = { light: "#ffffff", dark: "#111317" } as const;
+
+/**
+ * PARTS A PAGE DRAWS ITSELF: NONE YET. The seam for phase 2, where the
+ * server will draw an availability card and a booking-request form in the
+ * conversation (`seams_for_later` in the contract). A part named here is
+ * drawn by its renderer whether or not the window's parts dictionary knows
+ * it; the column gives it the full width.
+ */
+const PAGE_PARTS: Record<
+  string,
+  (host: HTMLElement, spec: unknown) => (() => void) | void
+> = {};
+
+/** Codes of a refusal that is not "we are busy". */
+const NOT_BUSY = new Set([
+  "visitor_rate_limit",
+  "message_too_long",
+  "visitor_pass_required",
+  "site_unavailable",
+]);
+
+const ICON = {
+  globe:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
+  moon:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  plus:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  phone:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+  chat:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>',
+  mail:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg>',
+  web:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  pin:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  form:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+} as const;
+
+function node<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls.split(" ").map((c) => `${PREFIX}-${c}`).join(" ");
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function img(src: string, alt: string, cls?: string): HTMLImageElement {
+  const i = node("img", cls);
+  i.src = src;
+  i.alt = alt;
+  i.decoding = "async";
+  return i;
+}
+
+function outLink(a: HTMLAnchorElement, href: string): HTMLAnchorElement {
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+/** The ways to reach the business, as links a thumb can hit. */
+function contactBlock(
+  c: SitePageContact,
+  w: ReturnType<typeof pagePack>["page"],
+  heading?: string
+): HTMLElement | null {
+  const items: HTMLElement[] = [];
+  const add = (href: string, label: string, icon: string, out: boolean) => {
+    const li = node("li");
+    const a = node("a", "page-link");
+    if (out) outLink(a, href);
+    else a.href = href;
+    a.innerHTML = icon;
+    a.append(document.createTextNode(label));
+    li.append(a);
+    items.push(li);
+  };
+  if (c.phone) add(`tel:${c.phone.replace(/[^\d+]/g, "")}`, w.contactCall, ICON.phone, false);
+  if (c.whatsapp) add(c.whatsapp, w.contactWhatsapp, ICON.chat, true);
+  if (c.email) add(`mailto:${c.email}`, w.contactEmail, ICON.mail, false);
+  if (c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true);
+  if (c.website) add(c.website, w.contactWebsite, ICON.web, true);
+  if (!items.length && !c.address) return null;
+  const box = node("section", "page-contact");
+  const h = node("h2", "page-h2", heading ?? w.contactTitle);
+  h.id = `${PREFIX}-pc-${Math.random().toString(36).slice(2, 8)}`;
+  box.setAttribute("aria-labelledby", h.id);
+  box.append(h);
+  if (items.length) {
+    const ul = node("ul", "page-links");
+    ul.append(...items);
+    box.append(ul);
+  }
+  if (c.address) box.append(node("p", "page-address", c.address));
+  return box;
+}
+
+interface Built {
+  handle: SitePageHandle;
+}
+
+function build(
+  o: SitePageOptions & { preview: boolean },
+  page: SitePage
+): Built {
+  injectStyles();
+  injectPageStyles();
+  const api = o.apiBase.replace(/\/+$/, "");
+  const pack = pagePack(page.language);
+  const w = pack.page;
+  const name = page.name || pack.window.unnamedAssistant;
+  const cleanups: Array<() => void> = [];
+  let state: SitePageState = page.state === "off" ? "off" : "ready";
+  const setState = (s: SitePageState): void => {
+    if (s === state) return;
+    state = s;
+    try {
+      o.onState?.(s);
+    } catch {
+      /* a host's listener is not the page's problem */
+    }
+  };
+
+  // ── The root, its language and direction ───────────────────────────────
+  const root = node("div", "page");
+  root.lang = page.language;
+  root.dir = page.dir;
+  root.setAttribute("data-state", page.state);
+  const accent = page.color ?? "#6d28d9";
+  const inkLight = accentInk(accent, PAGE_BG.light) ?? accent;
+  const inkDark = accentInk(accent, PAGE_BG.dark) ?? accent;
+  root.style.setProperty("--pg-accent", accent);
+  root.style.setProperty("--pg-on-accent", resolveAccentContrast(accent) ?? "#ffffff");
+  root.style.setProperty("--pg-ink-light", inkLight);
+  root.style.setProperty("--pg-ink-dark", inkDark);
+
+  // ── Scheme: the business's, or the device's with the visitor's switch ──
+  const schemeKey = `aiw:scheme:${page.siteKey}`;
+  let scheme: "light" | "dark" | "auto" = page.scheme;
+  let chosen: "light" | "dark" | null =
+    page.scheme === "auto" && !o.preview
+      ? ((v) => (v === "light" || v === "dark" ? v : null))(readItem(schemeKey))
+      : null;
+  const media =
+    typeof window !== "undefined" && window.matchMedia
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
+  let panelEl: HTMLElement | null = null;
+  const isDark = (): boolean =>
+    scheme === "dark" ||
+    (scheme === "auto" && (chosen ? chosen === "dark" : media?.matches === true));
+  const paintScheme = (): void => {
+    const dark = isDark();
+    root.classList.toggle(`${PREFIX}-page-dark`, dark);
+    // The window's own sheet reads `.dark` above its panel, and -light on it.
+    root.classList.toggle("dark", dark);
+    panelEl?.classList.toggle(`${PREFIX}-light`, !dark);
+    if (schemeBtn) {
+      schemeBtn.innerHTML = dark ? ICON.sun : ICON.moon;
+      const label = dark ? w.switchToLight : w.switchToDark;
+      schemeBtn.setAttribute("aria-label", label);
+      schemeBtn.title = label;
+    }
+  };
+  const onMedia = (): void => paintScheme();
+  media?.addEventListener?.("change", onMedia);
+  cleanups.push(() => media?.removeEventListener?.("change", onMedia));
+
+  // ── The skip link and the bar ───────────────────────────────────────────
+  const skip = node("a", "page-skip", w.skipToChat);
+  skip.href = "#";
+  const top = node("header", "page-top");
+  const brand = node("div", "page-brand");
+  if (page.logo) {
+    const light = img(page.logo.src, "", "page-logo-light");
+    light.setAttribute("aria-hidden", "true");
+    brand.append(light);
+    if (page.logo.srcDark) {
+      light.classList.add(`${PREFIX}-page-has-dark`);
+      const dark = img(page.logo.srcDark, "", "page-logo-dark");
+      dark.setAttribute("aria-hidden", "true");
+      brand.append(dark);
+    }
+  }
+  const h1 = node("h1", "page-name", name);
+  // A logo is a lockup that carries the name: the heading is then for a
+  // screen reader only, not the name a second time beside its picture.
+  if (page.logo) h1.classList.add(`${PREFIX}-page-sr`);
+  brand.append(h1);
+  const actions = node("div", "page-actions");
+  top.append(brand, actions);
+
+  // The language menu: links to the page in each language it offers.
+  if (page.languages.length > 1) {
+    const wrap = node("div", "page-lang");
+    const btn = node("button", "page-btn");
+    btn.type = "button";
+    btn.setAttribute("aria-haspopup", "true");
+    btn.setAttribute("aria-expanded", "false");
+    const current =
+      page.languages.find((l) => l.code === page.language) ?? page.languages[0]!;
+    btn.innerHTML = ICON.globe;
+    const t = node("span", "page-btn-t", current.name);
+    btn.append(t);
+    btn.setAttribute("aria-label", `${w.language}: ${current.name}`);
+    const menu = node("ul", "page-menu");
+    menu.hidden = true;
+    menu.setAttribute("aria-label", w.language);
+    for (const l of page.languages) {
+      const li = node("li");
+      const a = node("a");
+      a.href = l.address;
+      a.lang = l.code;
+      a.hreflang = l.code;
+      a.dir = l.dir;
+      a.textContent = l.name;
+      if (l.code === page.language) a.setAttribute("aria-current", "true");
+      if (o.preview) a.addEventListener("click", (e) => e.preventDefault());
+      li.append(a);
+      menu.append(li);
+    }
+    const setOpen = (open: boolean): void => {
+      menu.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+    };
+    btn.addEventListener("click", () => {
+      setOpen(menu.hidden);
+      if (!menu.hidden)
+        (menu.querySelector('[aria-current="true"]') as HTMLElement | null)?.focus();
+    });
+    const onDoc = (e: Event): void => {
+      if (!wrap.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape" && !menu.hidden) {
+        setOpen(false);
+        btn.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDoc);
+    wrap.addEventListener("keydown", onKey);
+    cleanups.push(() => document.removeEventListener("pointerdown", onDoc));
+    wrap.append(btn, menu);
+    actions.append(wrap);
+  }
+
+  // Light and dark: only where the business left it to the device.
+  let schemeBtn: HTMLButtonElement | null = null;
+  if (page.scheme === "auto") {
+    schemeBtn = node("button", "page-btn");
+    schemeBtn.type = "button";
+    schemeBtn.addEventListener("click", () => {
+      chosen = isDark() ? "light" : "dark";
+      if (!o.preview) writeItem(schemeKey, chosen);
+      paintScheme();
+    });
+    actions.append(schemeBtn);
+  }
+
+  const newBtn = node("button", "page-btn page-new");
+  newBtn.type = "button";
+  newBtn.innerHTML = ICON.plus;
+  newBtn.append(node("span", "page-btn-t", w.newConversation));
+  newBtn.setAttribute("aria-label", w.newConversation);
+  newBtn.hidden = true;
+
+  const main = node("main", "page-main");
+  main.id = `${PREFIX}-page-main`;
+  const foot = node("footer", "page-foot");
+  if (page.privacyUrl) {
+    const a = outLink(node("a"), page.privacyUrl);
+    a.textContent = w.privacy;
+    foot.append(a);
+  }
+  if (page.poweredBy) {
+    const words = fill(w.poweredBy, { brand: BRAND });
+    if (o.poweredByHref && /^https:\/\//.test(o.poweredByHref)) {
+      const a = outLink(node("a"), o.poweredByHref);
+      a.textContent = words;
+      foot.append(a);
+    } else foot.append(node("span", undefined, words));
+  }
+
+  root.append(skip, top, main, foot);
+  o.container.append(root);
+  paintScheme();
+
+  let chat: AiChatWidgetHandle | null = null;
+  let pass: VisitorPass | null = null;
+  let controls: PageControls | null = null;
+
+  // ── The closed view ──────────────────────────────────────────────────────
+  if (page.state === "off") {
+    const closed = node("div", "page-closed");
+    const card = node("div", "page-closed-card");
+    const id = node("div", "page-id");
+    if (page.logo) {
+      const mark = node("div", `page-mark${page.logo.symbol ? "" : " page-mark-wide"}`);
+      mark.append(img(page.logo.symbol ?? page.logo.src, ""));
+      mark.setAttribute("aria-hidden", "true");
+      id.append(mark);
+    }
+    const big = node("p", "page-big", name);
+    big.setAttribute("aria-hidden", "true");
+    id.append(big);
+    card.append(id, node("h2", undefined, w.closedTitle));
+    const contacts = contactBlock(page.contact, w, fill(w.closedBody, { name }));
+    if (contacts) card.append(contacts);
+    closed.append(card);
+    main.append(closed);
+    skip.addEventListener("click", (e) => {
+      e.preventDefault();
+      (closed.querySelector("a") as HTMLElement | null)?.focus();
+    });
+    setState("off");
+  } else {
+    // ── The open page: the window's chat in the middle ────────────────────
+    const offline = node("div", "page-offline");
+    offline.setAttribute("role", "status");
+    offline.hidden = true;
+    offline.append(node("p", undefined, w.offline));
+    const syncOffline = (): boolean => {
+      const off = typeof navigator !== "undefined" && navigator.onLine === false;
+      offline.hidden = !off;
+      if (off) setState("offline");
+      else if (state === "offline") setState("ready");
+      return off;
+    };
+    const onNet = (): void => void syncOffline();
+    window.addEventListener("online", onNet);
+    window.addEventListener("offline", onNet);
+    cleanups.push(() => {
+      window.removeEventListener("online", onNet);
+      window.removeEventListener("offline", onNet);
+    });
+
+    if (page.visitorPass.required && !o.preview) {
+      pass = createVisitorPass({
+        apiBase: api,
+        siteKey: page.siteKey,
+        storageKey: `aiw:pass:site:${page.siteKey}`,
+        onTimed: (t: PassTiming) =>
+          root.dispatchEvent(
+            new CustomEvent(`${PREFIX}:pass`, { detail: t, bubbles: true })
+          ),
+      });
+    }
+
+    // The opening view, drawn into the top of the conversation.
+    const hero = node("div", "page-hero");
+    if (page.cover) {
+      const fig = node("figure", "page-cover");
+      const c = img(page.cover.src, page.cover.alt);
+      if (page.cover.srcset) {
+        c.srcset = page.cover.srcset;
+        c.sizes = "(min-width: 800px) 760px, 100vw";
+      }
+      if (page.cover.width && page.cover.height) {
+        c.width = page.cover.width;
+        c.height = page.cover.height;
+      }
+      c.setAttribute("fetchpriority", "high");
+      if (!page.cover.alt) c.setAttribute("role", "presentation");
+      fig.append(c);
+      hero.append(fig);
+    }
+    const id = node("div", "page-id");
+    if (page.logo) {
+      const mark = node("div", `page-mark${page.logo.symbol ? "" : " page-mark-wide"}`);
+      mark.append(img(page.logo.symbol ?? page.logo.src, ""));
+      mark.setAttribute("aria-hidden", "true");
+      id.append(mark);
+    }
+    const big = node("p", "page-big", name);
+    // The bar's heading says it to a screen reader; this is for the eye.
+    big.setAttribute("aria-hidden", "true");
+    id.append(big);
+    hero.append(id);
+    if (page.description) hero.append(node("p", "page-desc", page.description));
+    if (page.demo) hero.append(node("p", "page-demo", w.demo));
+
+    // Under the greeting: the questions, the requests, the ways to reach it.
+    const after = node("div", "page-after");
+    const requests = node("div", "page-chips");
+    for (const f of page.forms.slice(0, 2)) {
+      const chip = node("button", "page-chip page-chip-req");
+      chip.type = "button";
+      chip.innerHTML = ICON.form;
+      chip.append(document.createTextNode(fill(w.leaveRequest, { form: f.name })));
+      chip.addEventListener("click", () =>
+        controls?.send(fill(w.leaveRequest, { form: f.name }))
+      );
+      requests.append(chip);
+    }
+    const contacts = contactBlock(page.contact, w);
+
+    const placeOpening = (): void => {
+      if (!controls) return;
+      const { log, suggestionsEl } = controls;
+      log.prepend(hero);
+      // After the greeting (the first message), or at the top when none.
+      const greeting = hero.nextElementSibling;
+      const anchor =
+        greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
+      anchor.after(after);
+      after.replaceChildren(suggestionsEl);
+      if (requests.childElementCount) after.append(requests);
+      if (contacts) after.append(contacts);
+      // The opening view is read from its top; a conversation kept from
+      // before, from its last line.
+      log.scrollTop = controls.hasUserMessage() ? log.scrollHeight : 0;
+    };
+
+    const busyAfter = (card: HTMLElement): void => {
+      const c = contactBlock(page.contact, w, w.busyContact);
+      if (c) card.append(c);
+    };
+
+    const hooks: PageHooks = {
+      storage: page.keepConversation,
+      async turnBody(fresh, waiting) {
+        if (!pass) return {};
+        if (!fresh && pass.ready()) {
+          const p = await pass.get();
+          return p ? { visitorPass: p } : {};
+        }
+        waiting();
+        const p = await pass.get(fresh);
+        return p ? { visitorPass: p } : {};
+      },
+      renewsOn: (code) => code === "visitor_pass_required" && pass !== null,
+      waitingText: w.oneMoment,
+      maySend: () => !syncOffline(),
+      onTurn(e) {
+        if (e.kind === "sending") setState("sending");
+        else if (e.kind === "waiting") setState("preparing");
+        else if (e.kind === "streaming") setState("streaming");
+        else if (!e.failed) setState("ready");
+        else if (e.transport) setState(syncOffline() ? "offline" : "error");
+        else if (e.code === "site_unavailable") setState("off");
+        else if (e.code && e.code !== "message_too_long" && e.code !== "visitor_pass_required")
+          setState("limited");
+        else setState("error");
+      },
+      onError(card, code, transport) {
+        if (transport && typeof navigator !== "undefined" && navigator.onLine === false) {
+          const t = card.querySelector(`.${PREFIX}-error-text`);
+          if (t) t.textContent = w.offline;
+          return;
+        }
+        if (code === "site_unavailable") {
+          const c = contactBlock(page.contact, w, fill(w.closedBody, { name }));
+          if (c) card.append(c);
+          return;
+        }
+        if (code === "visitor_pass_required") {
+          const b = node("button", "error-btn", w.reload);
+          b.type = "button";
+          b.addEventListener("click", () => location.reload());
+          const row =
+            card.querySelector(`.${PREFIX}-error-actions`) ?? card;
+          row.append(b);
+          return;
+        }
+        if (code && !NOT_BUSY.has(code)) busyAfter(card);
+      },
+      formsQuery: `&lang=${encodeURIComponent(page.language)}`,
+      consentFor(consent) {
+        for (const lang of [page.language, page.defaultLanguage, "en"])
+          if (typeof consent[lang] === "string" && consent[lang])
+            return { text: consent[lang]!, language: lang };
+        return { text: consent.en ?? "", language: "en" };
+      },
+      async submitBody(fresh) {
+        if (!pass) return {};
+        const p = await pass.get(fresh);
+        return p ? { visitorPass: p } : {};
+      },
+      onForm: (kind) => setState(kind === "open" ? "form" : "submitted"),
+      partNames: new Set(Object.keys(PAGE_PARTS)),
+      mount(c) {
+        controls = c;
+        panelEl = c.panel;
+        paintScheme();
+        c.form.before(offline);
+        placeOpening();
+        // The bar's "New conversation" and the root's opening-view class
+        // follow the window's own -blank (nothing asked yet).
+        const syncBlank = (): void => {
+          const blank = c.panel.classList.contains(`${PREFIX}-blank`);
+          root.classList.toggle(`${PREFIX}-page-blank`, blank);
+          newBtn.hidden = blank || o.preview;
+        };
+        const watch = new MutationObserver(syncBlank);
+        watch.observe(c.panel, { attributes: true, attributeFilter: ["class"] });
+        cleanups.push(() => watch.disconnect());
+        syncBlank();
+      },
+      onLogReset: () => placeOpening(),
+    };
+
+    const chatOpts: AiChatWidgetOptions = {
+      endpoint: o.preview ? "about:blank" : `${api}/public/ai/chat`,
+      extraBody: { siteKey: page.siteKey, language: page.language },
+      siteChat: true,
+      ...(o.preview ? { preview: true } : {}),
+      container: main,
+      ...(o.preview ? {} : { persistKey: siteChatKey(page.siteKey) }),
+      siteForms: {
+        formsUrl: `${api}/public/ai/site-forms`,
+        submitUrl: `${api}/public/ai/site-forms/submit`,
+        siteKey: page.siteKey,
+      },
+      expandable: false,
+      markMotion: false,
+      dozeAfterMs: 0,
+      title: name,
+      ...(page.greeting ? { greeting: page.greeting } : {}),
+      accent,
+      locale: page.language,
+      ...(page.suggestions.length
+        ? { getSuggestions: () => page.suggestions }
+        : {}),
+      ...(page.logo?.symbol ? { avatarUrl: page.logo.symbol } : {}),
+      labels: { ...pack.window, ...(o.labels ?? {}) },
+      // The accent as ink (links, rings, chips) on the PAGE's two
+      // backgrounds: the contrast guard. Its fills keep the accent itself,
+      // with a foreground chosen to read on it.
+      theme: { "accent-ink-light": inkLight, "accent-ink-dark": inkDark },
+      renderers: PAGE_PARTS,
+    };
+    attachPage(chatOpts, hooks);
+    // What another site's key left in this tab could never be shown again.
+    if (!o.preview) forgetSiteChats(page.siteKey);
+    chat = createAiChatWidget(chatOpts);
+
+    // "New conversation", asked first when there is something to lose.
+    newBtn.addEventListener("click", () => {
+      if (!controls) return;
+      if (!controls.hasUserMessage()) {
+        controls.newChat();
+        return;
+      }
+      confirmNew();
+    });
+    actions.append(newBtn);
+    const confirmNew = (): void => {
+      const scrim = node("div", "page-scrim");
+      const box = node("div", "page-dialog");
+      box.setAttribute("role", "alertdialog");
+      box.setAttribute("aria-modal", "true");
+      const h = node("h2", undefined, w.newConversationTitle);
+      h.id = `${PREFIX}-page-dlg-t`;
+      const p = node("p", undefined, w.newConversationBody);
+      p.id = `${PREFIX}-page-dlg-b`;
+      box.setAttribute("aria-labelledby", h.id);
+      box.setAttribute("aria-describedby", p.id);
+      const row = node("div", "page-dialog-row");
+      const no = node("button", "page-btn page-new", w.newConversationNo);
+      no.type = "button";
+      const yes = node("button", "page-btn page-primary", w.newConversationYes);
+      yes.type = "button";
+      row.append(no, yes);
+      box.append(h, p, row);
+      scrim.append(box);
+      root.append(scrim);
+      const close = (cleared: boolean): void => {
+        scrim.remove();
+        if (cleared) {
+          controls?.newChat();
+          if (fine()) controls?.input.focus();
+          else skip.focus();
+        } else newBtn.focus();
+      };
+      no.addEventListener("click", () => close(false));
+      yes.addEventListener("click", () => close(true));
+      scrim.addEventListener("click", (e) => {
+        if (e.target === scrim) close(false);
+      });
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") close(false);
+        // Two buttons: Tab goes between them and stays in the question.
+        if (e.key === "Tab") {
+          e.preventDefault();
+          (document.activeElement === yes ? no : yes).focus();
+        }
+      });
+      yes.focus();
+    };
+
+    skip.addEventListener("click", (e) => {
+      e.preventDefault();
+      controls?.input.focus();
+    });
+
+    // A link's question, in the box and never sent.
+    const q = typeof o.initialText === "string" ? o.initialText.trim().slice(0, 500) : "";
+    if (q && controls && !(controls as PageControls).input.value.trim())
+      (controls as PageControls).setDraft(q);
+
+    // THE PHONE'S KEYBOARD. Where the browser does not shrink the page for
+    // it (iOS Safari), the page is held to the part of the screen the
+    // keyboard leaves, so the box and the last line stay in sight.
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (vv && !o.preview) {
+      let was = false;
+      const onVv = (): void => {
+        const kb = window.innerHeight - vv.height > 120;
+        root.classList.toggle(`${PREFIX}-page-kb`, kb);
+        if (kb) {
+          root.style.height = `${vv.height}px`;
+          root.style.top = `${vv.offsetTop}px`;
+        } else {
+          root.style.height = "";
+          root.style.top = "";
+        }
+        controls?.relayout();
+        if (kb !== was) controls?.scrollDown();
+        was = kb;
+      };
+      vv.addEventListener("resize", onVv);
+      vv.addEventListener("scroll", onVv);
+      cleanups.push(() => {
+        vv.removeEventListener("resize", onVv);
+        vv.removeEventListener("scroll", onVv);
+      });
+    }
+
+    syncOffline();
+    // A mouse: the box is ready to type in. A touch screen: nothing is
+    // focused, so no keyboard covers the page before it is read.
+    if (!o.preview && fine()) (controls as PageControls | null)?.input.focus({ preventScroll: true });
+    pass?.start();
+  }
+
+  // The state the page opened in, said once, so a listener need not read it.
+  try {
+    o.onState?.(state);
+  } catch {
+    /* as above */
+  }
+
+  return {
+    handle: {
+      get state() {
+        return state;
+      },
+      newConversation() {
+        controls?.newChat();
+      },
+      setScheme(s) {
+        scheme = s === "light" || s === "dark" ? s : "auto";
+        chosen = null;
+        paintScheme();
+      },
+      destroy() {
+        for (const c of cleanups.splice(0)) c();
+        pass?.destroy();
+        chat?.destroy();
+        root.remove();
+      },
+    },
+  };
+}
+
+function fine(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(pointer:fine)").matches === true
+  );
+}
+
+/**
+ * Draw a business's assistant page in `container`. Null, with nothing drawn,
+ * when `page` is not a page the window can draw (see `readSitePage`): the
+ * page app shows its own "not found" then. A page that is switched off is
+ * drawn: its closed view, with the ways to reach the business.
+ */
+export function createSitePage(o: SitePageOptions): SitePageHandle | null {
+  const page = readSitePage(o.page, o.apiBase);
+  if (!page || !o.container) return null;
+  return build({ ...o, preview: false }, page).handle;
+}
+
+/**
+ * THE PAGE AS ITS BUSINESS SETS IT UP: drawn in `container` from the answer
+ * being edited, exactly as a visitor will see it, and unable to send.
+ * Nothing is read from or sent to a server: no visitor pass, no forms, no
+ * chat. Call `destroy()` before drawing it again with changed settings.
+ */
+export function createSitePagePreview(o: {
+  container: HTMLElement;
+  page: unknown;
+  /** The api's address, so the page's pictures are shown; without it, none. */
+  apiBase?: string;
+  labels?: Partial<WidgetLabels>;
+}): SitePageHandle | null {
+  // No address: no picture is taken (each must be on the api's own server).
+  const apiBase = o.apiBase ?? "";
+  const page = readSitePage(o.page, apiBase);
+  if (!page || !o.container) return null;
+  return build(
+    { container: o.container, apiBase, page: o.page, preview: true, ...(o.labels ? { labels: o.labels } : {}) },
+    page
+  ).handle;
+}

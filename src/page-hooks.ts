@@ -1,0 +1,94 @@
+/**
+ * THE SEAM BETWEEN A BUSINESS'S ASSISTANT PAGE AND THE WINDOW'S CORE.
+ *
+ * `createSitePage` (./page-view) draws a whole page and puts the ordinary
+ * window inside it: the same log, composer, markdown, cards, site forms and
+ * stream as the bubble on a WordPress site. What the page needs on top of
+ * that (a visitor pass on every turn, the page's language for its forms, a
+ * conversation that may be kept on the device, the hero that goes when the
+ * conversation starts) reaches the core through the hooks below, and only
+ * through them.
+ *
+ * They are held in a WeakMap keyed by the options object the page builds, so
+ * nothing about them is an option a host could pass: `createAiChatWidget`
+ * and its public options are exactly what they were, and every other window
+ * finds no hooks and runs exactly as before.
+ */
+
+/** A turn's progress, as the page tells its visitor about it. */
+export type PageTurnEvent =
+  | { kind: "sending" }
+  /** The send waits for the visitor pass ("One moment…"). */
+  | { kind: "waiting" }
+  | { kind: "streaming" }
+  | {
+      kind: "ended";
+      /** The server's code for a refusal it wrote a sentence for. */
+      code?: string;
+      /** The turn failed (a refusal, a server error or a lost stream). */
+      failed: boolean;
+      /** Nothing was heard back: the network, not the server. */
+      transport: boolean;
+    };
+
+/** What the core hands the page once its nodes exist. */
+export interface PageControls {
+  panel: HTMLElement;
+  log: HTMLElement;
+  input: HTMLTextAreaElement;
+  form: HTMLFormElement;
+  suggestionsEl: HTMLElement;
+  /** Clear the conversation and show the greeting again. */
+  newChat(): void;
+  /** The visitor has written something in this conversation. */
+  hasUserMessage(): boolean;
+  /** Send a question as if typed (a request chip). */
+  send(text: string): void;
+  /** Put text in the box without sending it. */
+  setDraft(text: string): void;
+  /** Resize the box after the space around it changed. */
+  relayout(): void;
+  /** Scroll to the last line. */
+  scrollDown(force?: boolean): void;
+}
+
+export interface PageHooks {
+  /** Where the conversation is kept: the tab, or the device for a day. */
+  storage: "tab" | "device";
+  /** Extra fields for a turn's body: `{ visitorPass }`. `fresh` asks for a
+   *  new pass; `waiting` is called once when the send has to wait for one. */
+  turnBody(fresh: boolean, waiting: () => void): Promise<Record<string, unknown>>;
+  /** A refusal with this code is answered by a new pass and one more send. */
+  renewsOn(code: string): boolean;
+  /** The line under the conversation while the send waits for the pass. */
+  waitingText: string;
+  /** False while the visitor cannot send (offline): the text stays put. */
+  maySend(): boolean;
+  onTurn(e: PageTurnEvent): void;
+  /** An error card was drawn: the page may add to it (the contact links). */
+  onError(card: HTMLElement, code: string | undefined, transport: boolean): void;
+  /** Appended to the forms read: `&lang=de`. */
+  formsQuery: string;
+  /** The consent sentence for the page's language, and the language it is in. */
+  consentFor(consent: Readonly<Record<string, string>>): { text: string; language: string };
+  /** Extra fields for a form's submission; `fresh` asks for a new pass. */
+  submitBody(fresh: boolean): Promise<Record<string, unknown>>;
+  onForm(kind: "open" | "submitted"): void;
+  /** Parts the page draws itself (none yet: the seam for phase 2's
+   *  availability card and booking-request form). */
+  partNames: ReadonlySet<string>;
+  /** The core's nodes, once. */
+  mount(controls: PageControls): void;
+  /** The log was emptied and the greeting drawn again. */
+  onLogReset(): void;
+}
+
+const hooks = new WeakMap<object, PageHooks>();
+
+export function attachPage(opts: object, h: PageHooks): void {
+  hooks.set(opts, h);
+}
+
+export function pageOf(opts: object): PageHooks | null {
+  return hooks.get(opts) ?? null;
+}

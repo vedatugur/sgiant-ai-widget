@@ -132,9 +132,12 @@ export function injectStyles(): void {
     `.dark .${PREFIX}-bubble`,
     `.dark .${PREFIX}-panel`,
   );
+  // An assistant page that its business set to light, or that its visitor
+  // switched to light, says so on its panel with -light: the device's dark
+  // preference then does not apply to it. No other window carries the class.
   const darkWhenNobodySaid = darkRules(
     `.${PREFIX}-bubble:not(.${PREFIX}-host-tokens)`,
-    `.${PREFIX}-panel:not(.${PREFIX}-host-tokens)`,
+    `.${PREFIX}-panel:not(.${PREFIX}-host-tokens):not(.${PREFIX}-light)`,
   );
   // The advanced view's rules (sgiant-platform#702), computed here for the
   // same reason as the two above.

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <!-- interactive-widget: on Android Chrome the keyboard shrinks the page
+         itself, so the box stays above it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>sgiant-ai-widget — a business's assistant page</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      /* The page app's part: one element the size of the screen. */
+      #page { height: 100vh; height: 100dvh; }
+      .moved { font: 16px/1.5 system-ui, sans-serif; padding: 2rem 1rem; }
+    </style>
+  </head>
+  <body>
+    <div id="page"></div>
+    <script src="./sgiant-ai-widget-page.global.js"></script>
+    <script type="module">
+      // A business's assistant page, drawn by createSitePage from the
+      // platform's contract fixtures. Everything it asks the api is answered
+      // by ./page-mock.mjs: in this page, or by scripts/page-mock-server.mjs
+      // when opened with ?server (npm run page:mock). The hotel is invented.
+      //
+      // ?lang=tr|en|de|ru|zh  ?fixture=v1|off|moved  ?q=a question for the box
+      // ?long  (a conversation already under way)
+      import { createPageMock } from "./page-mock.mjs";
+      const qs = new URLSearchParams(location.search);
+      const lang = qs.get("lang") || "tr";
+      const fixture = qs.get("fixture") || "v1";
+      const api = location.origin;
+      const here = (l) => {
+        const u = new URL(location.href);
+        u.searchParams.set("lang", l);
+        return u.href;
+      };
+      if (!qs.has("server")) {
+        const mock = createPageMock({
+          loadFixture: (name) => fetch(`./page-fixtures/${name}`).then((r) => r.json()),
+          assets: new URL("./page-assets", location.href).href,
+          pageAddress: here,
+        });
+        const real = window.fetch.bind(window);
+        window.fetch = async (input, init) =>
+          (await mock.handle(new Request(input, init))) ?? real(input, init);
+      }
+      const answer = await fetch(
+        `${api}/public/ai/site-page?slug=ornek-koy-otel&lang=${encodeURIComponent(lang)}&fixture=${encodeURIComponent(fixture)}`
+      ).then((r) => r.json());
+      const box = document.getElementById("page");
+      if (answer.moved) {
+        // The page app answers this with a 301; the example says so.
+        const p = document.createElement("p");
+        p.className = "moved";
+        const a = document.createElement("a");
+        a.href = a.textContent = answer.moved.address;
+        p.append("This page moved to ", a, ". The page app answers this address with a 301 to it.");
+        box.append(p);
+      } else {
+        document.documentElement.lang = answer.language;
+        document.documentElement.dir = answer.dir;
+        document.title = answer.title;
+        if (qs.has("long")) {
+          // A conversation already under way, kept in this tab.
+          const messages = [];
+          for (let i = 1; i <= 9; i++) {
+            messages.push({ role: "user", content: `Question ${i}: tell me about the rooms and the way here, please.` });
+            messages.push({ role: "assistant", content: `Answer ${i}. Örnek Koy Otel has a **standard room**, a **sea-view room** and a **family room**. Breakfast is included, parking is free, and the beach is a five-minute walk from the terrace.` });
+          }
+          sessionStorage.setItem(
+            `aiw:v1:site:${answer.siteKey}`,
+            JSON.stringify({ threadId: crypto.randomUUID(), messages, savedAt: Date.now() })
+          );
+        }
+        box.addEventListener("sgiant-aiw:pass", (e) => {
+          console.info(`visitor pass: ${e.detail.ms} ms, ${e.detail.difficulty} bits, ${e.detail.inWorker ? "in a Worker" : "on the main thread"}`);
+          document.body.dataset.passMs = String(e.detail.ms);
+          document.body.dataset.passWorker = String(e.detail.inWorker);
+        });
+        window.pageHandle = SgiantAiWidgetPage.createSitePage({
+          container: box,
+          apiBase: api,
+          page: answer,
+          initialText: qs.get("q") || undefined,
+          poweredByHref: "https://github.com/vedatugur/sgiant-ai-widget",
+          onState: (s) => (document.body.dataset.state = s),
+        });
+      }
+    </script>
+  </body>
+</html>

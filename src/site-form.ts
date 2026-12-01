@@ -40,6 +40,13 @@ export interface SiteFormField {
   help?: string;
   required: boolean;
   options?: string[];
+  /**
+   * The same options in the site's default language, in the same order,
+   * when `options` are a translation (an assistant page, sgiant-platform#725).
+   * A suggestion may name either; the answer sent is the default-language
+   * one, which is how the business reads its requests.
+   */
+  optionValues?: string[];
   min?: number;
   max?: number;
 }
@@ -53,7 +60,9 @@ export interface SiteFormDef {
 
 export interface SiteForms {
   privacyUrl: string;
-  consent: { tr: string; en: string };
+  /** One sentence per language the api sends: always Turkish and English,
+   *  and on a server that knows more (#725) de, ru, zh and any later one. */
+  consent: { tr: string; en: string } & Record<string, string>;
   forms: SiteFormDef[];
 }
 
@@ -131,6 +140,14 @@ export function readSiteForms(body: unknown): SiteForms | null {
         field.options = x.options.filter(
           (o): o is string => typeof o === "string"
         );
+      // Taken only when it pairs with the options one for one.
+      if (
+        field.options &&
+        Array.isArray(x.optionValues) &&
+        x.optionValues.length === field.options.length &&
+        x.optionValues.every((o) => typeof o === "string")
+      )
+        field.optionValues = x.optionValues as string[];
       if (typeof x.min === "number") field.min = x.min;
       if (typeof x.max === "number") field.max = x.max;
       fields.push(field);
@@ -142,9 +159,19 @@ export function readSiteForms(body: unknown): SiteForms | null {
       thanks: typeof f.thanks === "string" && f.thanks ? f.thanks : null,
     });
   }
+  const others: Record<string, string> = {};
+  for (const [code, text] of Object.entries(consent))
+    if (
+      code !== "tr" &&
+      code !== "en" &&
+      /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(code) &&
+      typeof text === "string" &&
+      text
+    )
+      others[code] = text;
   return {
     privacyUrl: body.privacyUrl,
-    consent: { tr: consent.tr, en: consent.en },
+    consent: { tr: consent.tr, en: consent.en, ...others },
     forms,
   };
 }
@@ -168,17 +195,14 @@ export function prefillFor(
         ? { from: raw.from, to: raw.to }
         : undefined;
     case "multi": {
-      const list = (Array.isArray(raw) ? raw : [raw]).filter(
-        (x): x is string =>
-          typeof x === "string" && (field.options ?? []).includes(x)
-      );
+      const list = (Array.isArray(raw) ? raw : [raw])
+        .map((x) => shownOption(field, x))
+        .filter((x): x is string => x !== undefined);
       return list.length ? list : undefined;
     }
     case "select":
     case "radio":
-      return typeof raw === "string" && (field.options ?? []).includes(raw)
-        ? raw
-        : undefined;
+      return shownOption(field, raw);
     case "checkbox":
       return raw === true || raw === "true" ? "true" : undefined;
     case "date":
@@ -195,6 +219,21 @@ export function prefillFor(
         ? raw.trim().slice(0, field.type === "textarea" ? 2000 : 200)
         : undefined;
   }
+}
+
+/** An option as the visitor sees it, from either of its two spellings. */
+function shownOption(field: SiteFormField, raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const options = field.options ?? [];
+  if (options.includes(raw)) return raw;
+  const at = field.optionValues?.indexOf(raw) ?? -1;
+  return at >= 0 ? options[at] : undefined;
+}
+
+/** An option as it is sent: the default-language one when there is one. */
+export function storedOption(field: SiteFormField, shown: string): string {
+  const at = (field.options ?? []).indexOf(shown);
+  return at >= 0 && field.optionValues ? (field.optionValues[at] ?? shown) : shown;
 }
 
 /** Why one answer is held back, in the window's own words (40–43). */
@@ -398,7 +437,7 @@ export function buildSiteForm(input: {
       read = () => {
         const on = [
           ...group.querySelectorAll<HTMLInputElement>("input:checked"),
-        ].map((x) => x.value);
+        ].map((x) => storedOption(f, x.value));
         return f.type === "radio" ? (on[0] ?? "") : on;
       };
     } else if (f.type === "dateRange") {
@@ -465,7 +504,10 @@ export function buildSiteForm(input: {
       if (typeof pre === "string") c.value = pre;
       box.appendChild(c);
       const ctl = c;
-      read = () => ctl.value.trim();
+      read = () =>
+        ctl instanceof HTMLSelectElement
+          ? storedOption(f, ctl.value).trim()
+          : ctl.value.trim();
     }
     if (f.help) {
       const h = el("div", `${PREFIX}-site-form-help`);

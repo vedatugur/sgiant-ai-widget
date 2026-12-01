@@ -32,6 +32,12 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url))
  */
 const TARGETS = [
   { entry: "src/global.ts", out: `dist/${pkg.name}.global.js`, global: "SgiantAiWidget" },
+  // The assistant page (3.5.0), apart: see src/global.ts.
+  {
+    entry: "src/page-global.ts",
+    out: `dist/${pkg.name}-page.global.js`,
+    global: "SgiantAiWidgetPage",
+  },
   {
     entry: "src/charts.ts",
     out: `dist/${pkg.name}-charts.global.js`,

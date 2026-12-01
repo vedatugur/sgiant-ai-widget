@@ -1,0 +1,9 @@
+/**
+ * The assistant page's `<script src>` build: `window.SgiantAiWidgetPage`
+ * (sgiant-platform#725). For a page with no bundler; the page app bundles
+ * the ESM entry instead. A whole window comes with it: it does not need the
+ * WordPress global beside it.
+ */
+export { createSitePage } from "./page-view";
+export { createSitePagePreview } from "./page-view";
+export { readSitePage } from "./site-page";

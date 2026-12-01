@@ -1,0 +1,82 @@
+{
+  "v": 1,
+  "slug": "ornek-koy-otel",
+  "address": "https://ornek-koy-otel.pages.example",
+  "state": "open",
+  "siteKey": "Zx8vQm3TkLr2Wn7YpB4cHs9dFa6GuJ1e",
+  "name": "Örnek Koy Otel",
+  "title": "Örnek Koy Otel (Demo) — Assistent",
+  "description": "Fragen Sie den Assistenten des Örnek Koy Otel nach Zimmern, Preisen und Anreise. Dieses Hotel ist ein Beispiel und nicht echt.",
+  "language": "de",
+  "dir": "ltr",
+  "defaultLanguage": "tr",
+  "languages": [
+    {
+      "code": "tr",
+      "name": "Türkçe",
+      "dir": "ltr",
+      "address": "https://ornek-koy-otel.pages.example"
+    },
+    {
+      "code": "en",
+      "name": "English",
+      "dir": "ltr",
+      "address": "https://ornek-koy-otel.pages.example/?lang=en"
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "dir": "ltr",
+      "address": "https://ornek-koy-otel.pages.example/?lang=de"
+    }
+  ],
+  "scheme": "auto",
+  "color": "#1f6f5c",
+  "greeting": "Hallo! Willkommen im Örnek Koy Otel. Schreiben Sie uns zu Zimmern, Anreise oder einer Reservierungsanfrage.",
+  "suggestions": [
+    "Welche Zimmer haben Sie?",
+    "Wie komme ich vom Flughafen zu Ihnen?",
+    "Ist das Frühstück inklusive?",
+    "Sind Haustiere erlaubt?"
+  ],
+  "logo": {
+    "src": "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=logo&v=3f2a9c1d0b7e4a56",
+    "srcDark": "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=logo-dark&v=3f2a9c1d0b7e4a56",
+    "symbol": "https://api.example/public/ai/site-logo?siteKey=Zx8vQm3TkLr2Wn7YpB4cHs9dFa6GuJ1e&v=8e1b2c3d4f5a6b7c",
+    "alt": "Örnek Koy Otel"
+  },
+  "cover": {
+    "src": "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=cover&w=1280&v=3f2a9c1d0b7e4a56",
+    "srcset": "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=cover&w=640&v=3f2a9c1d0b7e4a56 640w, https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=cover&w=1280&v=3f2a9c1d0b7e4a56 1280w, https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=cover&w=1920&v=3f2a9c1d0b7e4a56 1920w",
+    "og": "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=og&v=3f2a9c1d0b7e4a56",
+    "alt": "Ein weißes Steinhotel über einer Bucht, davor Olivenbäume",
+    "width": 1920,
+    "height": 1080
+  },
+  "contact": {
+    "phone": "+90 000 000 00 00",
+    "whatsapp": "https://wa.me/900000000000",
+    "email": "merhaba@ornek-koy-otel.example",
+    "website": "https://ornek-koy-otel.example",
+    "address": "Örnek Koy, Örnek İlçe, Türkei",
+    "mapsUrl": "https://maps.apple.com/?q=Ornek+Koy"
+  },
+  "privacyUrl": "https://ornek-koy-otel.example/gizlilik",
+  "forms": [
+    {
+      "id": "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37",
+      "name": "Reservierungsanfrage"
+    },
+    {
+      "id": "9a1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f40",
+      "name": "Transferanfrage"
+    }
+  ],
+  "visitorPass": {
+    "required": true
+  },
+  "indexable": true,
+  "demo": false,
+  "poweredBy": true,
+  "keepConversation": "tab"
+}

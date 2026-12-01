@@ -1,71 +1,25 @@
 /**
- * `sgiant-ai-widget` — the public entry.
- *
- * Everything here is the package's promise to an embedder, and changing it is
- * a major. Since 2.0.0 (audit F137) that is the window itself, the site
- * window, the host-actions helpers a page wires its own actions with, and the
- * labels. The rest moved:
- *   - sgiant's own hosts read the pieces only they use from `./internal`,
- *     which carries no compatibility promise;
- *   - the widget's own surface manifest (`./manifest`) and the agent bridge
- *     are gone since 3.0.0 (sgiant-platform#703): the assistant no longer
- *     points at, fills in or presses controls on the page.
+ * `sgiant-ai-widget` — the public entry: the window (`./window-entry`, whose
+ * comment says what is in it and why) and, since 3.5.0, a business's own
+ * assistant page.
  */
+export * from "./window-entry";
 
+// A business's own assistant page (3.5.0, sgiant-platform#725): the whole
+// page drawn from the platform's `GET /public/ai/site-page` answer, and the
+// reading of that answer, which the page app can also call on its server.
 export {
-  createAiChatWidget,
-  createSiteChat,
-  type AiChatWidgetOptions,
-  type AiChatWidgetHandle,
-  type DirectiveRenderer,
-  type LauncherState,
-  type WidgetNotice,
-  type WidgetJobView,
-} from "./widget";
-export type { SiteChatOptions } from "./site-chat";
-export type { ModelOption } from "./model-picker";
-// What a host's `proposalSummary` returns: a sentence, or a card with one link.
-export type {
-  ProposalSummary,
-  ProposalSummaryCard,
-} from "./proposal-summary";
-
-// A saved conversation, replayed into the window: the server payload in,
-// render items out.
+  createSitePage,
+  type SitePageOptions,
+  type SitePageHandle,
+  type SitePageState,
+} from "./page-view";
 export {
-  buildThreadReplay,
-  REPLAYS_QUESTIONS_QUERY,
-  type LoadedThreadItem,
-  type ReplayQuestionItem,
-} from "./replay";
-
-// The host protocol: the page context a host sends with a turn, its page
-// manifest, and the handler for the actions the model names. The widget runs
-// `navigate` and the on-page controls itself; a host adds its own actions
-// through `handlers` and names the ones that only open a view in the window's
-// `navigationActions`.
-export {
-  makePageContext,
-  matchManifest,
-  isKnownNavTarget,
-  createHostActions,
-  isNavigationAction,
-  isCurrentLocation,
-  type PageContext,
-  type PageManifestEntry,
-  type NavTarget,
-  type AppSurface,
-  type HostActionsConfig,
-  type HostActionHandler,
-} from "./host-actions";
-
-// The window's words: the English defaults, and the helper a host passes only
-// the labels it words differently through.
-export {
-  WIDGET_LABELS,
-  widgetLabelOverrides,
-  type WidgetLabels,
-  type WidgetLabelI18n,
-  type WidgetLabelSource,
-  type WidgetLabelTranslate,
-} from "./labels";
+  readSitePage,
+  type SitePage,
+  type SitePageContact,
+  type SitePageCover,
+  type SitePageForm,
+  type SitePageLanguageInfo,
+  type SitePageLogo,
+} from "./site-page";

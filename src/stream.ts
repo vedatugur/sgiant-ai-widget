@@ -8,6 +8,8 @@ import { PREFIX } from "./prefix";
 import { readTokenRefusal, type TokenRefusal } from "./token-refusal";
 import { addMsg, el, maskMarkdown, parseLine } from "./dom";
 import { SITE_FORM_TAG } from "./site-form";
+import { pageOf } from "./page-hooks";
+import { tagJson } from "./parts/part-check";
 import {
   LEAD_TOKEN,
   proposalFields,
@@ -166,7 +168,10 @@ export interface TurnStreamContext {
     },
   ) => void;
   unsay: (q: Waiting) => void;
-  showError: (raw: string, show?: { retry?: boolean; alone?: boolean }) => void;
+  showError: (
+    raw: string,
+    show?: { retry?: boolean; alone?: boolean; code?: string; transport?: boolean },
+  ) => void;
   noteApiResult: (result: "ok" | "unreachable" | number) => void;
   maybeDing: (force?: boolean) => void;
   /** What the turn is doing now, for the line under the conversation, by
@@ -291,6 +296,8 @@ export function createTurnStream(ctx: TurnStreamContext) {
     renderPreview,
     renderServerWidget,
   } = ctx;
+  /** A business's assistant page around this window, or null (./page-hooks). */
+  const page = pageOf(opts);
 
   /**
    * Stream-loss recovery. The api runs a turn to completion and persists the
@@ -508,6 +515,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
         at: Date.now(),
       };
     saveState();
+    page?.onTurn({ kind: "sending" });
     // Animated typing indicator until the first token lands.
     const typing = el("div", `${PREFIX}-typing`);
     typing.innerHTML = "<span></span><span></span><span></span>";
@@ -568,7 +576,18 @@ export function createTurnStream(ctx: TurnStreamContext) {
     // How the failure is to be drawn. A server's frame WITH A CODE is a
     // sentence it wrote for the reader, and is the card's whole text; see
     // `showError`. Anything else is the ordinary card.
-    let failureIs: { alone?: boolean; retry?: boolean } = {};
+    let failureIs: {
+      alone?: boolean;
+      retry?: boolean;
+      code?: string;
+      transport?: boolean;
+    } = {};
+    // ON AN ASSISTANT PAGE (./page-hooks): the server refused the visitor
+    // pass. Answered once by a new pass and the same question sent again;
+    // a second refusal is drawn like any other sentence the server wrote.
+    let passAgain = false;
+    let passRenewed = false;
+    let announcedStreaming = false;
     // The token step said "not now" (#620): nothing was sent, nothing failed.
     let refused: TokenRefusal | null = null;
     // Stamped by the turn's `done` frame — the handle for rating the answer
@@ -796,7 +815,20 @@ export function createTurnStream(ctx: TurnStreamContext) {
         if (stopped) return null;
         throw e;
       };
-      const res = await fetch(opts.endpoint, {
+      // On an assistant page each turn carries the visitor pass; the send
+      // waits for it here, with "One moment…" on the status line.
+      const pageBody = async (fresh: boolean): Promise<Record<string, unknown>> => {
+        if (!page) return {};
+        const extra = await page.turnBody(fresh, () => {
+          onTurnStatus(turnKey(), page.waitingText);
+          page.onTurn({ kind: "waiting" });
+        });
+        onTurnStatus(turnKey(), L("statusThinking"));
+        return extra;
+      };
+      const post = async (
+        extra: Record<string, unknown>
+      ): Promise<Response | null> => fetch(opts.endpoint, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -813,6 +845,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
         body: JSON.stringify({
           ...(opts.extraBody ?? {}),
           ...(picker ? { model: picker.value() } : {}),
+          ...extra,
           ...(ctxWithPanel ? { pageContext: ctxWithPanel } : {}),
           accountId: opts.getAccountScope?.() ?? opts.accountId ?? "",
           threadId: st.threadId,
@@ -829,258 +862,297 @@ export function createTurnStream(ctx: TurnStreamContext) {
           replaysQuestions: true,
         }),
       }).catch(stopEnds);
-      // What this status proves about the api, for the launcher's offline state
-      // (#346). A 5xx/429 means asking again now will not work either; any
-      // other 4xx is a REACHABLE api refusing this particular request.
-      if (res) noteApiResult(res.ok ? "ok" : res.status);
-      if (!res) {
-        // Stopped before the answer began: there is nothing to read.
-      } else if (opts.siteChat && (res.status === 403 || res.status === 404)) {
-        // NOTHING FROM THE BODY, here or below. What a refused request
-        // carries is the server's text for its own log, or a stranger's
-        // page if the address is wrong; neither is for a guest.
-        failure = L("siteUnavailable");
-        failureIs = { alone: true, retry: false };
-      } else if (!res.ok || !res.body) {
-        failure = `Server error (${res.status}).`;
-        failureIs = {};
-      } else {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = "";
-        for (;;) {
-          const read = await reader.read().catch(stopEnds);
-          if (!read || read.done) break;
-          const value = read.value;
-          buf += decoder.decode(value, { stream: true });
-          let idx: number;
-          while ((idx = buf.indexOf("\n")) >= 0) {
-            const line = buf.slice(0, idx).trim();
-            buf = buf.slice(idx + 1);
-            const frame = parseLine(line);
-            if (!frame) continue;
-            if (frame.threadId) {
-              // The server named this turn's thread. Re-key the pending entry;
-              // update the GLOBAL threadId only while the user is still here —
-              // after a switch it must not clobber the view they moved to.
-              const named = turnThread !== frame.threadId;
-              if (named) {
-                pendingThreads.delete(turnKey());
-                turnStops.delete(turnKey());
-                onTurnStatus(turnKey(), null);
-                turnThread = frame.threadId;
-                pendingThreads.add(turnThread);
-                turnStops.set(turnThread, stopper);
-                st.inflight = {
-                  threadId: turnThread,
-                  content: isRegen ? null : content,
-                  at: Date.now(),
-                };
+      const answer = async (res: Response | null): Promise<void> => {
+        // What this status proves about the api, for the launcher's offline state
+        // (#346). A 5xx/429 means asking again now will not work either; any
+        // other 4xx is a REACHABLE api refusing this particular request.
+        if (res) noteApiResult(res.ok ? "ok" : res.status);
+        if (!res) {
+          // Stopped before the answer began: there is nothing to read.
+        } else if (opts.siteChat && (res.status === 403 || res.status === 404)) {
+          // NOTHING FROM THE BODY, here or below. What a refused request
+          // carries is the server's text for its own log, or a stranger's
+          // page if the address is wrong; neither is for a guest.
+          failure = L("siteUnavailable");
+          // The code is the window's own name for this, read only by an
+          // assistant page (it adds the business's contact links).
+          failureIs = { alone: true, retry: false, code: "site_unavailable" };
+        } else if (!res.ok || !res.body) {
+          failure = `Server error (${res.status}).`;
+          failureIs = {};
+        } else {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = "";
+          for (;;) {
+            const read = await reader.read().catch(stopEnds);
+            if (!read || read.done) break;
+            const value = read.value;
+            buf += decoder.decode(value, { stream: true });
+            let idx: number;
+            while ((idx = buf.indexOf("\n")) >= 0) {
+              const line = buf.slice(0, idx).trim();
+              buf = buf.slice(idx + 1);
+              const frame = parseLine(line);
+              if (!frame) continue;
+              if (frame.threadId) {
+                // The server named this turn's thread. Re-key the pending entry;
+                // update the GLOBAL threadId only while the user is still here —
+                // after a switch it must not clobber the view they moved to.
+                const named = turnThread !== frame.threadId;
+                if (named) {
+                  pendingThreads.delete(turnKey());
+                  turnStops.delete(turnKey());
+                  onTurnStatus(turnKey(), null);
+                  turnThread = frame.threadId;
+                  // On an assistant page the status line goes on saying
+                  // "Thinking…" under the new key until the first words.
+                  if (page && !producedAny)
+                    onTurnStatus(turnThread, L("statusThinking"));
+                  pendingThreads.add(turnThread);
+                  turnStops.set(turnThread, stopper);
+                  st.inflight = {
+                    threadId: turnThread,
+                    content: isRegen ? null : content,
+                    at: Date.now(),
+                  };
+                }
+                if (live()) {
+                  st.threadId = frame.threadId;
+                  // A brand-new conversation just got its id — the star row can
+                  // stop hiding itself.
+                  st.paintStarItem();
+                }
+                // After the view took the id, so a reload restores the thread
+                // the marker points at.
+                if (named) saveState();
               }
-              if (live()) {
-                st.threadId = frame.threadId;
-                // A brand-new conversation just got its id — the star row can
-                // stop hiding itself.
-                st.paintStarItem();
-              }
-              // After the view took the id, so a reload restores the thread
-              // the marker points at.
-              if (named) saveState();
-            }
-            const piece = frame.text ?? frame.d;
-            if (piece && live()) {
-              assistantRaw += piece;
-              producedAny = true;
-              onTurnStatus(turnKey(), null);
-              // Stream MASKED plain text (markdown marks hidden) with a
-              // per-token fade+blur reveal — directive bytes are withheld and
-              // visual cards paint mid-stream (see processStreamDisplay). The
-              // real markdown still renders once at the end of each segment.
-              processStreamDisplay();
-              scrollDown();
-            }
-            // A PART THE ASSISTANT DREW (sgiant-platform#701): checked against
-            // this window's copy of the parts dictionary, then written into
-            // the reply as its tag, so it is drawn by the same path as a tag
-            // an older api sends, here and when the conversation is reopened.
-            if (frame.type === "part" && live()) {
-              const drawn = partFrameAsTag(
-                frame.part,
-                (frame as { spec?: unknown }).spec,
-              );
-              if ("tag" in drawn) {
-                assistantRaw += `\n\n${drawn.tag}\n\n`;
+              const piece = frame.text ?? frame.d;
+              if (piece && live()) {
+                assistantRaw += piece;
                 producedAny = true;
+                if (page && !announcedStreaming) {
+                  announcedStreaming = true;
+                  page.onTurn({ kind: "streaming" });
+                }
+                onTurnStatus(turnKey(), null);
+                // Stream MASKED plain text (markdown marks hidden) with a
+                // per-token fade+blur reveal — directive bytes are withheld and
+                // visual cards paint mid-stream (see processStreamDisplay). The
+                // real markdown still renders once at the end of each segment.
                 processStreamDisplay();
                 scrollDown();
-              } else
-                warnOnce(
-                  `part-frame-${frame.part ?? ""}`,
-                  `sgiant-ai-widget: a \`part\` frame was not drawn: ${drawn.problems.join("; ")}`,
+              }
+              // A PART THE ASSISTANT DREW (sgiant-platform#701): checked against
+              // this window's copy of the parts dictionary, then written into
+              // the reply as its tag, so it is drawn by the same path as a tag
+              // an older api sends, here and when the conversation is reopened.
+              if (frame.type === "part" && live()) {
+                // A part an assistant page draws itself (none yet; phase 2's
+                // availability card and booking form arrive here).
+                const own =
+                  page && typeof frame.part === "string" && page.partNames.has(frame.part)
+                    ? { tag: `[[${frame.part}:${tagJson((frame as { spec?: unknown }).spec ?? {})}]]` }
+                    : null;
+                const drawn = own ?? partFrameAsTag(
+                  frame.part,
+                  (frame as { spec?: unknown }).spec,
                 );
-            }
-            // Inline data widget (render_chart). Flush the current text first so
-            // the chart lands AFTER it, in order — not below the whole reply.
-            if (frame.type === "widget" && live()) {
-              typing.remove();
-              flushSegment(false);
-              renderServerWidget(frame.spec, frame.rows, frame.comparisonRows);
-              producedAny = true;
-            }
-            // Live agent-activity step — a process chip (running → ok/error). On
-            // start, flush text so the chip sits AFTER it (true order) and flip
-            // the role badge to match the tool (Talk → Analytics, etc.).
-            if (
-              frame.type === "activity" &&
-              frame.label &&
-              frame.status &&
-              live()
-            ) {
-              typing.remove();
-              if (frame.status === "running") {
+                if ("tag" in drawn) {
+                  assistantRaw += `\n\n${drawn.tag}\n\n`;
+                  producedAny = true;
+                  processStreamDisplay();
+                  scrollDown();
+                } else
+                  warnOnce(
+                    `part-frame-${frame.part ?? ""}`,
+                    `sgiant-ai-widget: a \`part\` frame was not drawn: ${drawn.problems.join("; ")}`,
+                  );
+              }
+              // Inline data widget (render_chart). Flush the current text first so
+              // the chart lands AFTER it, in order — not below the whole reply.
+              if (frame.type === "widget" && live()) {
+                typing.remove();
                 flushSegment(false);
-                onTurnStatus(turnKey(), frame.label);
-                if (frame.name && TOOL_ROLE[frame.name])
-                  setRole(TOOL_ROLE[frame.name]);
+                renderServerWidget(frame.spec, frame.rows, frame.comparisonRows);
+                producedAny = true;
               }
-              liveActivityFrame(
-                frame.callId ?? frame.label,
-                frame.label,
-                frame.status,
-                (frame as { agent?: string }).agent,
-                (frame as { model?: string }).model
-              );
-              producedAny = true;
-            }
-            // The assistant is ASKING the human to decide something.
-            //
-            // A question frame missing `questionId` or `prompt` used to be
-            // dropped in SILENCE — no render, no error, nothing in the console.
-            // A backend author following BACKEND.md wrote a question, watched
-            // the reply arrive without it, and had no way to tell whether the
-            // widget did not support questions or their frame was wrong.
-            // `questionId` is optional on StreamFrame and mandatory here, and
-            // BACKEND.md did not mention it at all until 2026-09-03.
-            //
-            // Silence is the worst failure a protocol can have. Say what is
-            // missing, once, and carry on with the rest of the turn.
-            if (frame.type === "question" && !(frame.questionId && frame.prompt))
-              warnOnce(
-                "question-frame-incomplete",
-                "sgiant-ai-widget: ignoring a `question` frame without " +
-                  `${!frame.questionId ? "`questionId`" : "`prompt`"}. Both are ` +
-                  "required — the id is echoed back with the user's answer so " +
-                  "your backend knows which question was answered. See BACKEND.md."
-              );
-            if (
-              frame.type === "question" &&
-              frame.questionId &&
-              frame.prompt &&
-              live()
-            ) {
-              typing.remove();
-              flushSegment(false);
-              renderQuestion(
-                frame as unknown as Parameters<typeof renderQuestion>[0]
-              );
-              producedAny = true;
-            }
-            // Confirm-gated WRITE tool — the AI PROPOSES; show a card the user
-            // applies (the actual mutation is a host, Clerk-authed action).
-            if (
-              frame.type === "tool_proposal" &&
-              frame.name &&
-              opts.onApplyProposal
-            ) {
-              // Every write proposal shows a confirm card — the human applies it.
-              // (Saving a generated image/video/PDF into the library is just this:
-              // the AI proposes the save, the user clicks Apply, or asks for it.)
-              // HELD until the turn's text has been rendered — see
-              // deferredProposals. Do NOT flush the segment here: splitting the
-              // bubble at the tool call is what let the card jump the queue.
-              deferredProposals.push({
-                name: frame.name,
-                args: (frame.args ?? {}) as Record<string, unknown>,
-                agent: (frame as { agent?: string }).agent,
-                // Inputs the assistant wants filled in before this is applied.
-                // Absent on every proposal that needs no decision, which is
-                // most of them — the card stays a plain confirmation.
-                fields: proposalFields((frame as { fields?: unknown }).fields),
-                accountId: (frame as { accountId?: string }).accountId,
-                artifactId: (frame as { artifactId?: string }).artifactId,
-                proposalId: frame.proposalId,
-                // What the host needs to draw and apply this write: kept,
-                // never read. Dropped here, a host had only `args` to go on.
-                ...(frame.preview !== undefined
-                  ? { preview: frame.preview }
-                  : {}),
-              });
-              producedAny = true;
-            }
-            // Free-allowance meter (visitor preview). `quota` is the server's
-            // snapshot; `usage` is this turn's tokens (count toward the session).
-            if (frame.type === "quota") {
-              if (typeof frame.granted === "number")
-                st.quotaGranted = frame.granted;
-              if (typeof frame.remaining === "number")
-                st.quotaRemaining = frame.remaining;
-              renderMeter();
-              if (frame.exhausted) showSignupCta();
-            }
-            if (frame.type === "usage") {
-              turnIn += frame.inputTokens ?? 0;
-              turnOut += frame.outputTokens ?? 0;
-              const turn = (frame.inputTokens ?? 0) + (frame.outputTokens ?? 0);
-              st.sessionUsed += turn;
-              if (st.quotaRemaining !== null)
-                st.quotaRemaining = Math.max(0, st.quotaRemaining - turn);
-              renderMeter();
-            }
-            if (frame.type === "searches" && Array.isArray(frame.queries)) {
-              turnSearches = {
-                queries: frame.queries.filter(
-                  (q): q is string => typeof q === "string"
-                ),
-                credits:
-                  typeof frame.credits === "number" ? frame.credits : null,
-              };
-            }
-            // The turn's name, for Stop (sgiant-platform, 2026-11-23).
-            if (frame.type === "turn" && typeof frame.turnId === "string")
-              turnId = frame.turnId;
-            if (frame.type === "meta" && frame.isStaff && frame.modelLabel) {
-              metaChip.textContent = frame.modelLabel;
-              metaChip.hidden = false;
-            }
-            // The turn's own message id + model (#299). This is what lets the
-            // LIVE turn be rated on a surface that has no id-bearing replay to
-            // fall back on — the visitor lane, whose transcript read carried no
-            // ids at all until this change.
-            if (frame.type === "done") {
-              if (frame.messageId) liveMessageId = frame.messageId;
-              if (frame.model) liveModel = frame.model;
-              // Stopped, and the server cut the turn: it kept what was read
-              // here. A turn that ended before the cut is an answer like any.
-              if (stopped) {
-                cutOnServer = frame.stopped === true;
-                if (!cutOnServer) stopped = false;
+              // Live agent-activity step — a process chip (running → ok/error). On
+              // start, flush text so the chip sits AFTER it (true order) and flip
+              // the role badge to match the tool (Talk → Analytics, etc.).
+              if (
+                frame.type === "activity" &&
+                frame.label &&
+                frame.status &&
+                live()
+              ) {
+                typing.remove();
+                if (frame.status === "running") {
+                  flushSegment(false);
+                  onTurnStatus(turnKey(), frame.label);
+                  if (frame.name && TOOL_ROLE[frame.name])
+                    setRole(TOOL_ROLE[frame.name]);
+                }
+                liveActivityFrame(
+                  frame.callId ?? frame.label,
+                  frame.label,
+                  frame.status,
+                  (frame as { agent?: string }).agent,
+                  (frame as { model?: string }).model
+                );
+                producedAny = true;
               }
-            }
-            if (frame.type === "error" && frame.message) {
-              failure = frame.message;
-              // A CODE MEANS "THIS SENTENCE IS FOR THE PERSON READING". The
-              // code itself is not shown and not branched on: it is the
-              // server's own name for the refusal, for its logs. Without one
-              // the message may be anything (a vendor's text, a stack's
-              // first line) and keeps the card's own headline above it.
-              const coded =
-                typeof frame.code === "string" && frame.code.trim() !== "";
-              failureIs = coded
-                ? { alone: true, retry: frame.retry !== false }
-                : {};
+              // The assistant is ASKING the human to decide something.
+              //
+              // A question frame missing `questionId` or `prompt` used to be
+              // dropped in SILENCE — no render, no error, nothing in the console.
+              // A backend author following BACKEND.md wrote a question, watched
+              // the reply arrive without it, and had no way to tell whether the
+              // widget did not support questions or their frame was wrong.
+              // `questionId` is optional on StreamFrame and mandatory here, and
+              // BACKEND.md did not mention it at all until 2026-09-03.
+              //
+              // Silence is the worst failure a protocol can have. Say what is
+              // missing, once, and carry on with the rest of the turn.
+              if (frame.type === "question" && !(frame.questionId && frame.prompt))
+                warnOnce(
+                  "question-frame-incomplete",
+                  "sgiant-ai-widget: ignoring a `question` frame without " +
+                    `${!frame.questionId ? "`questionId`" : "`prompt`"}. Both are ` +
+                    "required — the id is echoed back with the user's answer so " +
+                    "your backend knows which question was answered. See BACKEND.md."
+                );
+              if (
+                frame.type === "question" &&
+                frame.questionId &&
+                frame.prompt &&
+                live()
+              ) {
+                typing.remove();
+                flushSegment(false);
+                renderQuestion(
+                  frame as unknown as Parameters<typeof renderQuestion>[0]
+                );
+                producedAny = true;
+              }
+              // Confirm-gated WRITE tool — the AI PROPOSES; show a card the user
+              // applies (the actual mutation is a host, Clerk-authed action).
+              if (
+                frame.type === "tool_proposal" &&
+                frame.name &&
+                opts.onApplyProposal
+              ) {
+                // Every write proposal shows a confirm card — the human applies it.
+                // (Saving a generated image/video/PDF into the library is just this:
+                // the AI proposes the save, the user clicks Apply, or asks for it.)
+                // HELD until the turn's text has been rendered — see
+                // deferredProposals. Do NOT flush the segment here: splitting the
+                // bubble at the tool call is what let the card jump the queue.
+                deferredProposals.push({
+                  name: frame.name,
+                  args: (frame.args ?? {}) as Record<string, unknown>,
+                  agent: (frame as { agent?: string }).agent,
+                  // Inputs the assistant wants filled in before this is applied.
+                  // Absent on every proposal that needs no decision, which is
+                  // most of them — the card stays a plain confirmation.
+                  fields: proposalFields((frame as { fields?: unknown }).fields),
+                  accountId: (frame as { accountId?: string }).accountId,
+                  artifactId: (frame as { artifactId?: string }).artifactId,
+                  proposalId: frame.proposalId,
+                  // What the host needs to draw and apply this write: kept,
+                  // never read. Dropped here, a host had only `args` to go on.
+                  ...(frame.preview !== undefined
+                    ? { preview: frame.preview }
+                    : {}),
+                });
+                producedAny = true;
+              }
+              // Free-allowance meter (visitor preview). `quota` is the server's
+              // snapshot; `usage` is this turn's tokens (count toward the session).
+              if (frame.type === "quota") {
+                if (typeof frame.granted === "number")
+                  st.quotaGranted = frame.granted;
+                if (typeof frame.remaining === "number")
+                  st.quotaRemaining = frame.remaining;
+                renderMeter();
+                if (frame.exhausted) showSignupCta();
+              }
+              if (frame.type === "usage") {
+                turnIn += frame.inputTokens ?? 0;
+                turnOut += frame.outputTokens ?? 0;
+                const turn = (frame.inputTokens ?? 0) + (frame.outputTokens ?? 0);
+                st.sessionUsed += turn;
+                if (st.quotaRemaining !== null)
+                  st.quotaRemaining = Math.max(0, st.quotaRemaining - turn);
+                renderMeter();
+              }
+              if (frame.type === "searches" && Array.isArray(frame.queries)) {
+                turnSearches = {
+                  queries: frame.queries.filter(
+                    (q): q is string => typeof q === "string"
+                  ),
+                  credits:
+                    typeof frame.credits === "number" ? frame.credits : null,
+                };
+              }
+              // The turn's name, for Stop (sgiant-platform, 2026-11-23).
+              if (frame.type === "turn" && typeof frame.turnId === "string")
+                turnId = frame.turnId;
+              if (frame.type === "meta" && frame.isStaff && frame.modelLabel) {
+                metaChip.textContent = frame.modelLabel;
+                metaChip.hidden = false;
+              }
+              // The turn's own message id + model (#299). This is what lets the
+              // LIVE turn be rated on a surface that has no id-bearing replay to
+              // fall back on — the visitor lane, whose transcript read carried no
+              // ids at all until this change.
+              if (frame.type === "done") {
+                if (frame.messageId) liveMessageId = frame.messageId;
+                if (frame.model) liveModel = frame.model;
+                // Stopped, and the server cut the turn: it kept what was read
+                // here. A turn that ended before the cut is an answer like any.
+                if (stopped) {
+                  cutOnServer = frame.stopped === true;
+                  if (!cutOnServer) stopped = false;
+                }
+              }
+              if (
+                frame.type === "error" &&
+                page &&
+                !passRenewed &&
+                !producedAny &&
+                typeof frame.code === "string" &&
+                page.renewsOn(frame.code)
+              ) {
+                passAgain = true;
+                continue;
+              }
+              if (frame.type === "error" && frame.message) {
+                failure = frame.message;
+                // A CODE MEANS "THIS SENTENCE IS FOR THE PERSON READING". The
+                // code itself is not shown, and the window does not branch on
+                // it (an assistant page reads it: ./page-hooks): it is the
+                // server's own name for the refusal, for its logs. Without one
+                // the message may be anything (a vendor's text, a stack's
+                // first line) and keeps the card's own headline above it.
+                const coded =
+                  typeof frame.code === "string" && frame.code.trim() !== "";
+                failureIs = coded
+                  ? { alone: true, retry: frame.retry !== false }
+                  : {};
+                // The code itself, for an assistant page only (./page-hooks).
+                if (coded) failureIs.code = String(frame.code);
+              }
             }
           }
         }
+      };
+      await answer(await post(await pageBody(false)));
+      // The pass was refused: one new pass, and the same question once more.
+      if (passAgain && !producedAny && !stopped && live()) {
+        passAgain = false;
+        passRenewed = true;
+        await answer(await post(await pageBody(true)));
       }
     } catch (err) {
       // A refusal is none of what follows: no request was made, so there is
@@ -1120,6 +1192,15 @@ export function createTurnStream(ctx: TurnStreamContext) {
         st.inflight = null;
         saveState();
       }
+      // Nothing was heard back: an assistant page says "no connection".
+      if (transportLost) failureIs.transport = true;
+      if (live() && !refused)
+        page?.onTurn({
+          kind: "ended",
+          ...(failureIs.code ? { code: failureIs.code } : {}),
+          failed: Boolean(failure) || transportLost,
+          transport: transportLost,
+        });
     }
 
     // "Not now" from the token step (#620). The question is on screen as the
@@ -1230,9 +1311,13 @@ export function createTurnStream(ctx: TurnStreamContext) {
         else log.appendChild(cap);
       }
       // What the reply searched on the web, and what it cost (#661).
-      const searched = turnSearches
-        ? searchLine(turnSearches.queries, turnSearches.credits)
-        : null;
+      // Read through a cast: it is written inside the reading closure, which
+      // the compiler's narrowing does not follow.
+      const ran = turnSearches as {
+        queries: string[];
+        credits: number | null;
+      } | null;
+      const searched = ran ? searchLine(ran.queries, ran.credits) : null;
       if (searched) {
         const next = lastBubble?.nextElementSibling;
         const after =

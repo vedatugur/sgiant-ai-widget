@@ -126,6 +126,7 @@ import {
   type SiteChatOptions,
 } from "./site-chat";
 import { readSiteSettings, type SiteSettings } from "./site-chat";
+import { pageOf } from "./page-hooks";
 import {
   buildSiteForm,
   parseSiteFormDirective,
@@ -1317,6 +1318,9 @@ export function createAiChatWidget(
   const side = opts.position === "bottom-left" ? "left" : "right";
   const root = opts.container ?? document.body;
   const name = opts.title ?? "AYCA";
+  // A BUSINESS'S ASSISTANT PAGE around this window (./page-hooks), or null:
+  // every other window finds none and is exactly what it was.
+  const page = pageOf(opts);
   // Resolve a widget-chrome label: host-provided translation (opts.labels) →
   // the window's own words for the page's language. `{token}` placeholders are filled from
   // params so runtime values (name, filename, error) interpolate in any language.
@@ -1479,7 +1483,12 @@ export function createAiChatWidget(
   // page and is gone when the tab closes. Nothing of it goes into the storage
   // a browser keeps. (What is NOT tied to the key stays where it was: that
   // the window was opened before, and the sound setting.)
-  const scoped = (key: string): string => (opts.siteChat ? tabKey(key) : key);
+  // An assistant page whose business keeps conversations on the device
+  // (`keepConversation: "device"`) keeps them where the browser keeps them,
+  // for a day (see RESTORE_MAX_AGE_MS); every other visitor's window, in the
+  // tab.
+  const scoped = (key: string): string =>
+    opts.siteChat && page?.storage !== "device" ? tabKey(key) : key;
   const storeKey = opts.persistKey
     ? scoped(`${ns}:v1:${opts.persistKey}`)
     : null;
@@ -1515,7 +1524,8 @@ export function createAiChatWidget(
    * greeting. Older conversations are one click away in History; only a
    * recent one comes back on its own.
    */
-  const RESTORE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+  const RESTORE_MAX_AGE_MS =
+    (page?.storage === "device" ? 24 : 12) * 60 * 60 * 1000;
   /** The most of a visitor's conversation kept in their tab, in characters. */
   const SITE_CHAT_KEPT_MAX_CHARS = 200_000;
   /**
@@ -1670,8 +1680,9 @@ export function createAiChatWidget(
     return readFlag(OPENED_KEY, true);
   }
   function markOpened(): void {
-    // A preview was never opened by anybody: it keeps nothing.
-    if (opts.preview) return;
+    // A preview was never opened by anybody: it keeps nothing. Nor does a
+    // page, which has no launcher to remember anything for.
+    if (opts.preview || page) return;
     writeFlag(OPENED_KEY, true);
   }
 
@@ -1764,6 +1775,7 @@ export function createAiChatWidget(
     wake();
   }
   const panel = el("div", `${PREFIX}-panel`);
+  if (page) panel.classList.add(`${PREFIX}-pagechat`);
 
   // DOZING — earned by absence, not shown by default. See `dozeAfterMs`.
   const dozeAfter = opts.dozeAfterMs ?? 60_000;
@@ -1916,8 +1928,9 @@ export function createAiChatWidget(
   const SHEET_QUERY =
     "(max-width:640px),(max-height:520px) and (pointer:coarse)";
   // A preview is a window in the host's box, never the phone's full sheet.
+  // Nor is a page: it is the whole screen already, laid out by its own sheet.
   const isSheet = (): boolean =>
-    !opts.preview && window.matchMedia(SHEET_QUERY).matches;
+    !opts.preview && !page && window.matchMedia(SHEET_QUERY).matches;
 
   /**
    * Keep the panel fully on screen.
@@ -1942,7 +1955,7 @@ export function createAiChatWidget(
     // hard-coding the default, so the corner stays whatever CSS says.
     panel.style.left = panel.style.top = "";
     panel.style.right = panel.style.bottom = "";
-    if (opts.preview) previewCorner();
+    if (opts.preview && !page) previewCorner();
   };
 
   const applyPos = (p: { x: number; y: number } | null): void => {
@@ -2477,6 +2490,10 @@ export function createAiChatWidget(
   let pinned = true;
   let scrollQueued = false;
   const scrollDown = (force?: boolean): void => {
+    // A PAGE'S OPENING VIEW IS READ FROM THE TOP: its cover, its name, the
+    // greeting, the questions to ask. The chips drawn under it used to pull
+    // the log to its end and push all of that out of sight on a phone.
+    if (page && !busy && !history.some((m) => m.role === "user")) return;
     if (force) pinned = true;
     if (!pinned || scrollQueued) return;
     scrollQueued = true;
@@ -4067,6 +4084,7 @@ export function createAiChatWidget(
     log.innerHTML = "";
     if (opts.greeting) addAssistantMessage(opts.greeting);
     syncBusy();
+    page?.onLogReset();
     void renderSuggestions();
     void refreshArtifacts();
   };
@@ -4404,6 +4422,7 @@ export function createAiChatWidget(
       chip.type = "button";
       chip.textContent = text;
       chip.addEventListener("click", () => {
+        if (page && !page.maySend()) return;
         suggestionsEl.style.display = "none";
         suggestionsEl.innerHTML = "";
         void send(text);
@@ -4636,6 +4655,8 @@ export function createAiChatWidget(
     const content = input.value.trim();
     // A turn needs text OR at least one staged attachment.
     if ((!content && !uploads.hasStaged()) || busy) return;
+    // A page that cannot send now (no connection) keeps the text in the box.
+    if (page && !page.maySend()) return;
     input.value = "";
     growComposer();
     saveDraft(""); // sent — drop the persisted draft
@@ -5014,7 +5035,7 @@ export function createAiChatWidget(
     let list: ReturnType<typeof readSiteForms> = null;
     try {
       const res = await fetch(
-        `${sf.formsUrl}?siteKey=${encodeURIComponent(sf.siteKey)}`,
+        `${sf.formsUrl}?siteKey=${encodeURIComponent(sf.siteKey)}${page?.formsQuery ?? ""}`,
         { credentials: "omit" }
       );
       if (res.ok) list = readSiteForms(await res.json());
@@ -5023,10 +5044,18 @@ export function createAiChatWidget(
     }
     const def = list?.forms.find((f) => f.id === spec.id);
     if (!list || !def) return;
+    // On an assistant page: the consent sentence in the page's language, and
+    // that language sent with it (the api checks the two together).
+    const consent = page
+      ? page.consentFor(list.consent)
+      : {
+          text: own === WIDGET_LABELS_TR ? list.consent.tr : list.consent.en,
+          language: null,
+        };
     const node = buildSiteForm({
       def,
       prefill: spec.prefill,
-      consentText: own === WIDGET_LABELS_TR ? list.consent.tr : list.consent.en,
+      consentText: consent.text,
       privacyUrl: list.privacyUrl,
       words: {
         optional: L("siteFormOptional"),
@@ -5053,29 +5082,40 @@ export function createAiChatWidget(
         thanks: L("siteFormThanks"),
       },
       send: async (s): Promise<SiteFormOutcome> => {
-        const res = await fetch(sf.submitUrl, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          credentials: "omit",
-          body: JSON.stringify({
-            siteKey: sf.siteKey,
-            formId: def.id,
-            threadId: from,
-            answers: s.answers,
-            consent: true,
-            consentText: s.consentText,
-            website: s.website,
-          }),
-        });
-        const body = (await res.json().catch(() => ({}))) as {
+        const post = async (fresh: boolean) =>
+          fetch(sf.submitUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            credentials: "omit",
+            body: JSON.stringify({
+              siteKey: sf.siteKey,
+              formId: def.id,
+              threadId: from,
+              answers: s.answers,
+              consent: true,
+              consentText: s.consentText,
+              website: s.website,
+              ...(consent.language ? { language: consent.language } : {}),
+              ...(page ? await page.submitBody(fresh) : {}),
+            }),
+          });
+        type Said = {
           code?: string;
           problems?: Record<string, unknown>;
           thanks?: string | null;
         };
+        let res = await post(false);
+        let body = (await res.json().catch(() => ({}))) as Said;
+        // A page's visitor pass refused: one new pass, and sent once more.
+        if (page && res.status === 400 && body.code === "VISITOR_PASS") {
+          res = await post(true);
+          body = (await res.json().catch(() => ({}))) as Said;
+        }
         // Sent, or sent already from this conversation: either way it is
         // with the business, and the visitor is thanked once.
         if (res.ok || body.code === "ALREADY_SENT") {
           siteFormSentFrom.add(from);
+          page?.onForm("submitted");
           return { ok: true, thanks: body.thanks ?? null };
         }
         if (body.code === "FIELDS") return { ok: false, problems: body.problems };
@@ -5089,6 +5129,19 @@ export function createAiChatWidget(
     });
     log.appendChild(node);
     scrollDown(true);
+    if (page) {
+      page.onForm("open");
+      // On a page the form takes the visitor's attention: its first field
+      // with a mouse; its title on a touch screen, where a focused field
+      // would open the keyboard over the form before it was read.
+      const fine = window.matchMedia?.("(pointer:fine)").matches === true;
+      const title = node.querySelector<HTMLElement>(`.${PREFIX}-form-title`);
+      const first = node.querySelector<HTMLElement>(
+        "input:not([tabindex='-1']),select,textarea"
+      );
+      if (title) title.tabIndex = -1;
+      (fine ? first : title ?? first)?.focus({ preventScroll: true });
+    }
   }
 
   /** Conversations a business's form was sent from, in this window. */
@@ -5482,7 +5535,12 @@ export function createAiChatWidget(
    */
   function showError(
     raw: string,
-    show: { retry?: boolean; alone?: boolean } = {}
+    show: {
+      retry?: boolean;
+      alone?: boolean;
+      code?: string;
+      transport?: boolean;
+    } = {}
   ): void {
     const wrap = el("div", `${PREFIX}-error`);
     const txt = el("div", `${PREFIX}-error-text`);
@@ -5546,6 +5604,7 @@ export function createAiChatWidget(
 
     wrap.append(txt, detail, actions);
     log.appendChild(wrap);
+    page?.onError(wrap, show.code, show.transport === true);
     scrollDown(true);
   }
 
@@ -5701,8 +5760,46 @@ export function createAiChatWidget(
     input.placeholder = L("previewNoWriting");
     sendBtn.disabled = true;
     if (attachBtn) attachBtn.disabled = true;
-    open();
-    applyPos(null);
+    // A page's preview is laid out by the page (below), not put in a corner.
+    if (!page) {
+      open();
+      applyPos(null);
+    }
+  }
+
+  // A BUSINESS'S ASSISTANT PAGE (./page-view): the window is the page's
+  // chat, open from the start, with no launcher and no header of its own
+  // (the page draws those). Not `open()`: that focuses the box, which on a
+  // phone raises the keyboard over the page before anything was read; the
+  // page decides about focus itself.
+  if (page) {
+    bubble.style.display = "none";
+    panel.style.display = "flex";
+    growComposer();
+    page.mount({
+      panel,
+      log,
+      input,
+      form,
+      suggestionsEl,
+      newChat: () => {
+        startNewChat();
+        growComposer();
+      },
+      hasUserMessage: () => history.some((m) => m.role === "user"),
+      send: (text) => {
+        if (busy || opts.preview || !page.maySend()) return;
+        void send(text);
+      },
+      setDraft: (text) => {
+        if (opts.preview) return;
+        input.value = text;
+        growComposer();
+        saveDraft(text);
+      },
+      relayout: growComposer,
+      scrollDown,
+    });
   }
 
   /**

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" width="320" height="64">
+  <circle cx="32" cy="32" r="26" fill="#1f6f5c"/>
+  <path d="M14 38 C22 30 28 30 32 34 C36 38 42 38 50 30" stroke="#f7f3ea" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <circle cx="40" cy="22" r="5" fill="#f6c99a"/>
+  <text x="70" y="41" font-family="Georgia, 'Times New Roman', serif" font-size="27" font-weight="700" fill="#1b2a26">Örnek Koy Otel</text>
+</svg>

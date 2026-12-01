@@ -23,11 +23,22 @@ export const SKIP_WITHOUT_CHROME = CHROME
   : "set AIW_CHROME=<path to Chrome> to run this in a browser";
 
 const BUNDLE = join(import.meta.dirname, "..", "dist", "sgiant-ai-widget.global.js");
+/** The assistant page's own global (3.5.0): `window.SgiantAiWidgetPage`. */
+export const PAGE_BUNDLE = join(
+  import.meta.dirname,
+  "..",
+  "dist",
+  "sgiant-ai-widget-page.global.js"
+);
 
 export interface Page {
   /** A fresh document at this viewport with the built bundle loaded, so no
    *  case inherits another's widget or storage. */
-  open(viewport: readonly [number, number]): Promise<void>;
+  open(
+    viewport: readonly [number, number],
+    /** A phone: a touch screen (pointer: coarse) with the viewport meta read. */
+    device?: { mobile?: boolean }
+  ): Promise<void>;
   /** Evaluate an expression in the page; a promise is awaited. */
   evaluate<T = unknown>(expression: string): Promise<T>;
   /** A real mouse click at a point, the kind that carries user activation. */
@@ -40,14 +51,30 @@ export interface Page {
   next(): Promise<void>;
   /** What the page is told the reader's device prefers, from here on. */
   scheme(prefers: "light" | "dark"): Promise<void>;
+  /** Whether the page is told the reader asked for less motion. */
+  motion(reduce: boolean): Promise<void>;
+  /** A PNG of the viewport, written to `file`. */
+  shot(file: string): Promise<void>;
 }
 
-export async function withBrowser(fn: (page: Page) => Promise<void>): Promise<void> {
+export interface BrowserOptions {
+  /** The built script the page loads: the window's global by default. */
+  bundle?: string;
+  /** The global it defines, waited for before a case runs. */
+  global?: string;
+}
+
+export async function withBrowser(
+  fn: (page: Page) => Promise<void>,
+  options: BrowserOptions = {}
+): Promise<void> {
+  const bundle = options.bundle ?? BUNDLE;
+  const global = options.global ?? "SgiantAiWidget";
   const dir = mkdtempSync(join(tmpdir(), "aiw-browser-"));
   const harness = join(dir, "harness.html");
   writeFileSync(
     harness,
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="${pathToFileURL(BUNDLE)}"></script>`
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="${pathToFileURL(bundle)}"></script>`
   );
   const proc = spawn(
     CHROME!,
@@ -99,18 +126,32 @@ export async function withBrowser(fn: (page: Page) => Promise<void>): Promise<vo
         throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
       return r.result.value;
     };
+    // Each emulated preference, kept: the browser takes them as one list.
+    const media: Record<string, string> = {};
+    const emulate = () =>
+      send(
+        "Emulation.setEmulatedMedia",
+        { features: Object.entries(media).map(([name, value]) => ({ name, value })) },
+        sessionId
+      );
     await fn({
       evaluate,
-      async open(viewport) {
+      async open(viewport, device) {
+        const mobile = device?.mobile === true;
         await send(
           "Emulation.setDeviceMetricsOverride",
-          { width: viewport[0], height: viewport[1], deviceScaleFactor: 1, mobile: false },
+          { width: viewport[0], height: viewport[1], deviceScaleFactor: mobile ? 2 : 1, mobile },
+          sessionId
+        );
+        await send(
+          "Emulation.setTouchEmulationEnabled",
+          { enabled: mobile, ...(mobile ? { maxTouchPoints: 5 } : {}) },
           sessionId
         );
         await send("Page.navigate", { url: `${pathToFileURL(harness)}?${++seq}` }, sessionId);
         for (let i = 0; ; i++) {
           const ready = await evaluate(
-            "document.readyState === 'complete' && typeof SgiantAiWidget"
+            `document.readyState === 'complete' && typeof ${global}`
           ).catch(() => false);
           if (ready === "object") break;
           assert.ok(i < 100, "the bundle never loaded in the page");
@@ -124,7 +165,7 @@ export async function withBrowser(fn: (page: Page) => Promise<void>): Promise<vo
         await send("Page.navigate", { url: `${pathToFileURL(harness)}?${++seq}` }, sessionId);
         for (let i = 0; ; i++) {
           const ready = await evaluate(
-            "document.readyState === 'complete' && typeof SgiantAiWidget"
+            `document.readyState === 'complete' && typeof ${global}`
           ).catch(() => false);
           if (ready === "object") break;
           assert.ok(i < 100, "the bundle never loaded on the next page");
@@ -132,11 +173,16 @@ export async function withBrowser(fn: (page: Page) => Promise<void>): Promise<vo
         }
       },
       async scheme(prefers) {
-        await send(
-          "Emulation.setEmulatedMedia",
-          { features: [{ name: "prefers-color-scheme", value: prefers }] },
-          sessionId
-        );
+        media["prefers-color-scheme"] = prefers;
+        await emulate();
+      },
+      async motion(reduce) {
+        media["prefers-reduced-motion"] = reduce ? "reduce" : "no-preference";
+        await emulate();
+      },
+      async shot(file) {
+        const r = await send("Page.captureScreenshot", { format: "png" }, sessionId);
+        writeFileSync(file, Buffer.from(r.data, "base64"));
       },
       async click(x, y) {
         for (const type of ["mousePressed", "mouseReleased"])

@@ -17,7 +17,12 @@
  */
 import { copyFileSync, existsSync } from "node:fs";
 
-const GLOBALS = ["sgiant-ai-widget.global.js", "sgiant-ai-widget-charts.global.js"];
+const GLOBALS = [
+  "sgiant-ai-widget.global.js",
+  "sgiant-ai-widget-charts.global.js",
+  // The assistant page's own (examples/page.html), 3.5.0.
+  "sgiant-ai-widget-page.global.js",
+];
 
 for (const f of GLOBALS) {
   if (!existsSync(`dist/${f}`)) {

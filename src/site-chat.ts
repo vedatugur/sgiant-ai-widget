@@ -225,7 +225,8 @@ export function siteChatKey(siteKey: string): string {
  */
 export function forgetSiteChats(keep?: string): void {
   try {
-    const mine = /^[^:]+:(?:v1|draft|open|pos|model|jobs|adv|advw):site:(.*)$/;
+    // `pass`: an assistant page's visitor pass (sgiant-platform#725).
+    const mine = /^[^:]+:(?:v1|draft|open|pos|model|jobs|adv|advw|pass):site:(.*)$/;
     for (const name of Object.keys(sessionStorage)) {
       const found = mine.exec(name);
       if (found && found[1] !== keep) sessionStorage.removeItem(name);

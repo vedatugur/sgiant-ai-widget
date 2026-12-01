@@ -156,6 +156,9 @@ test("every entry point in package.json has a source file behind it (#306)", () 
     // widget core does not contain it, and the audience that needs it is the one
     // with no bundler to reach the `./charts` subpath with.
     "./dist/sgiant-ai-widget-charts.global.js": "scripts/build-global.mjs",
+    // The assistant page's own global (3.5.0): apart, so the WordPress
+    // global does not carry the page.
+    "./dist/sgiant-ai-widget-page.global.js": "scripts/build-global.mjs",
   };
   for (const [target, producer] of Object.entries(GENERATED))
     if (targets.includes(target))
