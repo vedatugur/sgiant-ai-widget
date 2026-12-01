@@ -53,7 +53,9 @@ ${pg} .${P}-page-btn:hover{background:var(--pg-raised)}
 ${pg} .${P}-page-btn svg{width:20px;height:20px;flex:0 0 auto}
 ${pg} .${P}-page-btn[hidden]{display:none}
 ${pg} .${P}-page-new{border:1px solid var(--pg-border)}
+${pg} .${P}-page-btn-code{display:none;font-size:13px;font-weight:700;letter-spacing:.03em}
 @media (max-width:639px){
+  ${pg} .${P}-page-btn-code{display:inline}
   ${pg} .${P}-page-btn-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   ${pg} .${P}-page-new{border:0}
   ${pg} .${P}-page-top{padding-inline:12px 4px}

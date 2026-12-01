@@ -27,7 +27,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     contactWebsite: "Web sitesi",
     contactMap: "Yol tarifi",
     privacy: "Gizlilik metni",
-    poweredBy: "{brand} ile çalışır",
+    poweredBy: "{brand} ile",
     closedTitle: "Asistan şu anda yanıt vermiyor.",
     closedBody: "{name} ile doğrudan iletişime geçebilirsiniz:",
     offline:

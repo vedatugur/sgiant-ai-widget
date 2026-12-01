@@ -84,8 +84,9 @@ export interface SitePageHandle {
   destroy(): void;
 }
 
-/** The platform's name, for "Powered by". */
-const BRAND = "sgiant";
+/** The company's name, for the foot's signature: in Latin letters in every
+ *  language (the owner's choice, 2026-12-01). */
+const BRAND = "Sleeping Giant";
 
 /** The page's own backgrounds, as the contract names them. */
 const PAGE_BG = { light: "#ffffff", dark: "#111317" } as const;
@@ -302,7 +303,11 @@ function build(
       page.languages.find((l) => l.code === page.language) ?? page.languages[0]!;
     btn.innerHTML = ICON.globe;
     const t = node("span", "page-btn-t", current.name);
-    btn.append(t);
+    // On a phone the name gives way to its code ("TR"), so the button still
+    // says it is the language; its accessible name says it in full.
+    const code = node("span", "page-btn-code", current.code.split("-")[0]!.toUpperCase());
+    code.setAttribute("aria-hidden", "true");
+    btn.append(t, code);
     btn.setAttribute("aria-label", `${w.language}: ${current.name}`);
     const menu = node("ul", "page-menu");
     menu.hidden = true;
