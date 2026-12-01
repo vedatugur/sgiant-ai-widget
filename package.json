@@ -1,6 +1,6 @@
 {
   "name": "sgiant-ai-widget",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Framework-agnostic embeddable AI chat widget. One call mounts a streaming chat bubble into any page — no React, no framework, themeable.",
   "license": "MIT",
   "keywords": [
@@ -41,7 +41,8 @@
       "types": "./dist/charts.d.ts",
       "default": "./dist/charts.js",
       "browser": "./dist/sgiant-ai-widget-charts.global.js"
-    }
+    },
+    "./page-global": "./dist/sgiant-ai-widget-page.global.js"
   },
   "unpkg": "./dist/sgiant-ai-widget.global.js",
   "jsdelivr": "./dist/sgiant-ai-widget.global.js",
@@ -56,7 +57,8 @@
     "examples": "npm run build && node scripts/copy-examples.mjs",
     "audit": "./scripts/audit-tarball.sh",
     "prepublishOnly": "npm run build && npm run audit",
-    "test": "npm run build && node --test \"tests/*.test.ts\""
+    "test": "npm run build && node --test \"tests/*.test.ts\"",
+    "page:mock": "npm run build && node scripts/page-mock-server.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.0",
