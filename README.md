@@ -707,6 +707,11 @@ element inside `container` marked `data-sgiant-aiw-cover` is taken the same
 way; without either, the page draws its own `<img>` as before. A page that is
 switched off has no cover and takes nothing.
 
+**Optionally, hand the box over too** (3.6.4) with `adopt: { box }`: a
+server-drawn question box a visitor can type in before the page takes
+over. Its text is carried into the page's box when the page is built and
+again at the hand-over, so nothing typed in between is lost.
+
 **3. Swap on `ready`.** `onReady()` is called once, when the opening view is
 drawn and its cover is decoded and in its box, in the same frame callback as
 the move, so hiding your server's page there never shows a frame without a
@@ -949,6 +954,24 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.6.4
+
+From 3.6.3 (which can still be released from its own commit, e2cdd3f, if
+3.6.4 is not wanted yet). Nothing is removed and nothing a host does today
+changes.
+
+- New, for a page drawn on a server first: `adopt: { box }` in
+  `createSitePage`'s options (or a `textarea`/`input` in the document
+  marked `data-sgiant-aiw-box`). When the page is built, and again at the
+  hand-over (`onReady`), what a visitor typed in that box is put in the
+  page's box, caret at the end, and the page's box takes the focus if the
+  server's box had it. The page takes the focus as it is built (with a
+  mouse), so without this the letters typed before that moment stayed in
+  the server's box and only the rest reached the page's box: the first
+  words of a question were never sent. A server page whose box is
+  disabled (the page app's today) is not affected; one that lets a visitor
+  type before the page takes over should pass `adopt.box`.
 
 ## Upgrading to 3.6.3
 

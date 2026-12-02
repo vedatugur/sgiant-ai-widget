@@ -92,7 +92,18 @@ export interface SitePageOptions {
    * the page draws its own. Ignored when the page has no cover, or is
    * switched off.
    */
-  adopt?: { cover?: HTMLElement | null };
+  adopt?: {
+    cover?: HTMLElement | null;
+    /**
+     * The server-drawn page's own question box (3.6.4), when a visitor can
+     * type in it before this page takes over. At the hand-over (`ready`)
+     * what was typed there is put in the page's box, with the caret at its
+     * end, and the page's box takes the focus if that box had it. Without
+     * it, a `textarea` or `input` in the document marked `data-sgiant-aiw-box`
+     * is read. A box already holding text (a kept draft) is left alone.
+     */
+    box?: HTMLTextAreaElement | HTMLInputElement | null;
+  };
   /**
    * Called once, when the opening view is drawn with its cover decoded and
    * in place (3.6.1): the moment to remove the server's page. In the same
@@ -1027,6 +1038,33 @@ function build(
   // small cover beside a long greeting), or a browser that does not say,
   // is moved a moment after it has decoded.
   let gone = false;
+  // WHAT WAS TYPED BEFORE THE HAND-OVER IS NOT LOST (3.6.4): the server's
+  // box, if a visitor could type in it, gives its text to the page's box in
+  // the frame the server's page is hidden in.
+  const serverBox =
+    o.preview
+      ? null
+      : (o.adopt?.box ??
+        o.container.ownerDocument?.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+          "textarea[data-sgiant-aiw-box], input[data-sgiant-aiw-box]"
+        ) ??
+        null);
+  const carryBox = (): void => {
+    const c = controls as PageControls | null;
+    if (!serverBox || !c) return;
+    const typed = serverBox.value;
+    const hadFocus = serverBox.ownerDocument?.activeElement === serverBox;
+    if (typed.trim() && !c.input.value.trim()) {
+      c.setDraft(typed);
+      const end = c.input.value.length;
+      c.input.setSelectionRange?.(end, end);
+    }
+    if (hadFocus) c.input.focus({ preventScroll: true });
+  };
+  // Now, too: the page's box took the focus as it was built (a mouse), so
+  // what is typed from here on goes into it, and it must start with what
+  // was typed before. At the hand-over, again, for a box that stayed empty.
+  carryBox();
   let markReady: () => void = () => {};
   const ready = new Promise<void>((r) => (markReady = r));
   const frame = (f: () => void): void => {
@@ -1063,6 +1101,7 @@ function build(
         if (parent) home = { parent, next: taken.node.nextSibling };
         coverFig.append(taken.node);
       }
+      carryBox();
       try {
         o.onReady?.();
       } catch {
