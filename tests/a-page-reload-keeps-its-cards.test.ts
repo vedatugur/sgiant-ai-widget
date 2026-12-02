@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseJsonDirective } from "../dist/directive.js";
+import { parseAnyDirective, parseJsonDirective, stripAllDirectives } from "../dist/directive.js";
 import { sentFacts, readSentFacts } from "../dist/booking-fields.js";
 import { PAGE_LANGUAGE_PACKS } from "../dist/page-labels.js";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
@@ -343,6 +343,71 @@ test(
         assert.ok(await until(page, `[...document.querySelectorAll(".${P}-avail-msg")].some((m) => !m.hidden)`));
         assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-site-form").length`), 1, "no second form");
       }
+    }, BROWSER);
+  }
+);
+
+// ── E. a site form between the words and the card (live, 3.6.2) ──────────
+// On demo.ayca.page a model's `[[site-form:{…,"prefill":{…}}]]` sat between
+// the words and the server's card. The card, drawn mid-stream, closed the
+// words before it, and that segment was drawn as it was: the form's
+// directive showed as raw text and the form never opened.
+
+test("any directive of any kind is found wherever it stands and taken out of the words", () => {
+  const sf = `[[site-form:{"id":"${FORM}","prefill":{"fdates":{"from":"2027-07-17","to":"2027-07-20"},"fguests":2,"fchildren":1,"fages":"7"}}]]`;
+  const av = `[[availability:{"id":"${A1}"}]]`;
+  const text = `I checked. Please fill ${sf} the form.\n\n${av}\n\n[[mystery:{"a":{"b":[1,2]}}]]]\n\nBye.`;
+  const first = parseAnyDirective(text);
+  assert.equal(first?.tag, "site-form");
+  assert.deepEqual((first?.spec as any).prefill.fdates, { from: "2027-07-17", to: "2027-07-20" });
+  assert.equal(stripAllDirectives(text), "I checked. Please fill the form.\n\nBye.");
+  // Prose that only looks like an opener is kept; a directive still
+  // streaming (no closing brace yet) is not a directive yet.
+  assert.equal(stripAllDirectives("See [[note: this]] and {x}."), "See [[note: this]] and {x}.");
+  assert.equal(stripAllDirectives(`Wait ${av.slice(0, 20)}`), `Wait ${av.slice(0, 20)}`);
+});
+
+const SF = (id: string) =>
+  `[[site-form:{"id":"${id}","prefill":{"stay":{"from":"2027-07-17","to":"2027-07-20"},"adults":2,"children":1,"children-ages":"7"}}]]`;
+const AV = (id: string) => `[[availability:{"id":"${id}"}]]`;
+/** A reply's text streamed in pieces of `n` characters (1: every directive
+ *  split across many chunks). */
+const chunked = (text: string, n: number): Frame[] => [
+  { type: "thread", threadId: THREAD },
+  ...(text.match(new RegExp(`[\\s\\S]{1,${n}}`, "g")) ?? []).flatMap((d) => [{ type: "text", d }, { wait: 2 }]),
+  { type: "done" },
+];
+
+test(
+  "in a browser: forms, cards and unknown kinds in any order, mid-sentence or split across chunks, draw what they are and never show as text",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      const cases: Array<{ why: string; text: string; words: string[]; cards: number; form: boolean }> = [
+        { why: "site-form then availability", text: `I checked July.\n\n${SF(FORM)}\n\n${AV(A1)}`, words: ["I checked July."], cards: 1, form: true },
+        { why: "availability then site-form", text: `I checked July.\n\n${AV(A1)}\n\n${SF(FORM)}`, words: ["I checked July."], cards: 1, form: true },
+        { why: "two cards", text: `Both checked.\n\n${AV(A1)}\n\n${AV(A2)}`, words: ["Both checked."], cards: 2, form: false },
+        { why: "mid-sentence", text: `Please fill ${SF(FORM)} the form, and see ${AV(A1)} the card.`, words: ["Please fill the form, and see", "the card."], cards: 1, form: true },
+        { why: "an unknown kind and a form the site does not have", text: `Here.\n\n[[mystery:{"a":{"b":1}}]]\n\n${SF("00000000-0000-4000-8000-000000000000")}\n\n${AV(A1)}`, words: ["Here."], cards: 1, form: false },
+      ];
+      for (const c of cases)
+        for (const n of [100000, 7, 1]) {
+          await page.open([375, 812], { mobile: true });
+          await mount(page, { frames: chunked(c.text, n), cards: { [A1]: card(A1), [A2]: card(A2) } });
+          await ask(page, "July?");
+          const why = `${c.why}, chunks of ${n}`;
+          assert.ok(await settled(page), why);
+          assert.ok(await until(page, `document.querySelectorAll(".${P}-avail[data-state]:not([data-state=loading])").length === ${c.cards}`), `${why}: cards`);
+          if (c.form) assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), `${why}: the form opens`);
+          else await new Promise((r) => setTimeout(r, 300));
+          assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-site-form").length`), c.form ? 1 : 0, `${why}: forms`);
+          assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-avail-host").length`), c.cards, `${why}: each card once`);
+          const shape = await logShape(page);
+          const words = shape.filter((s) => s.kind === "assistant").map((s) => s.text).slice(1);
+          assert.deepEqual(words, c.words, `${why}: ${JSON.stringify(words)}`);
+          const all = await page.evaluate<string>(`document.querySelector(".${P}-log").innerText`);
+          assert.doesNotMatch(all, /\[\[|\]\]|"id"|prefill|mystery/, `${why}: directive text drawn`);
+        }
     }, BROWSER);
   }
 );

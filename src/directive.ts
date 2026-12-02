@@ -49,8 +49,12 @@ export function parseJsonDirective<T>(
   ).exec(text);
   if (!opener) return null;
   const start = opener.index;
-  const braceStart = text.indexOf("{", start + opener[0].length);
-  if (braceStart < 0) return null;
+  // The object starts right after the colon (spacing allowed). Text that
+  // is not an object there is not a directive: `[[note: see {x}]]` is
+  // prose, and a brace further on must not be taken for its start.
+  let braceStart = start + opener[0].length;
+  while (text[braceStart] === " " || text[braceStart] === "\t") braceStart++;
+  if (text[braceStart] !== "{") return null;
   // Walk the JSON object, tracking string state, to find its true closing brace.
   let depth = 0;
   let inStr = false;
@@ -96,4 +100,54 @@ export function parseJsonDirective<T>(
   } catch {
     return null;
   }
+}
+
+/** A directive's opener, whatever its kind: `[[kind:{`, spacing allowed. */
+const ANY_OPENER = /\[\[[ \t]*([a-z][a-z0-9-]{0,23})[ \t]*:[ \t]*\{/gi;
+
+/**
+ * The FIRST complete `[[kind:{json}]]` of ANY kind in `text` (3.6.3), with
+ * its kind. An opener whose object never closes (still streaming, or broken)
+ * is skipped, and the search goes on after it.
+ */
+export function parseAnyDirective(
+  text: string
+): (ParsedDirective<unknown> & { tag: string }) | null {
+  ANY_OPENER.lastIndex = 0;
+  for (let m = ANY_OPENER.exec(text); m; m = ANY_OPENER.exec(text)) {
+    const from = m.index;
+    const d = parseJsonDirective<unknown>(text.slice(from), m[1]);
+    if (d && d.start === 0)
+      return {
+        tag: m[1],
+        spec: d.spec,
+        start: from,
+        end: from + d.end,
+        stripped: text.slice(0, from) + text.slice(from + d.end),
+      };
+    ANY_OPENER.lastIndex = from + 2;
+  }
+  return null;
+}
+
+/**
+ * NO DIRECTIVE IS EVER DRAWN AS TEXT (3.6.3). Every complete
+ * `[[kind:{json}]]` left in `text`, of any kind, known or not, is taken
+ * out: what was drawn from it was drawn already, and what could not be
+ * drawn (an unknown kind, a form the site does not have) would only show a
+ * visitor raw JSON. The spacing around each cut is tidied: one space where
+ * a sentence closes up, no more than one blank line between paragraphs.
+ */
+export function stripAllDirectives(text: string): string {
+  let t = text;
+  let cut = false;
+  for (let i = 0; i < 64; i++) {
+    const d = parseAnyDirective(t);
+    if (!d) break;
+    cut = true;
+    const before = t.slice(0, d.start);
+    const after = t.slice(d.end);
+    t = / $/.test(before) && /^ /.test(after) ? before + after.slice(1) : before + after;
+  }
+  return cut ? t.replace(/\n{3,}/g, "\n\n").trim() : t;
 }

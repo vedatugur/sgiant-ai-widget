@@ -371,6 +371,13 @@ export function createPageMock(o) {
       // THE CARDS, AS THE SERVER PLACES THEM SINCE 2026-12-02: after the
       // words, one directive per check, in a paragraph of their own, in one
       // `assistant_delta` (sgiant-platform ai-public-chat `cardDirectives`).
+      // A model's own form directive between the words and the cards (seen
+      // live with 3.6.2, which showed it as text): a card question that also
+      // asks for a request ("talep", "request").
+      if (/tale[pb]|request|anfrage|заявк|请求/.test(q)) {
+        const prefill = { stay: { from: STAY.checkIn, to: STAY.checkOut }, adults: 2, children: 1, "children-ages": "6" };
+        frames.push({ type: "text", d: `\n\n[[site-form:${JSON.stringify({ id: FORM_STAY, prefill })}]]` });
+      }
       const cards = made.map((id) => `[[availability:${JSON.stringify({ id })}]]`).join("\n\n");
       if (slip) frames.push({ type: "text", d: `\n\n${cards}]` }, { wait: 120 }, { type: "text", d: "]" });
       else frames.push({ type: "assistant_delta", text: `\n\n${cards}` });

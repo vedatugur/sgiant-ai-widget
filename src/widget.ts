@@ -49,7 +49,7 @@ import {
 // drift test holds the copies together instead of a manifest entry.
 import { resolveAccentContrast, mixSrgb, accentInk } from "./contrast";
 import { isNavigationAction } from "./host-actions";
-import { parseJsonDirective } from "./directive";
+import { parseJsonDirective, stripAllDirectives } from "./directive";
 // The widget subscribes so a finished background job can refresh the transcript.
 import { subscribeAiChange } from "./ai-invalidation";
 // applyProposal is not here, and is no longer in this PACKAGE at all (#306).
@@ -2761,8 +2761,9 @@ export function createAiChatWidget(
     text = withoutCustomTags(text);
     // Replay: render clean prose (directives the live turn already handled are
     // stripped) + an inert note per directive — never raw [[…]] code.
-    const { clean, notes, navs, uis, widgets, components } =
-      stripDirectivesForReplay(text);
+    const replayed = stripDirectivesForReplay(text);
+    const { notes, navs, uis, widgets, components } = replayed;
+    const clean = stripAllDirectives(replayed.clean);
     const bubble = addMsg(log, "assistant", "");
     applyAssistantRich(bubble, clean);
     // A reply that was a card alone (the server's cards after the words, kept
@@ -4507,7 +4508,7 @@ export function createAiChatWidget(
     const msgs = history
       .map((m) =>
         m.role === "assistant"
-          ? { ...m, content: stripDirectivesForReplay(withoutCustomTags(m.content)).clean }
+          ? { ...m, content: stripAllDirectives(stripDirectivesForReplay(m.content).clean) }
           : m
       )
       .filter((m) => m.content.trim().length > 0);
@@ -4830,7 +4831,7 @@ export function createAiChatWidget(
       t = form.stripped;
       if (opts.onWidgetAction || opts.onLead) renderForm(form.spec);
     } else if (t.includes(LEAD_TOKEN)) {
-      t = t.replace(LEAD_TOKEN, "").trim();
+      t = stripAllDirectives(t.replace(LEAD_TOKEN, "").trim());
       if (!(opts.onLead || opts.onWidgetAction)) return linkifyProseNav(t);
       renderForm({
         action: "lead",
@@ -4845,6 +4846,10 @@ export function createAiChatWidget(
         submit: L("send"),
       });
     }
+    // NOTHING THAT LOOKS LIKE A DIRECTIVE IS EVER DRAWN AS TEXT (3.6.3):
+    // what is left (a kind this window does not know, one past the counts
+    // above, a preview with no html) is taken out, not shown as JSON.
+    t = stripAllDirectives(t);
     t = linkifyProseNav(t);
     return t;
   }

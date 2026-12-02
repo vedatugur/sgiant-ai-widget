@@ -976,6 +976,27 @@ the signed-in app behave as they did.
 - On a demo page (`demo` in the page's answer, or `isDemo` on a card) the
   sent summary's last line says nothing was booked and no one will be in
   touch.
+- **No directive is ever drawn as text.** 3.6.2 drew a model's
+  `[[site-form:…]]` as raw text when a card followed it in the same reply
+  (the card, drawn mid-stream, closed the words before it, and that part
+  was drawn without the end-of-turn pass), and the form never opened. The
+  rule now, for every reply, live and restored:
+  - a directive is `[[kind:{json}]]`: the object starts right after the
+    colon (spacing allowed); any number of them, of any kind, anywhere (on
+    their own line or mid-sentence), split across chunks or not;
+  - the visual ones (the page's availability card, a host's own
+    renderers, `widget`, `ui`, `component`, `preview`) are drawn where they
+    stand, in order, each once;
+  - the actions (`site-form`, `form`, `chips`, `navigate`, `action`,
+    `[[collect-email]]`) run once at the end of the turn, in the order
+    written, whatever came after them (a form opens below the turn's cards);
+    one site form per reply opens, the first;
+  - everything else of that shape, an unknown kind or a known one that
+    cannot be drawn (a form id the site does not have, a preview with no
+    html, one past a kind's count), is removed from the text silently:
+    raw JSON is never something a visitor can use, and a console warning
+    would only reach the page's developer;
+  - `[[word: text]]` with no object after the colon is prose and is kept.
 - An exported conversation (the window's export) has the words without
   directives, as before.
 - New page word, in every language: `booking.whatNextDemo`. A page app

@@ -1,4 +1,4 @@
-import { parseJsonDirective } from "./directive";
+import { parseAnyDirective, parseJsonDirective, stripAllDirectives } from "./directive";
 import {
   COMPONENTS_PER_REPLY,
   PARTS_VERSION,
@@ -633,6 +633,17 @@ export function createTurnStream(ctx: TurnStreamContext) {
         turnEntry.content = `${turnEntry.content.replace(/\s+$/, "")}\n\n${tag}`;
       else keepReply(tag);
     };
+    /**
+     * THE ACTIONS A SEGMENT CARRIED, FOR THE TURN'S END (3.6.3). A segment
+     * baked before the turn ended (a card drawn mid-stream closes the words
+     * before it) used to be drawn as it was, and a `[[site-form:…]]` in it,
+     * which only the end-of-turn pass acts on, was shown to the visitor as
+     * raw text and never opened (demo.ayca.page, a real model: the form's
+     * directive sat between the words and the server's card). Such a
+     * directive is now taken out of what is drawn and handed to the turn's
+     * end, in the order written.
+     */
+    let heldActions: string[] = [];
     const flushSegment = (final: boolean): HTMLElement | null => {
       let bubble = assistant;
       // On a NON-final flush, bake only what the user has SEEN and carry the
@@ -643,18 +654,39 @@ export function createTurnStream(ctx: TurnStreamContext) {
       shownLen = 0;
       assistant = null;
       bubble?.classList.remove(`${PREFIX}-streaming`);
-      if (!raw.trim()) {
+      if (!final) {
+        // Every directive in a baked segment that the stream did not draw
+        // (the actions: forms, chips, navigation) waits for the turn's end.
+        for (let t = raw, i = 0; i < 64; i++) {
+          const d = parseAnyDirective(t);
+          if (!d) break;
+          if (streamDirectiveTag(d.tag) !== "now") heldActions.push(t.slice(d.start, d.end));
+          t = t.slice(d.end);
+        }
+      }
+      const held = final ? heldActions.join("\n\n") : "";
+      if (final) heldActions = [];
+      if (!raw.trim() && !held) {
         bubble?.remove();
         return null;
       }
-      if (!final && !bubble) return null;
+      if (!final && !bubble) {
+        // Nothing painted, but what it carried is kept.
+        if (raw.trim()) keepReply(raw);
+        return null;
+      }
       // The final segment may be directives alone (the server's cards, after
       // the words): nothing was painted for them, and they are drawn and
       // kept all the same. The bubble comes first, so the text stays above
       // what the directives draw.
       if (!bubble) bubble = addMsg(log, "assistant", "");
-      const shown = final ? renderDirectives(raw) : raw;
-      keepReply(raw);
+      // The held actions run with the final segment's own (renderDirectives
+      // strips every directive, of any kind, from what it returns); a
+      // segment baked early is drawn with every directive taken out.
+      const shown = final
+        ? renderDirectives(held ? `${raw}\n\n${held}` : raw)
+        : stripAllDirectives(raw);
+      if (raw.trim()) keepReply(raw);
       if (!shown.trim()) {
         bubble.remove();
         return null;
@@ -789,12 +821,18 @@ export function createTurnStream(ctx: TurnStreamContext) {
           shownLen += 2;
           continue;
         }
-        const mode = streamDirectiveTag(m[1]);
-        if (!mode) {
+        // A directive's object starts right after the colon. Anything else
+        // there is prose ("[[note: see this]]"); nothing after it yet, wait.
+        const afterColon = pending.slice(m[0].length);
+        if (/^[ \t]*$/.test(afterColon)) return;
+        if (!/^[ \t]*\{/.test(afterColon)) {
           appendStreamText("[[");
           shownLen += 2;
           continue;
         }
+        // A kind this window does not know is hidden like an action (3.6.3)
+        // and taken out at the turn's end: never shown as raw text.
+        const mode = streamDirectiveTag(m[1]) ?? "later";
         const d = parseJsonDirective<unknown>(pending, m[1]);
         if (!d || d.start !== 0) {
           // Incomplete (still streaming) — hold. Give up on a pathological

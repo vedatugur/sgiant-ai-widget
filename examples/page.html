@@ -34,7 +34,9 @@
       // with no room free and no booking request, 3.6.2), a question naming
       // two stays (two cards after the words, 3.6.3; among ?avail's), and
       // any card question with "bracket" in it (a model's `]]]`, the last
-      // bracket in a chunk of its own, 3.6.3).
+      // bracket in a chunk of its own, 3.6.3), and one with "talep" or
+      // "request" in it (the model's form directive between the words and
+      // the card, 3.6.3).
       import { createPageMock, CANNED, CANNED_TWO, KEPT_CHECKS } from "./page-mock.mjs";
       const qs = new URLSearchParams(location.search);
       const lang = qs.get("lang") || "tr";
