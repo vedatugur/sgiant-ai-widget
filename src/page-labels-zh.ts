@@ -71,7 +71,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     panelAria: "与 {name} 聊天",
     conversation: "对话",
     streamLostRecovering: "连接已中断。如果回复没有出现，请重新发送您的消息。",
-    askAnything: "向 {name} 提问…",
+    askAnything: "请输入您的问题…",
     messageAria: "给 {name} 发消息",
     send: "发送",
     sending: "正在发送…",

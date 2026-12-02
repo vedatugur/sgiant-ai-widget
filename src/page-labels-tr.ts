@@ -14,10 +14,10 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     newConversationTitle: "Yeni bir sohbet başlatılsın mı?",
     newConversationBody: "Bu sohbet bu cihazdan silinecek.",
     newConversationYes: "Yeni sohbet başlat",
-    newConversationNo: "Vazgeç",
+    newConversationNo: "Bu sohbeti koru",
     language: "Dil",
-    switchToLight: "Açık renge geç",
-    switchToDark: "Koyu renge geç",
+    switchToLight: "Açık temaya geç",
+    switchToDark: "Koyu temaya geç",
     oneMoment: "Bir saniye…",
     leaveRequest: "Talep bırak: {form}",
     contactTitle: "İletişim",
@@ -41,7 +41,15 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     writeAgainAt: "Saat {time} sonrasında yeniden yazabilirsiniz.",
     writeAgainOn: "{date}, saat {time} sonrasında yeniden yazabilirsiniz.",
   },
-  window: visitorWords(WIDGET_LABELS_TR),
+  // The window's Turkish, with the owner's page words (2026-12-02): a
+  // conversation is a "sohbet" on the page, and the box asks for a
+  // question without naming the business or promising an answer. The
+  // window a website loads keeps its own words.
+  window: {
+    ...visitorWords(WIDGET_LABELS_TR),
+    askAnything: "Sorunuzu yazın…",
+    savedNotice: "Bu sohbet kaydedilir ve işletme tarafından okunabilir.",
+  },
   booking: {
     cardTitle: "Tarihleriniz için odalar",
     nights: { other: "{n} gece" },

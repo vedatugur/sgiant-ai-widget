@@ -78,7 +78,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     conversation: "Gespräch",
     streamLostRecovering:
       "Die Verbindung wurde unterbrochen. Wenn die Antwort hier nicht erscheint, senden Sie Ihre Nachricht bitte noch einmal.",
-    askAnything: "Ihre Frage an {name} …",
+    askAnything: "Schreiben Sie Ihre Frage …",
     messageAria: "Nachricht an {name}",
     send: "Senden",
     sending: "Wird gesendet …",

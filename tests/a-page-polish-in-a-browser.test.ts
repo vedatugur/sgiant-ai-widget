@@ -31,7 +31,7 @@ const FORMS = {
   forms: [
     {
       id: FORM,
-      name: "Rezervasyon isteği",
+      name: "Rezervasyon talebi",
       kind: "booking_request",
       consent: { tr: "Rezervasyon onayı.", en: "Reservation consent." },
       thanks: null,

@@ -442,3 +442,24 @@ test(
     }, BROWSER);
   }
 );
+
+// ── The owner's page words (2026-12-02) ──────────────────────────────────
+test("the page's box asks for the question in every language, and Turkish says sohbet and talebi", async () => {
+  const { WIDGET_LABELS } = await import("../dist/labels.js");
+  const { WIDGET_LABELS_TR } = await import("../dist/labels-tr.js");
+  const by = Object.fromEntries(PAGE_LANGUAGE_PACKS.map((p: { code: string }) => [p.code, p])) as Record<string, any>;
+  assert.equal(by.tr.window.askAnything, "Sorunuzu yazın…");
+  assert.equal(by.en.window.askAnything, "Type your question…");
+  for (const p of PAGE_LANGUAGE_PACKS as any[]) assert.ok(!p.window.askAnything.includes("{name}"), p.code);
+  assert.equal(by.tr.window.savedNotice, "Bu sohbet kaydedilir ve işletme tarafından okunabilir.");
+  assert.equal(by.tr.window.siteFormPrefilled, "Sohbetinizden dolduruldu; değiştirebilirsiniz.");
+  assert.equal(by.tr.page.newConversation, "Yeni sohbet");
+  assert.equal(by.tr.booking.sendRequest, "Rezervasyon talebi gönder");
+  assert.equal(by.tr.page.checkingAvailability, "Müsaitliğe bakıyorum…");
+  assert.equal(by.tr.page.poweredBy, "{brand} ile");
+  const tr = JSON.stringify(by.tr);
+  assert.ok(!/konuşma|isteği/i.test(tr.replace(/isteğe bağlı/g, "")), "no konuşma, no isteği on the page");
+  // The window a website loads keeps its own words.
+  assert.equal(WIDGET_LABELS.askAnything, "Ask {name} anything…");
+  assert.equal(WIDGET_LABELS_TR.askAnything, "{name} her sorunuzu yanıtlar…");
+});

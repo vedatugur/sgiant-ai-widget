@@ -43,7 +43,9 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     writeAgainAt: "You can write again at {time}.",
     writeAgainOn: "You can write again on {date} at {time}.",
   },
-  window: visitorWords(WIDGET_LABELS),
+  // The box's hint on a page (the owner, 2026-12-02): the question, not the
+  // business's name. The window a website loads keeps "Ask {name} anything…".
+  window: { ...visitorWords(WIDGET_LABELS), askAnything: "Type your question…" },
   booking: {
     cardTitle: "Rooms for your dates",
     nights: { one: "{n} night", other: "{n} nights" },
