@@ -957,9 +957,7 @@ card is phrased and applied as the live one was.
 
 ## Upgrading to 3.6.4
 
-From 3.6.3 (which can still be released from its own commit, e2cdd3f, if
-3.6.4 is not wanted yet). Nothing is removed and nothing a host does today
-changes.
+From 3.6.3. Nothing is removed and nothing a host does today changes.
 
 - New, for a page drawn on a server first: `adopt: { box }` in
   `createSitePage`'s options (or a `textarea`/`input` in the document
