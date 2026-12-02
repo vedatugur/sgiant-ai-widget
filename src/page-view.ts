@@ -36,7 +36,8 @@ import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, stayOfAnswers } from "./availability";
 import { availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
-import { bookingExtras } from "./booking-fields";
+import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
+import { sentSiteForm } from "./site-form";
 import { PAGE_COVER_SIZES, pageSchemeKey } from "./page-hero";
 
 /** What the visitor is seeing, for a page that wants to follow along. */
@@ -659,6 +660,9 @@ function build(
     // The hotel's zone, as the last card said it: the booking request's
     // "today" follows it (the contract's default until a card is seen).
     let hotelZone = DEFAULT_TIME_ZONE;
+    // A demo page (3.6.3): its answer says so, or a card it drew did. The
+    // booking request's sent summary then says no one will be in touch.
+    let demo = page.demo;
     const cardCtx: CardContext = {
       api,
       siteKey: page.siteKey,
@@ -684,6 +688,9 @@ function build(
           : tabKey(`aiw:avail:${page.siteKey}`),
       onTimeZone: (tz) => {
         hotelZone = tz;
+      },
+      onCard: (card) => {
+        if (card.isDemo) demo = true;
       },
     };
     const parts: Record<string, (host: HTMLElement, spec: unknown) => (() => void) | void> = {
@@ -806,6 +813,22 @@ function build(
         return p ? { visitorPass: p } : {};
       },
       onForm: (kind) => setState(kind === "open" ? "form" : "submitted"),
+      // A sent form from a kept conversation (3.6.3): its thanks and, for a
+      // booking request, what was asked, read field by field.
+      drawSent(sent) {
+        if (!sent || typeof sent !== "object" || typeof sent.formId !== "string" || !sent.formId) return null;
+        const thanks =
+          typeof sent.thanks === "string" && sent.thanks.trim()
+            ? sent.thanks.slice(0, 1000)
+            : (o.labels?.siteFormThanks ?? pack.window.siteFormThanks ?? "");
+        const facts = sent.kept === undefined ? null : readSentFacts(sent.kept);
+        const wasDemo = (sent.kept as { demo?: unknown } | undefined)?.demo === true || page.demo;
+        return sentSiteForm(
+          sent.formId.slice(0, 80),
+          thanks,
+          facts ? drawSentFacts(facts, pack.booking, page.language, wasDemo) : null
+        );
+      },
       partNames: new Set(PAGE_PART_NAMES),
       formExtras(def) {
         if (def.kind !== "booking_request") return null;
@@ -817,6 +840,7 @@ function build(
             checkIn: pack.window.siteFormCheckIn,
             checkOut: pack.window.siteFormCheckOut,
             timeZone: () => hotelZone,
+            demo: () => demo,
           },
           {
             label: pack.booking.checkAgain,

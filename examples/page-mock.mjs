@@ -171,6 +171,25 @@ export const CANNED = {
   zh: { available: "6月12日至16日，2位成人和1位6岁儿童，有房吗？", mixed: "6月12日至16日家庭房有空吗？", pending: "6月12日至16日的房间和价格？", cannot: "现在能查一下6月12日至16日吗？", full: "7月24日至28日都订满了吗？" },
 };
 
+/**
+ * Two checks in one turn (3.6.3): the server writes one card per check,
+ * after the reply's words, in the order the checks were made.
+ */
+export const CANNED_TWO = {
+  tr: "12–16 Haziran ve 24–28 Temmuz için iki tarihe de bakar mısınız?",
+  en: "Can you check both 12–16 June and 24–28 July?",
+  de: "Können Sie beide Zeiträume prüfen, 12.–16. Juni und 24.–28. Juli?",
+  ru: "Проверьте обе даты: 12–16 июня и 24–28 июля?",
+  zh: "能同时查一下6月12日至16日和7月24日至28日吗？",
+};
+const LEAD_TWO = {
+  tr: "İki tarihe de baktım: 12–16 Haziran'da yer var, 24–28 Temmuz'da boş oda yok.",
+  en: "I checked both: there is room on 12–16 June, and nothing is free on 24–28 July.",
+  de: "Ich habe beide Zeiträume geprüft: Vom 12. bis 16. Juni ist etwas frei, vom 24. bis 28. Juli nichts.",
+  ru: "Я проверил обе даты: на 12–16 июня есть места, на 24–28 июля свободных номеров нет.",
+  zh: "两个日期我都查了：6月12日至16日有空房，7月24日至28日没有空房。",
+};
+
 /** What the assistant says before each card. */
 const LEAD = {
   tr: { available: "12–16 Haziran için baktım. Seçenekler aşağıda; fiyatlar tüm konaklamanın toplamıdır.", mixed: "12–16 Haziran için baktım. Aile odası bu tarihlerde uygun değil; diğerleri aşağıda.", pending: "12–16 Haziran için baktım; otelin fiyatları geliyor.", cannot: "Şu anda müsaitliğe bakamıyorum, ama talebinizi otele iletebilirsiniz.", full: "24–28 Temmuz için baktım: bu tarihlerde boş oda yok." },
@@ -327,6 +346,11 @@ export function createPageMock(o) {
       frames.push({ type: "error", code: "visitor_daily_limit", retry: false, message: r.daily ?? REPLY.en.daily });
       return stream(frames);
     }
+    // Two checks in one turn (3.6.3): two cards, after the words.
+    const two = /iki tarih|both|beide|обе|同时/.test(q) && /\d/.test(q);
+    // A model's slip the window must survive (3.6.3, `bracket` in the
+    // question): one closing bracket too many, arriving in a chunk of its own.
+    const slip = /bracket|köşeli/.test(q);
     // A question with a date in it about rooms: the availability card.
     const canned = Object.entries(CANNED[lang] ?? {}).find(([, t]) => t.toLowerCase() === q.trim());
     const kind = canned
@@ -334,14 +358,22 @@ export function createPageMock(o) {
       : /\d/.test(q)
         ? Object.entries(KIND_WORDS).find(([, re]) => re.test(q))?.[0]
         : undefined;
-    if (kind) {
-      const id = crypto.randomUUID();
-      checks.set(id, { kind, stay: kind === "full" ? STAY_FULL : STAY, threadId, lang, gets: 0 });
+    if (kind || two) {
+      const made = (two ? ["available", "full"] : [kind]).map((k) => {
+        const id = crypto.randomUUID();
+        checks.set(id, { kind: k, stay: k === "full" ? STAY_FULL : STAY, threadId, lang, gets: 0 });
+        return id;
+      });
       // The tool runs (3.6.2): a status frame, a held gap, then the answer
       // word by word.
       frames.push({ type: "status", status: "checking_availability" }, { wait: 1800 });
-      for (const w of words(LEAD[lang][kind], lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
-      frames.push({ type: "text", d: `\n\n[[availability:${JSON.stringify({ id })}]]` });
+      for (const w of words(two ? LEAD_TWO[lang] : LEAD[lang][kind], lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      // THE CARDS, AS THE SERVER PLACES THEM SINCE 2026-12-02: after the
+      // words, one directive per check, in a paragraph of their own, in one
+      // `assistant_delta` (sgiant-platform ai-public-chat `cardDirectives`).
+      const cards = made.map((id) => `[[availability:${JSON.stringify({ id })}]]`).join("\n\n");
+      if (slip) frames.push({ type: "text", d: `\n\n${cards}]` }, { wait: 120 }, { type: "text", d: "]" });
+      else frames.push({ type: "assistant_delta", text: `\n\n${cards}` });
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }

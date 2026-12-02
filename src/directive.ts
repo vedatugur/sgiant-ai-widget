@@ -25,7 +25,12 @@ export interface ParsedDirective<T> {
  *
  *  - the JSON object is BRACE-MATCHED, string- and escape-aware, so a `}` or
  *    `]]` inside a quoted caption cannot end it early;
- *  - 0–2 trailing `]` are consumed, so `…}]]`, `…}]` and `…}` all parse;
+ *  - the whole run of trailing `]` is consumed, so `…}]]`, `…}]`, `…}` and
+ *    `…}]]]` all parse (3.6.3: a model wrote `[[availability:{…}]]]` and the
+ *    third bracket was left as a paragraph of its own under the card);
+ *  - spaces and tabs are tolerated where a model puts them: inside the
+ *    opener (`[[ availability : {…}`) and before or between the closing
+ *    brackets (`{…} ]]`). Whitespace NOT followed by a `]` is left alone;
  *  - a surplus `}` before the brackets is consumed too. A model that closes one
  *    brace too many is common, and it used to leave `}]]` sitting in the reply:
  *    the matcher stopped at the REAL closing brace (correctly), then looked for
@@ -39,10 +44,12 @@ export function parseJsonDirective<T>(
   text: string,
   tag: string
 ): ParsedDirective<T> | null {
-  const open = `[[${tag}:`;
-  const start = text.indexOf(open);
-  if (start < 0) return null;
-  const braceStart = text.indexOf("{", start + open.length);
+  const opener = new RegExp(
+    `\\[\\[[ \\t]*${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ \\t]*:`
+  ).exec(text);
+  if (!opener) return null;
+  const start = opener.index;
+  const braceStart = text.indexOf("{", start + opener[0].length);
   if (braceStart < 0) return null;
   // Walk the JSON object, tracking string state, to find its true closing brace.
   let depth = 0;
@@ -76,9 +83,14 @@ export function parseJsonDirective<T>(
       after++;
       extraBraces++;
     }
-    // Then the closing brackets — 0, 1 or 2.
-    if (text[after] === "]") after++;
-    if (text[after] === "]") after++;
+    // Then the closing brackets: the whole run, spaces or tabs before and
+    // between them included. Whitespace with no `]` after it is prose.
+    for (;;) {
+      let k = after;
+      while (text[k] === " " || text[k] === "\t") k++;
+      if (text[k] !== "]") break;
+      after = k + 1;
+    }
     const stripped = (text.slice(0, start) + text.slice(after)).trim();
     return { spec, stripped, start, end: after };
   } catch {

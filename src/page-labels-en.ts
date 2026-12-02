@@ -109,5 +109,6 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     noPreference: "No preference",
     yourRequest: "Your request",
     whatNext: "Nothing is booked yet. The hotel will check your request and confirm by email or phone.",
+    whatNextDemo: "This is a demo: nothing has been booked and no one will contact you. At a real hotel, the team would look at your request and get back to you by email or phone.",
   },
 };

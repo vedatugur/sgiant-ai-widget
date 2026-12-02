@@ -1,0 +1,348 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseJsonDirective } from "../dist/directive.js";
+import { sentFacts, readSentFacts } from "../dist/booking-fields.js";
+import { PAGE_LANGUAGE_PACKS } from "../dist/page-labels.js";
+import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
+
+/**
+ * 3.6.3: WHAT A RELOAD OF demo.ayca.page LOST, AND A BRACKET TOO MANY.
+ *
+ *  A. a reloaded conversation showed its words and none of its cards: the
+ *     tab kept the reply with its directives taken out;
+ *  B. the booking request's thanks and what was asked were not kept at all;
+ *  C. `[[availability:{…}]]]` left a paragraph "]" under the card;
+ *  D. a demo page's sent summary said the hotel would be in touch.
+ *
+ * And the shape the server sends since 2026-12-02: the turn's cards after
+ * the reply's words, one per check, in one `assistant_delta`.
+ */
+
+const V1 = readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8");
+const KEY = (JSON.parse(V1) as { siteKey: string }).siteKey;
+const STORE = `aiw:v1:site:${KEY}`;
+const P = "sgiant-aiw";
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const THREAD = "11111111-2222-4333-8444-555555555555";
+const FORM = "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37";
+const A1 = "6c1d0f3a-5e2b-4a7c-8d90-0000000000a1";
+const A2 = "6c1d0f3a-5e2b-4a7c-8d90-0000000000a2";
+const GONE = "6c1d0f3a-5e2b-4a7c-8d90-ffffffffffff";
+const ROOMS = ["r-standard", "r-sea", "r-family"];
+
+const card = (id: string, over: Record<string, unknown> = {}) => ({
+  v: 1,
+  id,
+  status: "checked",
+  asOf: new Date(Date.now() - 120_000).toISOString(),
+  timeZone: "Europe/Istanbul",
+  stay: { checkIn: "2027-06-12", checkOut: "2027-06-16", nights: 4, adults: 2, childrenAges: [6] },
+  anyAvailable: true,
+  rooms: [
+    { id: ROOMS[1], name: "Deniz manzaralı oda", verdict: "available", reasons: [], price: { total: "17600.00", currency: "TRY", nights: 4, taxesIncluded: true, asOf: "x" } },
+  ],
+  priceState: "shown",
+  bookingRequest: { formId: FORM, prefill: { stay: { from: "2027-06-12", to: "2027-06-16" }, adults: 2, children: 1, "children-ages": "6" } },
+  isDemo: false,
+  ...over,
+});
+
+const FORM_DEF = {
+  id: FORM,
+  name: "Rezervasyon talebi",
+  kind: "booking_request",
+  consent: { tr: "Rezervasyon onayı.", en: "Reservation consent." },
+  thanks: "Teşekkürler! Otel müsaitliği ve fiyatı teyit edip size dönecek.",
+  fields: [
+    { id: "stay", type: "dateRange", label: "Giriş – çıkış", required: true, role: "stay" },
+    { id: "adults", type: "number", label: "Yetişkin", required: true, role: "adults", min: 1, max: 10 },
+    { id: "children", type: "number", label: "Çocuk", required: false, role: "children", min: 0, max: 6 },
+    { id: "children-ages", type: "text", label: "Çocukların yaşları", required: false, role: "children_ages" },
+    { id: "room-type", type: "select", label: "Oda tipi", required: false, role: "room_type", options: ["Standart oda", "Deniz manzaralı oda", "Aile odası", "Fark etmez"], optionRefs: [...ROOMS, ""] },
+    { id: "first-name", type: "text", label: "Ad", required: true, role: "first_name" },
+    { id: "last-name", type: "text", label: "Soyad", required: true, role: "last_name" },
+    { id: "email", type: "email", label: "E-posta", required: true, role: "email" },
+    { id: "phone", type: "phone", label: "Telefon", required: false, role: "phone" },
+  ],
+};
+const FORMS = { privacyUrl: "https://x.example/p", language: "tr", consent: { tr: "Genel onay.", en: "General consent." }, forms: [FORM_DEF] };
+
+type Frame = Record<string, unknown> & { wait?: number };
+
+/**
+ * The page with a stand-in api. `frames`: the chat's answer, streamed.
+ * `cards`: a card per check id (a number is a status). `patch`: on the
+ * page's answer. Mounting again after `page.next()` is a reload: the tab
+ * keeps what it kept.
+ */
+const mount = (page: Page, o: { frames?: Frame[]; cards?: Record<string, unknown>; patch?: Record<string, unknown> } = {}) =>
+  page.evaluate(`(${async (v1: string, o: Record<string, any>, forms: unknown) => {
+    const w = window as any;
+    w.__calls = [];
+    let n = 0;
+    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+    w.fetch = async (input: any, init?: any) => {
+      const url = String(typeof input === "string" ? input : input.url).replace("https://api.example", "");
+      const body = init?.body ? JSON.parse(init.body) : null;
+      w.__calls.push({ url, body });
+      if (url.endsWith("/visitor-pass/challenge"))
+        return json({ challenge: `c${++n}`, salt: "s", difficulty: 8, expiresAt: new Date(Date.now() + 3e5).toISOString(), sig: "x" });
+      if (url.endsWith("/visitor-pass")) return json({ pass: `pass-${n}`, expiresAt: new Date(Date.now() + 1.8e6).toISOString() });
+      if (url.startsWith("/public/ai/availability/")) {
+        const id = url.split("?")[0].split("/").pop()!;
+        const c = (o.cards ?? {})[id];
+        return c === undefined || typeof c === "number" ? json({ code: "NOT_FOUND" }, c ?? 404) : json(c);
+      }
+      if (url.includes("/site-forms/submit")) return json({ ok: true, id: "s1", thanks: null }, 201);
+      if (url.includes("/site-forms")) return json(forms);
+      const enc = new TextEncoder();
+      const frames: any[] = o.frames ?? [];
+      return new Response(
+        new ReadableStream({
+          async start(c) {
+            for (const f of frames) {
+              if (f.wait) await new Promise((r) => setTimeout(r, f.wait));
+              else c.enqueue(enc.encode(JSON.stringify(f) + "\n"));
+            }
+            c.close();
+          },
+        })
+      );
+    };
+    const page = Object.assign(JSON.parse(v1), o.patch ?? {});
+    const box = document.createElement("div");
+    box.style.cssText = "height:100vh";
+    document.body.style.margin = "0";
+    document.body.append(box);
+    w.__states = [];
+    w.__page = w.SgiantAiWidgetPage.createSitePage({
+      container: box,
+      apiBase: "https://api.example",
+      page,
+      onState: (s: string) => w.__states.push(s),
+    });
+    return Boolean(w.__page);
+  }})(${JSON.stringify(V1)}, ${JSON.stringify(o)}, ${JSON.stringify(FORMS)})`);
+
+const until = (page: Page, cond: string, ms = 5000) =>
+  page.evaluate<boolean>(`(async () => {
+    for (let i = 0; i < ${ms / 25}; i++) { if (${cond}) return true; await new Promise((r) => setTimeout(r, 25)); }
+    return false;
+  })()`);
+
+const ask = (page: Page, q: string) =>
+  page.evaluate(`(() => {
+    const b = document.querySelector(".${P}-input");
+    b.value = ${JSON.stringify(q)};
+    b.closest("form").requestSubmit();
+  })()`);
+
+const settled = (page: Page) => until(page, `["ready", "form", "submitted"].includes(window.__states.at(-1)) && !document.querySelector(".${P}-streaming")`);
+
+/** The log, in order: what each child is, for an order and no-blank check. */
+const logShape = (page: Page) =>
+  page.evaluate<Array<{ kind: string; text: string; id?: string }>>(`[...document.querySelector(".${P}-log").children].map((e) => ({
+    kind: e.classList.contains("${P}-msg") ? (e.classList.contains("${P}-user") ? "user" : "assistant")
+      : e.classList.contains("${P}-avail-host") ? "card"
+      : e.classList.contains("${P}-site-form") ? "form" : e.className,
+    text: e.textContent.trim(),
+  }))`);
+
+const kept = (page: Page) =>
+  page.evaluate<{ threadId: string; messages: Array<{ role: string; content: string; sent?: any }> }>(`JSON.parse(sessionStorage.getItem(${JSON.stringify(STORE)}))`);
+
+const WORDS = "I checked both stays. The first has room; the second is full.";
+/** What the server sends since 2026-12-02: the words, then the cards. */
+const serverTurn = (ids: string[], tail: Frame[] = []): Frame[] => [
+  { type: "thread", threadId: THREAD },
+  { wait: 80 },
+  ...WORDS.split(/(?<= )/).flatMap((d) => [{ type: "text", d }, { wait: 15 }]),
+  { type: "assistant_delta", text: "\n\n" + ids.map((id) => `[[availability:{"id":"${id}"}]]`).join("\n\n") },
+  ...tail,
+  { type: "done" },
+];
+
+// ── C. the whole run of closing brackets, and spacing ────────────────────
+test("every directive kind takes the whole run of closing brackets and spacing a model writes", () => {
+  for (const tag of ["availability", "ui", "widget", "navigate", "action", "chips", "site-form", "form", "preview", "component"]) {
+    for (const [raw, why] of [
+      [`[[${tag}:{"a":1}]]]`, "three brackets"],
+      [`[[${tag}:{"a":1}]]]]]`, "five brackets"],
+      [`[[${tag}:{"a":1}} ]]`, "a surplus brace, then a space"],
+      [`[[${tag}:{"a":1}] ]`, "a space between the brackets"],
+      [`[[ ${tag} : {"a":1}]]`, "spaces inside the opener"],
+      [`[[${tag}:{"a":1}\t]]]`, "a tab, then three"],
+    ] as const) {
+      const r = parseJsonDirective<{ a: number }>(`Before.\n\n${raw}\n\nAfter.`, tag);
+      assert.ok(r, `${tag}: ${why}`);
+      assert.equal(r.spec.a, 1, `${tag}: ${why}`);
+      assert.equal(r.stripped, "Before.\n\n\n\nAfter.", `${tag}: ${why}: ${JSON.stringify(r.stripped)}`);
+    }
+  }
+  // Prose after it is never eaten: spacing with no bracket after it, a
+  // bracket that is the writer's own after a word.
+  const r = parseJsonDirective<{ a: number }>(`[[ui:{"a":1}]] then [see] this`, "ui");
+  assert.equal(r?.stripped, "then [see] this");
+  // A tag that only begins the same way is not this one.
+  assert.equal(parseJsonDirective(`[[availability-x:{"a":1}]]`, "availability"), null);
+});
+
+// ── B. what is kept of a sent booking request ────────────────────────────
+test("a sent booking request keeps its stay, guests and room, and never the visitor's name, e-mail or phone", () => {
+  const facts = sentFacts(FORM_DEF as any, {
+    stay: { from: "2027-06-12", to: "2027-06-16" },
+    adults: "2",
+    children: "1",
+    "children-ages": "6",
+    "room-type": "Deniz manzaralı oda",
+    "first-name": "Ayşe",
+    "last-name": "Örnekoğlu",
+    email: "ayse@example.com",
+    phone: "+90 555 000 00 00",
+  });
+  assert.deepEqual(facts, { stay: { from: "2027-06-12", to: "2027-06-16" }, adults: 2, childrenAges: [6], room: "Deniz manzaralı oda" });
+  assert.doesNotMatch(JSON.stringify(facts), /Ayşe|Örnekoğlu|example\.com|555/);
+  // "No preference" is no room.
+  assert.equal(sentFacts(FORM_DEF as any, { "room-type": "Fark etmez" }).room, undefined);
+  // A kept record is read field by field: anything else is dropped.
+  assert.deepEqual(
+    readSentFacts({ stay: { from: "2027-06-12", to: "2027-06-16" }, adults: 2, childrenAges: [6, "x", 40], room: "Aile odası", email: "a@b.c", name: "N" }),
+    { stay: { from: "2027-06-12", to: "2027-06-16" }, adults: 2, childrenAges: [6], room: "Aile odası" }
+  );
+  assert.deepEqual(readSentFacts({ stay: { from: "2027-06-16", to: "2027-06-12" }, adults: 0 }), {});
+  assert.equal(readSentFacts("x"), null);
+});
+
+// ── D. the demo's line, in every language ────────────────────────────────
+test("every language has the demo's sent line, and Turkish and English say it as the owner wrote it", () => {
+  for (const pack of PAGE_LANGUAGE_PACKS) {
+    const line = (pack.booking as Record<string, string>).whatNextDemo;
+    assert.ok(typeof line === "string" && line.length > 40, `${pack.code}: whatNextDemo`);
+    assert.notEqual(line, pack.booking.whatNext, `${pack.code}: not the hotel's line`);
+  }
+  const by = (c: string) => (PAGE_LANGUAGE_PACKS.find((p) => p.code === c)!.booking as Record<string, string>).whatNextDemo;
+  assert.equal(
+    by("tr"),
+    "Bu bir demo: hiçbir rezervasyon yapılmadı ve kimse sizinle iletişime geçmeyecek. Gerçek bir otelde ekip talebinize bakıp e-posta ya da telefonla dönerdi."
+  );
+  assert.match(by("en"), /^This is a demo: nothing has been booked and no one will contact you\./);
+});
+
+// ── the server's shape, live ─────────────────────────────────────────────
+test(
+  "in a browser: the server's cards after the words draw once each, in order, with no empty paragraph, and are kept with the words",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      for (const view of [[375, 812], [1280, 800]] as const) {
+        await page.open(view, { mobile: view[0] < 600 });
+        await mount(page, { frames: serverTurn([A1, A2]), cards: { [A1]: card(A1), [A2]: card(A2, { anyAvailable: false, rooms: [], bookingRequest: null, status: "cannot_check", asOf: null, priceState: "none" }) } });
+        await ask(page, "12-16 June and 24-28 July?");
+        assert.ok(await settled(page));
+        assert.ok(await until(page, `document.querySelectorAll(".${P}-avail[data-state]:not([data-state=loading])").length === 2`));
+        const shape = await logShape(page);
+        const kinds = shape.map((s) => s.kind);
+        assert.deepEqual(kinds.slice(-4), ["user", "assistant", "card", "card"], JSON.stringify(kinds));
+        assert.equal(shape.at(-3)!.text, WORDS);
+        assert.ok(!shape.some((s) => s.kind === "assistant" && !s.text), "no empty paragraph");
+        assert.ok(!shape.some((s) => /\[\[|\]\]|^\]$/.test(s.text) && s.kind !== "card"), "no directive text");
+        const reads = (await page.evaluate<Array<{ url: string }>>("window.__calls")).filter((c) => c.url.startsWith("/public/ai/availability/")).map((c) => c.url.split("?")[0].split("/").pop());
+        assert.deepEqual(reads, [A1, A2], "each card read once, in order");
+        // A. the tab keeps the reply as it came: words and both cards.
+        const store = await kept(page);
+        const reply = store.messages.filter((m) => m.role === "assistant").map((m) => m.content).join("\n\n");
+        assert.match(reply, new RegExp(`^${WORDS.replace(/[.;]/g, "\\$&")}`));
+        assert.ok(reply.indexOf(A1) > 0 && reply.indexOf(A2) > reply.indexOf(A1), reply);
+        // The request is what it was: the question and the thread, no history.
+        const sent = (await page.evaluate<Array<{ url: string; body: any }>>("window.__calls")).find((c) => c.url.endsWith("/public/ai/chat"))!.body;
+        // (A new conversation's `threadId` is undefined, so not in the JSON.)
+        assert.deepEqual(Object.keys(sent).sort(), ["accountId", "content", "language", "partsVersion", "replaysQuestions", "siteKey", "visitorPass"]);
+      }
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: a bracket too many, even in a chunk of its own, leaves nothing under the card",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      for (const frames of [
+        [{ type: "thread", threadId: THREAD }, { type: "text", d: "Here it is.\n\n" }, { type: "text", d: `[[availability:{"id":"${A1}"}]]` }, { wait: 150 }, { type: "text", d: "]" }, { type: "done" }],
+        [{ type: "thread", threadId: THREAD }, { type: "text", d: `Here it is.\n\n[[availability:{"id":"${A1}"}]]]` }, { type: "done" }],
+        [{ type: "thread", threadId: THREAD }, { type: "text", d: `Here it is.\n\n[[availability:{"id":"${A1}"}` }, { wait: 100 }, { type: "text", d: " ]" }, { wait: 100 }, { type: "text", d: "]]\n\nAnything else?" }, { type: "done" }],
+      ]) {
+        await page.open([375, 812], { mobile: true });
+        await mount(page, { frames, cards: { [A1]: card(A1) } });
+        await ask(page, "12-16 June?");
+        assert.ok(await settled(page));
+        assert.ok(await until(page, `document.querySelector(".${P}-avail[data-state=available]")`));
+        const shape = await logShape(page);
+        assert.equal(shape.filter((s) => s.kind === "card").length, 1, "one card");
+        const words = shape.filter((s) => s.kind === "assistant").map((s) => s.text);
+        assert.ok(!words.some((t) => t.includes("]") || !t), `left: ${JSON.stringify(words)}`);
+        assert.equal(words.at(-1) === "Anything else?" ? words.at(-2) : words.at(-1), "Here it is.");
+      }
+    }, BROWSER);
+  }
+);
+
+// ── A + B. a reload draws the cards and the sent request again ───────────
+test(
+  "in a browser: after a reload the cards are read again by their ids (gone as gone) and the sent request is drawn again without the visitor's details",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      for (const demo of [false, true]) {
+        await page.open([1280, 800]);
+        const cards = { [A1]: card(A1), [A2]: card(A2) };
+        await mount(page, { frames: serverTurn([A1, A2]), cards, patch: { demo } });
+        await ask(page, "12-16 June twice?");
+        assert.ok(await settled(page));
+        assert.ok(await until(page, `document.querySelectorAll(".${P}-avail[data-state=available]").length === 2`));
+        await page.evaluate(`document.querySelector(".${P}-avail-room-bottom button").click()`);
+        assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`));
+        await page.evaluate(`(() => { const f = document.querySelector(".${P}-site-form");
+          const set = (s, v) => { const e = f.querySelector(s); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+          set("input[id$='-first-name']", "Ayşe"); set("input[id$='-last-name']", "Örnekoğlu"); set("input[id$='-email']", "ayse@example.com");
+          f.querySelector(".${P}-site-form-consent input").checked = true;
+          f.querySelector("button[type=submit]").click(); })()`);
+        assert.ok(await until(page, `document.querySelector(".${P}-br-sent")`));
+        const live = await page.evaluate<string>(`document.querySelector(".${P}-site-form").textContent`);
+        const line = demo ? /Bu bir demo: hiçbir rezervasyon yapılmadı/ : /Henüz rezervasyon yapılmadı\./;
+        assert.match(live, line);
+        // Nothing of the visitor's details is in the browser's storage.
+        const storage = await page.evaluate<string>(`JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage })`);
+        assert.doesNotMatch(storage, /Ayşe|Örnekoğlu|ayse@example\.com/);
+        assert.match(storage, /Deniz manzaral/);
+
+        // The reload. The api has the first check still and not the second.
+        await page.next();
+        await mount(page, { cards: { [A1]: card(A1), [A2]: 404 }, patch: { demo } });
+        assert.ok(await until(page, `document.querySelectorAll(".${P}-avail[data-state]:not([data-state=loading])").length === 2`), "both cards drawn again");
+        const reads = (await page.evaluate<Array<{ url: string }>>("window.__calls")).filter((c) => c.url.startsWith("/public/ai/availability/")).map((c) => c.url.split("?")[0].split("/").pop());
+        assert.deepEqual(reads, [A1, A2]);
+        const states = await page.evaluate<string[]>(`[...document.querySelectorAll(".${P}-avail")].map((e) => e.getAttribute("data-state"))`);
+        assert.equal(states[0], "available", "shown minutes ago: drawn as it is now (an older one is drawn as earlier, see an-availability-card-in-a-browser)");
+        assert.match(await page.evaluate<string>(`document.querySelectorAll(".${P}-avail")[1].textContent`), /süresi doldu/, "a check the server no longer has expired");
+        const shape = await logShape(page);
+        assert.deepEqual(shape.map((s) => s.kind).filter((k) => k !== "user").slice(-4), ["assistant", "card", "card", "form"], JSON.stringify(shape.map((s) => s.kind)));
+        assert.equal(shape.find((s) => s.kind === "assistant" && s.text.startsWith("I checked"))!.text, WORDS);
+        assert.ok(!shape.some((s) => s.kind === "assistant" && !s.text), "no empty paragraph");
+        const again = await page.evaluate<string>(`document.querySelector(".${P}-site-form").textContent`);
+        assert.match(again, /Teşekkürler!/);
+        assert.match(again, /Talebiniz/);
+        assert.match(again, /Deniz manzaralı oda/);
+        assert.match(again, /2 yetişkin/i);
+        assert.match(again, line);
+        assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-br-sent").length`), 1);
+        // The conversation it was sent from takes no second request.
+        await page.evaluate(`document.querySelector(".${P}-avail-room-bottom button").click()`);
+        assert.ok(await until(page, `[...document.querySelectorAll(".${P}-avail-msg")].some((m) => !m.hidden)`));
+        assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-site-form").length`), 1, "no second form");
+      }
+    }, BROWSER);
+  }
+);

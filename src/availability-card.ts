@@ -69,6 +69,9 @@ export interface CardContext {
   memoryKey: string | null;
   /** A card told the hotel's zone: the booking form's "today" follows it. */
   onTimeZone(tz: string): void;
+  /** A card was read (3.6.3: the page learns from `isDemo` that it is a
+   *  demo, for the booking request's sent summary). */
+  onCard?(card: AvailabilityCard): void;
   now?(): Date;
 }
 
@@ -272,6 +275,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     }
     const card = got.card;
     ctx.onTimeZone(card.timeZone);
+    ctx.onCard?.(card);
     const fresh =
       !replay ||
       (latest.shownAt !== null && now().getTime() - latest.shownAt < CHECK_FRESH_MS);
@@ -352,6 +356,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       );
     }
     ctx.onTimeZone(card.timeZone);
+    ctx.onCard?.(card);
     rememberCheck(ctx.memoryKey, card.id, now().getTime(), replaces ?? undefined);
     draw(card, "live");
     root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });

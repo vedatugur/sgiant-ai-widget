@@ -113,5 +113,6 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     noPreference: "Fark etmez",
     yourRequest: "Talebiniz",
     whatNext: "Henüz rezervasyon yapılmadı. Otel talebinize bakıp e-posta ya da telefonla teyit edecek.",
+    whatNextDemo: "Bu bir demo: hiçbir rezervasyon yapılmadı ve kimse sizinle iletişime geçmeyecek. Gerçek bir otelde ekip talebinize bakıp e-posta ya da telefonla dönerdi.",
   },
 };

@@ -8,7 +8,7 @@ import { PREFIX } from "./prefix";
 import { readTokenRefusal, type TokenRefusal } from "./token-refusal";
 import { addMsg, el, maskMarkdown, parseLine } from "./dom";
 import { SITE_FORM_TAG } from "./site-form";
-import { pageOf } from "./page-hooks";
+import { pageOf, type SentRecord } from "./page-hooks";
 import { tagJson } from "./parts/part-check";
 import {
   LEAD_TOKEN,
@@ -68,6 +68,9 @@ export type StoredMsg = {
   role: "user" | "assistant";
   content: string;
   attachments?: WidgetAtt[];
+  /** A business's form sent from a page (3.6.3): its thanks, drawn again
+   *  after a reload; `content` is empty. Never sent to the server. */
+  sent?: SentRecord;
 };
 
 /** A question a token refusal is holding: its drawn nodes and its entry. */
@@ -608,23 +611,54 @@ export function createTurnStream(ctx: TurnStreamContext) {
     // (a widget/activity, or more text) lands AFTER it — keeping the reply in
     // true order instead of dumping widgets below all the text. `final` also
     // parses inline directives. Returns the rendered bubble (for the token tag).
+    // THE HISTORY KEEPS WHAT THE SERVER SENT, DIRECTIVES AND ALL (3.6.3).
+    // It used to keep the text with every directive the turn had handled
+    // taken out, so a reload found nothing to draw again: a page's
+    // availability cards came back as words alone. What is DRAWN is the
+    // text without them; what is KEPT is the text as it came, which a
+    // restore reads as a reopened transcript is read (`addAssistantMessage`).
+    // The history is never sent back to the server (each turn sends only its
+    // own question and the thread id), so the request is what it was.
+    /** This turn's last kept reply entry, which a card drawn right after it
+     *  joins (see `keepPart`). */
+    let turnEntry: StoredMsg | null = null;
+    const keepReply = (raw: string): void => {
+      turnEntry = { role: "assistant", content: raw };
+      history.push(turnEntry);
+    };
+    /** A directive drawn mid-stream (its bytes never reach a segment): kept
+     *  after the words it followed, or on its own when nothing came before. */
+    const keepPart = (tag: string): void => {
+      if (turnEntry && history[history.length - 1] === turnEntry)
+        turnEntry.content = `${turnEntry.content.replace(/\s+$/, "")}\n\n${tag}`;
+      else keepReply(tag);
+    };
     const flushSegment = (final: boolean): HTMLElement | null => {
-      const bubble = assistant;
+      let bubble = assistant;
       // On a NON-final flush, bake only what the user has SEEN and carry the
       // withheld tail (a directive still streaming) into the next segment —
       // baking half a [[widget:{…}]] would show raw JSON AND orphan its tail.
-      let raw = final ? assistantRaw : assistantRaw.slice(0, shownLen);
+      const raw = final ? assistantRaw : assistantRaw.slice(0, shownLen);
       assistantRaw = final ? "" : assistantRaw.slice(shownLen);
       shownLen = 0;
-      if (!bubble) return null;
       assistant = null;
-      bubble.classList.remove(`${PREFIX}-streaming`);
+      bubble?.classList.remove(`${PREFIX}-streaming`);
       if (!raw.trim()) {
+        bubble?.remove();
+        return null;
+      }
+      if (!final && !bubble) return null;
+      // The final segment may be directives alone (the server's cards, after
+      // the words): nothing was painted for them, and they are drawn and
+      // kept all the same. The bubble comes first, so the text stays above
+      // what the directives draw.
+      if (!bubble) bubble = addMsg(log, "assistant", "");
+      const shown = final ? renderDirectives(raw) : raw;
+      keepReply(raw);
+      if (!shown.trim()) {
         bubble.remove();
         return null;
       }
-      if (final) raw = renderDirectives(raw);
-      history.push({ role: "assistant", content: raw });
       // A reply that arrived while the panel was CLOSED is the one thing the
       // launcher has ever needed to say and could not (#305). Counted here, at
       // the moment a reply is recorded, rather than from a transcript diff —
@@ -632,7 +666,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
       if (panel.style.display === "none") {
         setLauncher({ state: "unread", count: launcher.count + 1 });
       }
-      applyAssistantRich(bubble, raw, true);
+      applyAssistantRich(bubble, shown, true);
       return bubble;
     };
     // ---- Directive-aware streaming display --------------------------------
@@ -664,6 +698,10 @@ export function createTurnStream(ctx: TurnStreamContext) {
     };
     const appendStreamText = (s: string): void => {
       if (!s) return;
+      // Spacing alone opens no bubble (3.6.3): the blank lines between the
+      // server's cards would otherwise draw an empty paragraph until the
+      // next card or the turn's end took it away.
+      if (!assistant && !s.trim()) return;
       if (!assistant) {
         typing.remove();
         assistant = addMsg(log, "assistant", "");
@@ -725,15 +763,17 @@ export function createTurnStream(ctx: TurnStreamContext) {
           shownLen += open;
           continue;
         }
-        // pending starts with "[[" — read the tag.
-        const m = /^\[\[([a-z-]{1,24})(:|\]\])?/i.exec(pending);
+        // pending starts with "[[" — read the tag (spaces or tabs around it
+        // are a model's slip, read as parseJsonDirective reads them).
+        const m = /^\[\[[ \t]*([a-z-]{1,24})[ \t]*(:|\]\])?/i.exec(pending);
         if (!m) {
-          if (pending.length <= 2) return; // bare "[[" — tag may follow
+          // bare "[[" (and spacing) — a tag may follow
+          if (/^\[\[[ \t]{0,8}$/.test(pending)) return;
           appendStreamText("[["); // "[[" + a non-tag char — literal text
           shownLen += 2;
           continue;
         }
-        if (!m[2] && pending.length === 2 + m[1].length) return; // tag typing
+        if (!m[2] && pending.length === m[0].length) return; // tag typing
         if (m[2] === "]]") {
           if (`[[${m[1]}]]` === LEAD_TOKEN) {
             shownLen += m[0].length; // hide the token; final pass renders it
@@ -766,6 +806,11 @@ export function createTurnStream(ctx: TurnStreamContext) {
           }
           return;
         }
+        // Complete, but nothing after it yet: more closing brackets may be on
+        // their way in the next chunk (3.6.3: `}]]` then `]`). Held until
+        // something else follows; the turn's end draws a directive still
+        // held, by the final pass.
+        if (/^[ \t]*$/.test(pending.slice(d.end))) return;
         if (mode === "later") {
           shownLen += d.end; // keep in raw (final pass acts on it), hide only
           continue;
@@ -775,6 +820,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
         assistantRaw = assistantRaw.slice(0, shownLen);
         flushSegment(false);
         renderStreamDirective(m[1], d.spec);
+        keepPart(`[[${m[1]}:${JSON.stringify(d.spec)}]]`);
         assistantRaw = rest;
         shownLen = 0;
       }

@@ -155,5 +155,6 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     noPreference: "不限",
     yourRequest: "您的请求",
     whatNext: "尚未完成预订。酒店会审核您的请求，并通过电子邮件或电话确认。",
+    whatNextDemo: "这是演示页面：没有产生任何预订，也不会有人联系您。在真实的酒店，工作人员会审核您的请求，并通过电子邮件或电话回复您。",
   },
 };

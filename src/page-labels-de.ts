@@ -163,5 +163,6 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     noPreference: "Keine Präferenz",
     yourRequest: "Ihre Anfrage",
     whatNext: "Noch ist nichts gebucht. Das Hotel prüft Ihre Anfrage und bestätigt per E-Mail oder Telefon.",
+    whatNextDemo: "Dies ist eine Demo: Es wurde nichts gebucht, und niemand wird sich bei Ihnen melden. In einem echten Hotel würde das Team Ihre Anfrage prüfen und Ihnen per E-Mail oder Telefon antworten.",
   },
 };

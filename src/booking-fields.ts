@@ -238,6 +238,9 @@ export interface BookingFormContext {
   checkOut: string;
   /** The hotel's zone (from the last card), for "today". */
   timeZone(): string;
+  /** The page is a demo (its answer's `demo`, or a card's `isDemo`): the
+   *  sent summary says no one will be in touch (3.6.3). */
+  demo?: () => boolean;
   now?: () => Date;
 }
 
@@ -424,39 +427,104 @@ export function bookingExtras(
   };
 
   const afterSent: NonNullable<SiteFormExtras["afterSent"]> = (answers) =>
-    sentSummary(def, answers, w, lang);
+    sentSummary(def, answers, w, lang, ctx.demo?.() === true);
+  // What a kept conversation holds of it (3.6.3): the facts, and whether
+  // the page was a demo when it was sent.
+  const keep: NonNullable<SiteFormExtras["keep"]> = (answers) => ({
+    ...sentFacts(def, answers),
+    ...(ctx.demo?.() ? { demo: true } : {}),
+  });
 
-  return { drawField, decorate, afterSent, ...(onRefused ? { onRefused } : {}) };
+  return { drawField, decorate, afterSent, keep, ...(onRefused ? { onRefused } : {}) };
 }
 
-/** What a guest asked for, and what happens next: never "booked". */
-export function sentSummary(
-  def: SiteFormDef,
-  answers: Record<string, SiteFormValue>,
-  w: BookingWords,
-  lang: string
-): HTMLElement {
-  const box = n("div", "br-sent");
+/**
+ * WHAT A SENT BOOKING REQUEST ASKED FOR, AND ONLY THAT (3.6.3): the stay,
+ * the guests and the room, which is all the thanks shows and all a kept
+ * conversation holds. The visitor's name, e-mail, phone, country and note
+ * are never read here, so they cannot reach the browser's storage.
+ */
+export interface SentFacts {
+  stay?: { from: string; to: string };
+  adults?: number;
+  childrenAges?: number[];
+  /** The room as the form showed it; absent for "no preference". */
+  room?: string;
+}
+
+/** The facts of a sent booking request, from the form and its answers. */
+export function sentFacts(def: SiteFormDef, answers: Record<string, SiteFormValue>): SentFacts {
   const field = (role: string): SiteFormField | undefined => def.fields.find((f) => f.role === role);
   const val = (role: string) => {
     const f = field(role);
     return f ? answers[f.id] : undefined;
   };
-  const lines: string[] = [];
+  const out: SentFacts = {};
   const stay = val("stay");
   if (stay && typeof stay === "object" && !Array.isArray(stay) && isIsoDate(stay.from) && isIsoDate(stay.to))
-    lines.push(
-      `${formatStay(stay.from, stay.to, lang)} · ${plural(w.nights, daysBetween(stay.from, stay.to), lang)}`
-    );
+    out.stay = { from: stay.from, to: stay.to };
   const adults = Number(val("adults"));
-  if (Number.isInteger(adults) && adults > 0) lines.push(guestsText(adults, readAges(val("children_ages")), w, lang));
+  if (Number.isInteger(adults) && adults > 0) {
+    out.adults = adults;
+    const ages = readAges(val("children_ages"));
+    if (ages.length) out.childrenAges = ages;
+  }
   const room = field("room_type");
   const chosen = val("room_type");
   if (room && typeof chosen === "string" && chosen) {
     const at = room.optionValues?.indexOf(chosen) ?? -1;
     const shown = at >= 0 ? room.options?.[at] : chosen;
-    if (shown && (room.optionRefs?.[room.options?.indexOf(shown) ?? -1] ?? "x") !== "") lines.push(shown);
+    if (shown && (room.optionRefs?.[room.options?.indexOf(shown) ?? -1] ?? "x") !== "") out.room = shown;
   }
+  return out;
+}
+
+/**
+ * Sent facts as a kept conversation holds them, read field by field: what
+ * is not one of the four is dropped, so nothing else is ever drawn from it.
+ * Null when it is not an object.
+ */
+export function readSentFacts(v: unknown): SentFacts | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const out: SentFacts = {};
+  const stay = o.stay as { from?: unknown; to?: unknown } | undefined;
+  if (stay && typeof stay === "object" && isIsoDate(stay.from) && isIsoDate(stay.to) && stay.from < stay.to)
+    out.stay = { from: stay.from, to: stay.to };
+  if (typeof o.adults === "number" && Number.isInteger(o.adults) && o.adults > 0 && o.adults < 100) {
+    out.adults = o.adults;
+    if (Array.isArray(o.childrenAges)) {
+      const ages = o.childrenAges.filter((a): a is number => typeof a === "number" && Number.isInteger(a) && a >= 0 && a < 18);
+      if (ages.length) out.childrenAges = ages.slice(0, 12);
+    }
+  }
+  if (typeof o.room === "string" && o.room.trim()) out.room = o.room.trim().slice(0, 200);
+  return out;
+}
+
+/** What a guest asked for, and what happens next: never "booked". On a
+ *  demo page (3.6.3) the line after it says nothing was booked and no one
+ *  will be in touch. */
+export function sentSummary(
+  def: SiteFormDef,
+  answers: Record<string, SiteFormValue>,
+  w: BookingWords,
+  lang: string,
+  demo = false
+): HTMLElement {
+  return drawSentFacts(sentFacts(def, answers), w, lang, demo);
+}
+
+/** The summary under a sent booking request's thanks, from its facts. */
+export function drawSentFacts(facts: SentFacts, w: BookingWords, lang: string, demo: boolean): HTMLElement {
+  const box = n("div", "br-sent");
+  const lines: string[] = [];
+  if (facts.stay)
+    lines.push(
+      `${formatStay(facts.stay.from, facts.stay.to, lang)} · ${plural(w.nights, daysBetween(facts.stay.from, facts.stay.to), lang)}`
+    );
+  if (facts.adults) lines.push(guestsText(facts.adults, facts.childrenAges ?? [], w, lang));
+  if (facts.room) lines.push(facts.room);
   if (lines.length) {
     const h = n("div", "br-sent-h");
     h.textContent = w.yourRequest;
@@ -469,7 +537,7 @@ export function sentSummary(
     box.append(h, ul);
   }
   const next = n("p", "br-next");
-  next.textContent = w.whatNext;
+  next.textContent = demo ? w.whatNextDemo : w.whatNext;
   box.append(next);
   return box;
 }

@@ -31,8 +31,11 @@
       // ?wide  (a wide logo and no square symbol)
       // Asked in the box: "busy" (the server is busy), "limit" (the
       // visitor's daily limit, 3.6.2), "Are you full on 24–28 July?" (a card
-      // with no room free and no booking request, 3.6.2).
-      import { createPageMock, CANNED, KEPT_CHECKS } from "./page-mock.mjs";
+      // with no room free and no booking request, 3.6.2), a question naming
+      // two stays (two cards after the words, 3.6.3; among ?avail's), and
+      // any card question with "bracket" in it (a model's `]]]`, the last
+      // bracket in a chunk of its own, 3.6.3).
+      import { createPageMock, CANNED, CANNED_TWO, KEPT_CHECKS } from "./page-mock.mjs";
       const qs = new URLSearchParams(location.search);
       const lang = qs.get("lang") || "tr";
       const fixture = qs.get("fixture") || "v1";
@@ -70,7 +73,7 @@
         document.title = answer.title;
         if (qs.has("wide") && answer.logo) answer.logo.symbol = null;
         if (qs.has("avail") && CANNED[answer.language])
-          answer.suggestions = Object.values(CANNED[answer.language]);
+          answer.suggestions = [...Object.values(CANNED[answer.language]), CANNED_TWO[answer.language]];
         if (qs.has("kept")) {
           // A conversation from earlier, kept in this tab: its two cards are
           // read again, one as an earlier check, one whose check is gone.

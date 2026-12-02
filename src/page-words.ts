@@ -176,6 +176,9 @@ export interface BookingWords {
   /** After sending: the heading of what was asked, and what happens next. */
   yourRequest: string;
   whatNext: string;
+  /** In place of `whatNext` on a demo page (3.6.3): nothing was booked and
+   *  no one will be in touch. */
+  whatNextDemo: string;
 }
 
 /** The window's words a visitor can meet on a page. */

@@ -16,6 +16,19 @@
  */
 import type { SiteFormDef, SiteFormExtras } from "./site-form";
 
+/**
+ * A business's form sent from a page, as the kept conversation holds it
+ * (3.6.3), so its thanks is drawn again after a reload. `kept` is what the
+ * page chose to keep of the answers (a booking request's stay, guests and
+ * room): never the visitor's name, e-mail or phone.
+ */
+export interface SentRecord {
+  formId: string;
+  /** The thanks as it was shown: the server's, the form's or the window's. */
+  thanks: string | null;
+  kept?: unknown;
+}
+
 /** A turn's progress, as the page tells its visitor about it. */
 export type PageTurnEvent =
   | { kind: "sending" }
@@ -99,6 +112,9 @@ export interface PageHooks {
    *  from a kept conversation draws them again, in a host marked
    *  `data-replay`. */
   partNames: ReadonlySet<string>;
+  /** A sent form's thanks from a kept conversation (3.6.3), or null when
+   *  the record is not one the page can draw. */
+  drawSent?(sent: SentRecord): HTMLElement | null;
   /** What the page adds to one form (a booking request's own controls). */
   formExtras?(def: SiteFormDef): SiteFormExtras | null;
   /** The core's nodes, once. */

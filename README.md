@@ -821,7 +821,17 @@ card, read by that id from `GET /public/ai/availability/:checkId?siteKey=&thread
   no verdicts or prices); a check the server no longer has says it expired.
   Which check replaced which is kept beside the conversation
   (`aiw:avail:<siteKey>`, in the tab or on the device as the conversation
-  is), so a reopened page shows the latest.
+  is), so a reopened page shows the latest. (Since 3.6.3 the kept
+  conversation holds the reply as the server sent it, its
+  `[[availability:…]]` included; 3.6.2 kept the words alone, so a reload
+  drew no card.)
+- **The cards come after the words.** The server writes the turn's cards
+  itself, after the reply's words, one `[[availability:…]]` per check in a
+  paragraph of its own (one `assistant_delta`). The page draws each once,
+  in order, with no empty paragraph around them. A directive a model wrote
+  with a bracket too many (`…}]]]`), with spacing (`{…} ]]`,
+  `[[ availability : …`), or with its last bracket in a later chunk leaves
+  nothing behind; this holds for every directive, not only the card.
 
 The **booking request** is the site's own form of `kind: "booking_request"`,
 drawn by the same code as every site form, with the page's controls for the
@@ -837,7 +847,19 @@ availability (409 `AVAILABILITY_NOT_SHOWN`, `NOT_AVAILABLE_FOR_DATES`,
 `NO_LONGER_AVAILABLE`) shows the server's own sentence, in the visitor's
 language, with "Check again", which draws a new card for the form's dates.
 Once sent it says what was asked and that nothing is booked until the hotel
-confirms by email or phone.
+confirms by email or phone; on a demo (the page's `demo`, or a card's
+`isDemo`) it says instead that nothing was booked and no one will be in
+touch (3.6.3). That thanks and what was asked (the dates, the guests and
+the room, never the name, e-mail or phone) are kept with the conversation,
+in the tab or on the device as the conversation is, and drawn again after
+a reload (3.6.3).
+
+The page does not read the conversation back from the server after a
+reload: the platform's transcript read (`GET
+/public/ai/threads/:threadId/messages`) answers only with the `visitorId`
+the thread was opened with, and a page sends none (the server keys its
+threads by an address hash the browser never sees). The page's own kept
+copy is the conversation it restores.
 
 The card is the page's only: the window a website loads does not draw it.
 `npm run page:mock` and `examples/page.html?server&avail` show every state
@@ -927,6 +949,47 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.6.3
+
+From 3.6.2. **A host has nothing to do.** Nothing is removed or renamed,
+the chat request is the same (the question, the thread id and the page's
+fields; the window still sends no history), and the WordPress window and
+the signed-in app behave as they did.
+
+- A reloaded page draws its availability cards again, each read again by
+  its id (`GET /public/ai/availability/:checkId`): one shown less than 30
+  minutes ago as it is now, an older one as an earlier check, one the
+  server no longer has as expired. The kept conversation now holds each
+  reply as the server sent it, directives included, and draws the words
+  without them. Conversations kept by 3.6.2 have no directives to draw and
+  come back as words, as before.
+- A sent booking request's thanks and what was asked (dates, guests, room)
+  are kept with the conversation and drawn again after a reload; the
+  visitor's name, e-mail and phone are never written to the browser. The
+  conversation it was sent from still takes no second request.
+- The server's cards after the reply's words (one per check, one
+  `assistant_delta`) are drawn once each, in order, with no empty
+  paragraph. Every directive takes the whole run of closing brackets and
+  the spacing a model writes; a last bracket in a later chunk is waited
+  for.
+- On a demo page (`demo` in the page's answer, or `isDemo` on a card) the
+  sent summary's last line says nothing was booked and no one will be in
+  touch.
+- An exported conversation (the window's export) has the words without
+  directives, as before.
+- New page word, in every language: `booking.whatNextDemo`. A page app
+  whose server draws a fallback of the sent summary should mirror it; the
+  page app draws none today, so nothing there changes. Its texts:
+  - tr: "Bu bir demo: hiçbir rezervasyon yapılmadı ve kimse sizinle
+    iletişime geçmeyecek. Gerçek bir otelde ekip talebinize bakıp e-posta
+    ya da telefonla dönerdi."
+  - en: "This is a demo: nothing has been booked and no one will contact
+    you. At a real hotel, the team would look at your request and get back
+    to you by email or phone."
+  - de, ru, zh: drafted to the same meaning in each file's own words
+    ("Demo", "демоверсия", "演示页面"; "Anfrage", "заявка", "请求"), still
+    not a native speaker's.
 
 ## Upgrading to 3.6.2
 

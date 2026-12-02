@@ -431,6 +431,9 @@ export interface SiteFormExtras {
   decorate?: (f: SiteFormField, control: HTMLElement, box: HTMLElement) => void;
   /** Under the thanks, once it is sent: what was asked, what happens next. */
   afterSent?: (answers: Record<string, SiteFormValue>) => HTMLElement | null;
+  /** What of the answers a kept conversation may hold, to draw the thanks
+   *  again after a reload (3.6.3): never the visitor's contact details. */
+  keep?: (answers: Record<string, SiteFormValue>) => unknown;
   /** A refused booking request's one way forward ("check again"). */
   onRefused?: { label: string; run: (answers: Record<string, SiteFormValue>) => void };
 }
@@ -821,13 +824,7 @@ export function buildSiteForm(input: {
     if (out.ok) {
       wrap.innerHTML = "";
       prefillers.delete(wrap);
-      const done = el("div", `${PREFIX}-lead-ok`);
-      done.setAttribute("role", "status");
-      done.textContent = out.thanks || def.thanks || w.thanks;
-      done.tabIndex = -1;
-      wrap.appendChild(done);
-      const more = extras?.afterSent?.(answers);
-      if (more) wrap.appendChild(more);
+      const done = fillSent(wrap, out.thanks || def.thanks || w.thanks, extras?.afterSent?.(answers) ?? null);
       done.focus();
       return;
     }
@@ -867,6 +864,30 @@ export function buildSiteForm(input: {
     focusFirst();
   });
 
+  return wrap;
+}
+
+/** A sent form's place: its thanks, and what the page adds under it. */
+function fillSent(wrap: HTMLElement, thanks: string, more: HTMLElement | null): HTMLElement {
+  const done = el("div", `${PREFIX}-lead-ok`);
+  done.setAttribute("role", "status");
+  done.textContent = thanks;
+  done.tabIndex = -1;
+  wrap.appendChild(done);
+  if (more) wrap.appendChild(more);
+  return done;
+}
+
+/**
+ * A sent form as it stood after the send, drawn again from a kept
+ * conversation (3.6.3): the same box, its thanks and what the page adds.
+ * Not a live region: it was said when it was sent.
+ */
+export function sentSiteForm(formId: string, thanks: string, more: HTMLElement | null): HTMLElement {
+  const wrap = el("div", `${PREFIX}-lead ${PREFIX}-site-form`);
+  wrap.setAttribute("data-site-form", formId);
+  wrap.setAttribute("data-replay", "");
+  fillSent(wrap, thanks, more).removeAttribute("role");
   return wrap;
 }
 

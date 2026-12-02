@@ -126,7 +126,7 @@ import {
   type SiteChatOptions,
 } from "./site-chat";
 import { readSiteSettings, type SiteSettings } from "./site-chat";
-import { pageOf } from "./page-hooks";
+import { pageOf, type SentRecord } from "./page-hooks";
 import {
   buildSiteForm,
   parseSiteFormDirective,
@@ -2725,6 +2725,17 @@ export function createAiChatWidget(
       bubble.innerHTML = renderMarkdown(text);
     }
   }
+  /** The text without any host renderer's `[[tag:{…}]]` (3.6.3). */
+  function withoutCustomTags(text: string): string {
+    let t = text;
+    for (const tag of Object.keys(customRenderers))
+      for (let i = 0; i < 8; i++) {
+        const d = parseJsonDirective<unknown>(t, tag);
+        if (!d) break;
+        t = d.stripped;
+      }
+    return t;
+  }
   // Append a complete assistant message rendered as markdown (history restore,
   // greeting, "no response"). The streaming path stays plain until finalize.
   function addAssistantMessage(text: string): HTMLElement {
@@ -2737,19 +2748,26 @@ export function createAiChatWidget(
     if (page)
       for (const tag of page.partNames) {
         if (!customRenderers[tag]) continue;
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 8; i++) {
           const d = parseJsonDirective<unknown>(text, tag);
           if (!d) break;
           text = d.stripped;
           replayParts.push({ tag, spec: d.spec });
         }
       }
+    // Since 3.6.3 the kept history holds what the live turn drew, directives
+    // included: a host renderer's own tag is taken out of the words (not
+    // drawn again: only a page's parts are) so it is never shown as text.
+    text = withoutCustomTags(text);
     // Replay: render clean prose (directives the live turn already handled are
     // stripped) + an inert note per directive — never raw [[…]] code.
     const { clean, notes, navs, uis, widgets, components } =
       stripDirectivesForReplay(text);
     const bubble = addMsg(log, "assistant", "");
     applyAssistantRich(bubble, clean);
+    // A reply that was a card alone (the server's cards after the words, kept
+    // on their own) draws no empty paragraph above it.
+    if (!clean.trim()) bubble.remove();
     for (const part of replayParts) {
       const host = el("div", `${PREFIX}-widget ${PREFIX}-custom`);
       host.setAttribute("data-replay", "");
@@ -3320,7 +3338,8 @@ export function createAiChatWidget(
     if (history.length) {
       // Restore a prior conversation (survives refresh) — text only at first.
       for (const m of history)
-        if (m.role === "assistant") addAssistantMessage(m.content);
+        if (m.sent) drawKeptSent(m.sent);
+        else if (m.role === "assistant") addAssistantMessage(m.content);
         else addMsg(log, m.role, m.content, m.attachments);
     } else if (opts.greeting) {
       addAssistantMessage(opts.greeting);
@@ -4483,7 +4502,15 @@ export function createAiChatWidget(
    *  reads the in-memory transcript). Data widgets aren't textual, so the
    *  transcript is the messages — same as the full-page assistant's export. */
   function exportConversation(): void {
-    const msgs = history.filter((m) => m.content.trim().length > 0);
+    // The kept replies carry their directives (3.6.3): the file has the
+    // words, as the reader saw them.
+    const msgs = history
+      .map((m) =>
+        m.role === "assistant"
+          ? { ...m, content: stripDirectivesForReplay(withoutCustomTags(m.content)).clean }
+          : m
+      )
+      .filter((m) => m.content.trim().length > 0);
     if (msgs.length === 0) return;
     const body = msgs.map(
       (m) => `${m.role === "user" ? "You" : name}:\n${m.content}\n`
@@ -5108,10 +5135,11 @@ export function createAiChatWidget(
           text: own === WIDGET_LABELS_TR ? sentences.tr : sentences.en,
           language: null,
         };
+    const extras = page?.formExtras?.(def) ?? null;
     const node = buildSiteForm({
       def,
       prefill,
-      extras: page?.formExtras?.(def) ?? null,
+      extras,
       consentText: consent.text,
       privacyUrl: list.privacyUrl,
       words: {
@@ -5174,6 +5202,22 @@ export function createAiChatWidget(
         if (res.ok || body.code === "ALREADY_SENT") {
           siteFormSentFrom.add(from);
           openSiteForms.delete(def.id);
+          // ON A PAGE THE THANKS OUTLIVES A RELOAD (3.6.3), as the rest of
+          // the conversation does: kept in the history beside it, with what
+          // the page chose to keep of the answers (a booking request's stay,
+          // guests and room) and never the visitor's name, e-mail or phone.
+          if (page && threadId === from) {
+            history.push({
+              role: "assistant",
+              content: "",
+              sent: {
+                formId: def.id,
+                thanks: body.thanks || def.thanks || L("siteFormThanks"),
+                ...(extras?.keep ? { kept: extras.keep(s.answers) } : {}),
+              },
+            });
+            saveState();
+          }
           page?.onForm("submitted");
           return { ok: true, thanks: body.thanks ?? null };
         }
@@ -5221,6 +5265,18 @@ export function createAiChatWidget(
 
   /** Conversations a business's form was sent from, in this window. */
   const siteFormSentFrom = new Set<string>();
+  /**
+   * A sent form's thanks from a kept conversation (3.6.3), drawn as it was
+   * after the send, by the page. The conversation it was sent from takes no
+   * second form, as before the reload.
+   */
+  function drawKeptSent(sent: SentRecord): void {
+    if (!page?.drawSent) return;
+    const node = page.drawSent(sent);
+    if (!node) return;
+    log.appendChild(node);
+    if (threadId) siteFormSentFrom.add(threadId);
+  }
   /** The forms drawn and not sent, by form id (a page's card fills them). */
   const openSiteForms = new Map<string, HTMLElement>();
 
