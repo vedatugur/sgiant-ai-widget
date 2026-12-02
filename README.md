@@ -950,6 +950,12 @@ app behave as they did.
 - A card with no `bookingRequest` and no room free offers other dates only.
 - Page words: `checkingAvailability`, `writeAgainAt`, `writeAgainOn` in
   every language.
+- Page wording: the box's hint is the question alone ("Type your
+  question…", "Sorunuzu yazın…"; the window a website loads keeps "Ask
+  {name} anything…"); Turkish says "sohbet" throughout the page; the
+  German, Russian and Chinese words follow a model's second read (still
+  not a native speaker's): German "Zeitraum" for dates, Russian
+  "помощник" and "заявка", Chinese "可订 / 不可订".
 
 ## Upgrading to 3.6.1
 
