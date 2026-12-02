@@ -974,8 +974,9 @@ From 3.6.3. Nothing is removed and nothing a host does today changes.
 - **A conversation may send several requests** (the owner's rule): other
   dates, another room. The window no longer refuses a second form itself
   (3.6.3 drew none after a send, and forgot that on a reload); only the
-  server refuses the same request twice, with 409 `ALREADY_SENT`, which a
-  page says in its own sentence in the form's place, keeping nothing. Each
+  server refuses the same request twice, with 409 `ALREADY_SENT`: its
+  `message` (already in the visitor's language) is said in the form's
+  place, or the page's own sentence when it sends none; nothing is kept. Each
   sent request keeps its own thanks and summary, in order, through a
   reload (one `sent` record each, never the visitor's contact details).
   A card's "Request this room" while a request is open and not sent fills
@@ -990,8 +991,10 @@ From 3.6.3. Nothing is removed and nothing a host does today changes.
   form send and card read; it keeps it with the conversation (the tab, or
   the device for a day) and only "New conversation" drops it. A new visitor
   pass or a reload does not change it. When a turn's `thread` frame names
-  another id, the page takes that one from then on and keeps what is on
-  screen.
+  another id (the server starts a new thread after 30 quiet minutes), the
+  page takes that one silently, keeps it with the conversation, sends it
+  on every later turn and form send (a form opened before the change sends
+  the new one), and keeps what is on screen, with no marker.
 
 ## Upgrading to 3.6.3
 

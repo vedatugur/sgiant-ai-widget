@@ -5181,7 +5181,10 @@ export function createAiChatWidget(
             body: JSON.stringify({
               siteKey: sf.siteKey,
               formId: def.id,
-              threadId: from,
+              // The conversation's id NOW: the server may have named a new
+              // one since the form opened (a conversation quiet for 30
+              // minutes), and it links the two by this (3.6.4).
+              threadId: threadId ?? from,
               answers: s.answers,
               consent: true,
               consentText: s.consentText,
@@ -5206,10 +5209,16 @@ export function createAiChatWidget(
         // The same request again (3.6.4): on a page, the page's plain
         // sentence in the form's place, and nothing kept. Elsewhere it is
         // with the business either way, and thanked as before.
-        if (page?.alreadySentText && body.code === "ALREADY_SENT") {
+        // The server's own sentence, in the visitor's language, when it
+        // sends one; on a page its pack's sentence otherwise.
+        const said =
+          typeof body.message === "string" && body.message.trim()
+            ? body.message.trim()
+            : (page?.alreadySentText ?? null);
+        if (said && body.code === "ALREADY_SENT") {
           openSiteForms.delete(def.id);
-          page.onForm("submitted");
-          return { ok: true, thanks: page.alreadySentText, plain: true };
+          page?.onForm("submitted");
+          return { ok: true, thanks: said, plain: true };
         }
         if (res.ok || body.code === "ALREADY_SENT") {
           openSiteForms.delete(def.id);

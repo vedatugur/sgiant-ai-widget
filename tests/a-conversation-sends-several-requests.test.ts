@@ -71,7 +71,8 @@ const FORMS = {
  * a card; `submits`: the submit's answers in turn; `expireAfter`: passes
  * older than that many chat turns are refused once (`visitor_pass_required`).
  */
-const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: number; body: unknown }>; expireAfter?: number } = {}) =>
+const THREAD2 = "22222222-3333-4444-8555-666666666666";
+const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: number; body: unknown }>; expireAfter?: number; switchAt?: number } = {}) =>
   page.evaluate(`(${async (v1: string, o: Record<string, any>, forms: unknown, cards: Record<string, unknown>, thread: string) => {
     const w = window as any;
     const db = JSON.parse(sessionStorage.getItem("__db") ?? '{"chats":[],"submits":[],"passes":0}');
@@ -106,7 +107,7 @@ const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: nu
       save();
       const frames = refuse
         ? [{ type: "error", code: "visitor_pass_required", retry: true, message: "Yeniden doğrulayın." }]
-        : [{ type: "thread", threadId: thread }, { type: "text", d: (o.replies ?? [])[turn] ?? "Tamam." }, { type: "done" }];
+        : [{ type: "thread", threadId: o.switchAt !== undefined && turn >= o.switchAt ? o.thread2 : thread }, { type: "text", d: (o.replies ?? [])[turn] ?? "Tamam." }, { type: "done" }];
       return new Response(frames.map((f) => JSON.stringify(f) + "\n").join(""));
     };
     const box = document.createElement("div");
@@ -121,7 +122,7 @@ const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: nu
       onState: (s: string) => w.__states.push(s),
     });
     return Boolean(w.__page);
-  }})(${JSON.stringify(V1)}, ${JSON.stringify(o)}, ${JSON.stringify(FORMS)}, ${JSON.stringify(CARDS)}, ${JSON.stringify(THREAD)})`);
+  }})(${JSON.stringify(V1)}, ${JSON.stringify({ ...o, thread2: THREAD2 })}, ${JSON.stringify(FORMS)}, ${JSON.stringify(CARDS)}, ${JSON.stringify(THREAD)})`);
 
 const until = (page: Page, cond: string, ms = 5000) =>
   page.evaluate<boolean>(`(async () => {
@@ -247,6 +248,54 @@ test(
       assert.equal(submits[0].threadId, THREAD);
       const stored = JSON.parse(await page.evaluate<string>(`sessionStorage.getItem(${JSON.stringify(STORE)})`));
       assert.equal(stored.threadId, THREAD);
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: the server's own ALREADY_SENT sentence wins over the page's",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([1280, 800]);
+      const message = "Bu talebi zaten gönderdiniz. Size dönüş yapılacak.";
+      await mount(page, {
+        replies: [`Baktım.\n\n[[availability:{"id":"${A1}"}]]`],
+        submits: [{ status: 409, body: { code: "ALREADY_SENT", message } }],
+      });
+      await ask(page, "12-15 Haziran?");
+      await requestFrom(page, 0, "Ayşe");
+      assert.equal((await confirmations(page))[0].trim(), message);
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: a new thread id the server names is kept with the conversation and sent on the next turn, after a reload and with a request; what is on screen stays, with no marker",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([1280, 800]);
+      const replies = [`Baktım.\n\n[[availability:{"id":"${A1}"}]]`, "Tamam.", "Tamam."];
+      await mount(page, { replies, switchAt: 1 });
+      await ask(page, "12-15 Haziran?");
+      // The server starts a new thread on the second turn (a 30-minute gap).
+      await ask(page, "Kahvaltı var mı?");
+      const shape = () => page.evaluate<string[]>(`[...document.querySelector(".${P}-log").children].map((e) => e.className)`);
+      const before = await shape();
+      assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-msg.${P}-user").length`), 2, "both questions on screen");
+      const stored = JSON.parse(await page.evaluate<string>(`sessionStorage.getItem(${JSON.stringify(STORE)})`));
+      assert.equal(stored.threadId, THREAD2, "the new id is kept");
+      await page.next();
+      await mount(page, { replies, switchAt: 1 });
+      await ask(page, "Otopark var mı?");
+      await requestFrom(page, 0, "Ayşe");
+      const chats = await page.evaluate<Array<{ threadId: string | null }>>("window.__db.chats");
+      assert.deepEqual(chats.map((c) => c.threadId), [null, THREAD, THREAD2]);
+      const submits = await page.evaluate<any[]>("window.__db.submits");
+      assert.equal(submits[0].threadId, THREAD2);
+      // No divider or note was added for the change of thread.
+      assert.ok(before.every((c) => /msg|avail-host|widget|page-hero|page-after|usage|msgactions/.test(c)), JSON.stringify(before));
     }, BROWSER);
   }
 );
