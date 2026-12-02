@@ -88,7 +88,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     stayInvalid: "These dates can't be checked. Please choose other dates.",
     checkLimited: "You've checked many times. Please try again later, or send a request.",
     formFailed: "We couldn't open the request form. Please try again.",
-    alreadySent: "You've already sent a request in this conversation. The hotel will get back to you.",
+    alreadySent: "You've already sent this request. The hotel will get back to you.",
     chooseDate: "Choose a date",
     prevMonth: "Previous month",
     nextMonth: "Next month",

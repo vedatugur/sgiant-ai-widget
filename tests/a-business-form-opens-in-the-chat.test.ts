@@ -327,7 +327,7 @@ test("a replayed reply loses its form directive, and leaves no note", async () =
 });
 
 test(
-  "in a browser: one form per conversation, a send in flight sends once, and only a site window draws it",
+  "in a browser: a send in flight sends once, a conversation may send again, and only a site window draws it",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -396,7 +396,9 @@ test(
         release();
         await wait(100);
         out.thanked = !!form.querySelector(`.${P}-lead-ok`);
-        // The same conversation asks again: nothing is drawn or read.
+        // The same conversation asks again: a new form is read and drawn
+        // (3.6.4: several requests per conversation; the server alone
+        // refuses the same one twice).
         const readsBefore = reads.length;
         await ask("Bir daha?");
         out.formsAfterSent = forms().length;
@@ -446,8 +448,8 @@ test(
       assert.equal(seen.disabledWhileSending, true);
       assert.equal(seen.postsInFlight, 1, "a send in flight was sent again");
       assert.equal(seen.thanked, true);
-      assert.equal(seen.formsAfterSent, 1, "a second form was drawn after one was sent");
-      assert.equal(seen.readsAfterSent, 0);
+      assert.equal(seen.formsAfterSent, 2, "a second request is drawn after one was sent");
+      assert.equal(seen.readsAfterSent, 1);
       assert.deepEqual(seen.closed, {
         said: ["Bu form artık gönderilemiyor. Talebinizi buraya yazabilirsiniz."],
         button: false,

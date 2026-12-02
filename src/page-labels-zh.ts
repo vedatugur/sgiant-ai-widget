@@ -134,7 +134,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     stayInvalid: "无法查询这些日期，请选择其他日期。",
     checkLimited: "您已查询多次。请稍后再试，或直接发送请求。",
     formFailed: "无法打开请求表单，请重试。",
-    alreadySent: "您已在本次对话中发送过请求，酒店会与您联系。",
+    alreadySent: "您已发送过此请求，酒店会与您联系。",
     chooseDate: "选择日期",
     prevMonth: "上个月",
     nextMonth: "下个月",

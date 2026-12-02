@@ -338,10 +338,9 @@ test(
         assert.match(again, /2 yetişkin/i);
         assert.match(again, line);
         assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-br-sent").length`), 1);
-        // The conversation it was sent from takes no second request.
+        // The same conversation may send another request (3.6.4).
         await page.evaluate(`document.querySelector(".${P}-avail-room-bottom button").click()`);
-        assert.ok(await until(page, `[...document.querySelectorAll(".${P}-avail-msg")].some((m) => !m.hidden)`));
-        assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-site-form").length`), 1, "no second form");
+        assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "a second form opens");
       }
     }, BROWSER);
   }

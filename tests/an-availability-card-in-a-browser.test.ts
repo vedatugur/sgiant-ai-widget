@@ -298,10 +298,11 @@ test(
       assert.match(done, /Deniz manzaralı oda/);
       assert.match(done, /Henüz rezervasyon yapılmadı\./);
       assert.equal(await page.evaluate("window.__states.at(-1)"), "submitted");
-      // A request button after that says so instead of doing nothing.
+      // A request button after that opens another request (3.6.4: a
+      // conversation may send several; only the server refuses a repeat).
       await page.evaluate(`document.querySelector(".${P}-avail-room-bottom button").click()`);
-      assert.ok(await until(page, `[...document.querySelectorAll(".${P}-avail-msg")].some((m) => !m.hidden)`));
-      assert.match(await text(page, `.${P}-avail-msg:not([hidden])`), /zaten bir talep gönderdiniz/);
+      assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`));
+      assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-site-form").length`), 2);
     }, BROWSER);
   }
 );

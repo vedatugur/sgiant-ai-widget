@@ -57,13 +57,13 @@ export interface CardContext {
   threadId(): string | null;
   /** `{ visitorPass }` for a check; `fresh` asks for a new one. */
   passBody(fresh: boolean): Promise<Record<string, unknown>>;
-  /** Open the booking request; "sent" when this conversation already sent
-   *  one, "failed" when the form could not be read. */
+  /** Open the booking request; "failed" when the form could not be read.
+   *  A conversation may send several requests (3.6.4). */
   openForm(
     formId: string,
     prefill: Record<string, unknown>,
     roomId?: string
-  ): Promise<"opened" | "sent" | "failed">;
+  ): Promise<"opened" | "failed">;
   scrollDown(): void;
   /** Where the checks shown are remembered (null: nowhere). */
   memoryKey: string | null;
@@ -584,7 +584,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       if (!alive) return;
       b.disabled = false;
       if (out === "opened") return;
-      msg.textContent = out === "sent" ? w.alreadySent : w.formFailed;
+      msg.textContent = w.formFailed;
       msg.hidden = false;
     };
 

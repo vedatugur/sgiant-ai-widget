@@ -5095,12 +5095,13 @@ export function createAiChatWidget(
     spec: SiteFormDirective,
     /** From a page's card: the room the guest chose (a room type id). */
     room?: { ref: string }
-  ): Promise<"opened" | "sent" | "failed"> {
+  ): Promise<"opened" | "failed"> {
     const sf = opts.siteForms;
     const from = threadId;
-    // One form per conversation: once one was sent from it, none is drawn
-    // again (the api would refuse it, and "try again" could never succeed).
-    if (from && siteFormSentFrom.has(from)) return "sent";
+    // A VISITOR MAY SEND MORE THAN ONE REQUEST (3.6.4, the owner's rule):
+    // other dates, another room. Only the server refuses the same request
+    // twice (409 ALREADY_SENT). Until 3.6.3 the window drew no second form
+    // in a conversation, and forgot that on a reload: two rules at once.
     if (!sf || !from) return "failed";
     let list: ReturnType<typeof readSiteForms> = null;
     try {
@@ -5202,16 +5203,23 @@ export function createAiChatWidget(
           res = await post(true);
           body = (await res.json().catch(() => ({}))) as Said;
         }
-        // Sent, or sent already from this conversation: either way it is
-        // with the business, and the visitor is thanked once.
+        // The same request again (3.6.4): on a page, the page's plain
+        // sentence in the form's place, and nothing kept. Elsewhere it is
+        // with the business either way, and thanked as before.
+        if (page?.alreadySentText && body.code === "ALREADY_SENT") {
+          openSiteForms.delete(def.id);
+          page.onForm("submitted");
+          return { ok: true, thanks: page.alreadySentText, plain: true };
+        }
         if (res.ok || body.code === "ALREADY_SENT") {
-          siteFormSentFrom.add(from);
           openSiteForms.delete(def.id);
           // ON A PAGE THE THANKS OUTLIVES A RELOAD (3.6.3), as the rest of
           // the conversation does: kept in the history beside it, with what
           // the page chose to keep of the answers (a booking request's stay,
           // guests and room) and never the visitor's name, e-mail or phone.
-          if (page && threadId === from) {
+          // Each send keeps its own record, in the order sent, while the
+          // form is on screen (a conversation the visitor left is not it).
+          if (page && node.isConnected) {
             history.push({
               role: "assistant",
               content: "",
@@ -5268,19 +5276,14 @@ export function createAiChatWidget(
     return "opened";
   }
 
-  /** Conversations a business's form was sent from, in this window. */
-  const siteFormSentFrom = new Set<string>();
   /**
    * A sent form's thanks from a kept conversation (3.6.3), drawn as it was
-   * after the send, by the page. The conversation it was sent from takes no
-   * second form, as before the reload.
+   * after the send, by the page; each one in its place (3.6.4).
    */
   function drawKeptSent(sent: SentRecord): void {
     if (!page?.drawSent) return;
     const node = page.drawSent(sent);
-    if (!node) return;
-    log.appendChild(node);
-    if (threadId) siteFormSentFrom.add(threadId);
+    if (node) log.appendChild(node);
   }
   /** The forms drawn and not sent, by form id (a page's card fills them). */
   const openSiteForms = new Map<string, HTMLElement>();

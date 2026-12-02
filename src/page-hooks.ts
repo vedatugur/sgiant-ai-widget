@@ -72,12 +72,12 @@ export interface PageControls {
   syncBox(): void;
   /** Open a business form as `[[site-form]]` would, with a room chosen on
    *  a card (a room type id, matched through the room field's optionRefs).
-   *  "sent": this conversation already sent one; "failed": not drawn. */
+   *  "failed": not drawn. A conversation may send several (3.6.4). */
   openForm(
     formId: string,
     prefill: Record<string, unknown>,
     roomId?: string
-  ): Promise<"opened" | "sent" | "failed">;
+  ): Promise<"opened" | "failed">;
 }
 
 export interface PageHooks {
@@ -108,6 +108,9 @@ export interface PageHooks {
   /** Extra fields for a form's submission; `fresh` asks for a new pass. */
   submitBody(fresh: boolean): Promise<Record<string, unknown>>;
   onForm(kind: "open" | "submitted"): void;
+  /** Said in a form's place when the server answers ALREADY_SENT: the
+   *  visitor sent this same request before (3.6.4). */
+  alreadySentText?: string;
   /** Parts the page draws itself (3.6.0: the availability card). A reply
    *  from a kept conversation draws them again, in a host marked
    *  `data-replay`. */

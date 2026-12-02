@@ -142,7 +142,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     stayInvalid: "Dieser Zeitraum kann nicht geprüft werden. Bitte wählen Sie einen anderen.",
     checkLimited: "Sie haben schon sehr oft geprüft. Bitte versuchen Sie es später noch einmal oder senden Sie eine Anfrage.",
     formFailed: "Das Anfrageformular konnte nicht geöffnet werden. Bitte versuchen Sie es noch einmal.",
-    alreadySent: "Sie haben in diesem Gespräch bereits eine Anfrage gesendet. Das Hotel meldet sich bei Ihnen.",
+    alreadySent: "Sie haben diese Anfrage bereits gesendet. Das Hotel meldet sich bei Ihnen.",
     chooseDate: "Datum wählen",
     prevMonth: "Vorheriger Monat",
     nextMonth: "Nächster Monat",

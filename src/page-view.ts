@@ -824,6 +824,7 @@ function build(
         return p ? { visitorPass: p } : {};
       },
       onForm: (kind) => setState(kind === "open" ? "form" : "submitted"),
+      alreadySentText: pack.booking.alreadySent,
       // A sent form from a kept conversation (3.6.3): its thanks and, for a
       // booking request, what was asked, read field by field.
       drawSent(sent) {

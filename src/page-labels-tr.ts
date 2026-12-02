@@ -92,7 +92,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     stayInvalid: "Bu tarihlere bakılamıyor. Lütfen başka tarih seçin.",
     checkLimited: "Çok sayıda sorgu yaptınız. Biraz sonra tekrar deneyin ya da talep gönderin.",
     formFailed: "Talep formunu açamadık. Lütfen tekrar deneyin.",
-    alreadySent: "Bu sohbetten zaten bir talep gönderdiniz. Otel size dönecek.",
+    alreadySent: "Bu talebi zaten gönderdiniz. Otel size dönecek.",
     chooseDate: "Tarih seçin",
     prevMonth: "Önceki ay",
     nextMonth: "Sonraki ay",

@@ -382,7 +382,13 @@ export interface SiteFormSend {
 }
 
 export type SiteFormOutcome =
-  | { ok: true; thanks?: string | null }
+  | {
+      ok: true;
+      thanks?: string | null;
+      /** The thanks alone, with nothing the page adds under it (3.6.4: the
+       *  server's ALREADY_SENT, said in the page's own sentence). */
+      plain?: boolean;
+    }
   | {
       ok: false;
       problems?: Record<string, unknown>;
@@ -824,7 +830,11 @@ export function buildSiteForm(input: {
     if (out.ok) {
       wrap.innerHTML = "";
       prefillers.delete(wrap);
-      const done = fillSent(wrap, out.thanks || def.thanks || w.thanks, extras?.afterSent?.(answers) ?? null);
+      const done = fillSent(
+        wrap,
+        out.thanks || def.thanks || w.thanks,
+        out.plain ? null : (extras?.afterSent?.(answers) ?? null)
+      );
       done.focus();
       return;
     }

@@ -851,7 +851,8 @@ that names the reservation system). A send the server turns down for
 availability (409 `AVAILABILITY_NOT_SHOWN`, `NOT_AVAILABLE_FOR_DATES`,
 `NO_LONGER_AVAILABLE`) shows the server's own sentence, in the visitor's
 language, with "Check again", which draws a new card for the form's dates.
-Once sent it says what was asked and that nothing is booked until the hotel
+A conversation may send several requests (3.6.4); the server alone refuses
+the same one twice. Once sent it says what was asked and that nothing is booked until the hotel
 confirms by email or phone; on a demo (the page's `demo`, or a card's
 `isDemo`) it says instead that nothing was booked and no one will be in
 touch (3.6.3). That thanks and what was asked (the dates, the guests and
@@ -970,6 +971,27 @@ From 3.6.3. Nothing is removed and nothing a host does today changes.
   words of a question were never sent. A server page whose box is
   disabled (the page app's today) is not affected; one that lets a visitor
   type before the page takes over should pass `adopt.box`.
+- **A conversation may send several requests** (the owner's rule): other
+  dates, another room. The window no longer refuses a second form itself
+  (3.6.3 drew none after a send, and forgot that on a reload); only the
+  server refuses the same request twice, with 409 `ALREADY_SENT`, which a
+  page says in its own sentence in the form's place, keeping nothing. Each
+  sent request keeps its own thanks and summary, in order, through a
+  reload (one `sent` record each, never the visitor's contact details).
+  A card's "Request this room" while a request is open and not sent fills
+  that same form with the new stay and room and scrolls to it, so nothing
+  the visitor typed in it is lost.
+- Changed page word (same key, new text, every language):
+  `booking.alreadySent`, now about this request, not this conversation.
+  tr: "Bu talebi zaten gönderdiniz. Otel size dönecek."; en: "You've
+  already sent this request. The hotel will get back to you." No new key.
+- The thread id, for a server that reads it: the page sends the
+  conversation's id (`threadId`) on every turn after the first and on every
+  form send and card read; it keeps it with the conversation (the tab, or
+  the device for a day) and only "New conversation" drops it. A new visitor
+  pass or a reload does not change it. When a turn's `thread` frame names
+  another id, the page takes that one from then on and keeps what is on
+  screen.
 
 ## Upgrading to 3.6.3
 
