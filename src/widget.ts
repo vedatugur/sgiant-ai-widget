@@ -1439,7 +1439,11 @@ export function createAiChatWidget(
     sendBtn.textContent = canStop ? L("stop") : L("send");
     if (canStop) sendBtn.setAttribute("aria-label", L("stopAnswer"));
     else sendBtn.removeAttribute("aria-label");
-    sendBtn.disabled = canStop ? false : busy || opts.preview === true;
+    // An assistant page may hold the box shut (3.6.2: the visitor's daily
+    // limit). No page, no change.
+    const held = page !== null && !opts.preview && page.locked?.() === true;
+    sendBtn.disabled = canStop ? false : busy || opts.preview === true || held;
+    if (page && !opts.preview) input.disabled = held;
     syncBlank();
     paintTurnLine();
     shell?.pendingChanged(pendingThreads);
@@ -5613,6 +5617,7 @@ export function createAiChatWidget(
       alone?: boolean;
       code?: string;
       transport?: boolean;
+      until?: number;
     } = {}
   ): void {
     const wrap = el("div", `${PREFIX}-error`);
@@ -5677,7 +5682,7 @@ export function createAiChatWidget(
 
     wrap.append(txt, detail, actions);
     log.appendChild(wrap);
-    page?.onError(wrap, show.code, show.transport === true);
+    page?.onError(wrap, show.code, show.transport === true, show.until);
     scrollDown(true);
   }
 
@@ -5873,6 +5878,7 @@ export function createAiChatWidget(
       relayout: growComposer,
       scrollDown,
       threadId: () => threadId ?? null,
+      syncBox: () => syncBusy(),
       openForm: (formId, prefill, roomId) =>
         openSiteForm(
           { id: formId, prefill: { ...prefill } },

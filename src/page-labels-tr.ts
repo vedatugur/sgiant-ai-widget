@@ -37,6 +37,9 @@ export const PAGE_PACK_TR: PageLanguagePack = {
       "Bağlantınızı doğrulayamadık. Sayfayı yenileyip tekrar deneyin.",
     reload: "Sayfayı yenile",
     demo: "Bu bir demo; hiçbir rezervasyon yapılmaz.",
+    checkingAvailability: "Müsaitliğe bakıyorum…",
+    writeAgainAt: "Saat {time} sonrasında yeniden yazabilirsiniz.",
+    writeAgainOn: "{date}, saat {time} sonrasında yeniden yazabilirsiniz.",
   },
   window: visitorWords(WIDGET_LABELS_TR),
   booking: {

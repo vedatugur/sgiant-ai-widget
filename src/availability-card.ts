@@ -557,7 +557,12 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     msg.setAttribute("role", "alert");
     msg.hidden = true;
     const actions = n("div", "avail-actions");
-    const other = btn(w.otherDates, false);
+    // NOTHING TO ASK FOR (3.6.2): no room free and no booking request (the
+    // server sends none then). No request is offered, the card says so
+    // plainly, and other dates are the way on.
+    const nothing =
+      mode === "live" && card.status === "checked" && !card.anyAvailable && !card.bookingRequest;
+    const other = btn(w.otherDates, nothing);
     other.addEventListener("click", () => editor(card, null, other));
 
     const stay: StayQuery = {
@@ -652,7 +657,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       }
     }
     actions.append(other);
-    root.append(withIcon("avail-note", ICON.info, w.requestNote));
+    // "This is a request; the hotel confirms": only where a request can be sent.
+    if (card.bookingRequest) root.append(withIcon("avail-note", ICON.info, w.requestNote));
     if (card.isDemo) root.append(withIcon("avail-note avail-demo", ICON.info, w.demoNote));
     root.append(actions, msg);
   };

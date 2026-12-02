@@ -42,6 +42,9 @@ export const PAGE_PACK_RU: PageLanguagePack = {
       "Не удалось проверить ваше соединение. Обновите страницу и попробуйте снова.",
     reload: "Обновить страницу",
     demo: "Это демоверсия; ничего не бронируется.",
+    checkingAvailability: "Проверяю наличие мест…",
+    writeAgainAt: "Вы сможете написать снова после {time}.",
+    writeAgainOn: "Вы сможете написать снова {date} после {time}.",
   },
   window: {
     siteUnavailable: "Ассистент сейчас недоступен на этом сайте.",

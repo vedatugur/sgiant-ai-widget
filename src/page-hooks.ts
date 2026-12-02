@@ -30,6 +30,8 @@ export type PageTurnEvent =
       failed: boolean;
       /** Nothing was heard back: the network, not the server. */
       transport: boolean;
+      /** When the visitor may write again, if the refusal said (epoch ms). */
+      until?: number;
     };
 
 /** What the core hands the page once its nodes exist. */
@@ -53,6 +55,8 @@ export interface PageControls {
   scrollDown(force?: boolean): void;
   /** The conversation's id, once the server gave one. */
   threadId(): string | null;
+  /** Read `locked()` again and open or shut the box to match (3.6.2). */
+  syncBox(): void;
   /** Open a business form as `[[site-form]]` would, with a room chosen on
    *  a card (a room type id, matched through the room field's optionRefs).
    *  "sent": this conversation already sent one; "failed": not drawn. */
@@ -76,8 +80,14 @@ export interface PageHooks {
   /** False while the visitor cannot send (offline): the text stays put. */
   maySend(): boolean;
   onTurn(e: PageTurnEvent): void;
-  /** An error card was drawn: the page may add to it (the contact links). */
-  onError(card: HTMLElement, code: string | undefined, transport: boolean): void;
+  /** An error card was drawn: the page may add to it (the contact links).
+   *  `until`: when the visitor may write again, if the refusal said. */
+  onError(card: HTMLElement, code: string | undefined, transport: boolean, until?: number): void;
+  /** The words for a `status` frame (3.6.2: `checking_availability`), or
+   *  null for a status the page does not know, which is ignored. */
+  statusText?(status: string): string | null;
+  /** True while the box is held shut (3.6.2: the visitor's daily limit). */
+  locked?(): boolean;
   /** Appended to the forms read: `&lang=de`. */
   formsQuery: string;
   /** The consent sentence for the page's language, and the language it is in. */

@@ -49,6 +49,9 @@ ${pg}[dir=rtl] .${P}-page-brand img{object-position:right center}
 ${pg} .${P}-page-brand .${P}-page-logo-dark{display:none}
 ${pg}.${P}-page-dark .${P}-page-brand .${P}-page-logo-dark{display:block}
 ${pg}.${P}-page-dark .${P}-page-brand .${P}-page-logo-light.${P}-page-has-dark{display:none}
+${pg} .${P}-page-mark .${P}-page-logo-dark{display:none}
+${pg}.${P}-page-dark .${P}-page-mark .${P}-page-logo-dark{display:block}
+${pg}.${P}-page-dark .${P}-page-mark .${P}-page-logo-light.${P}-page-has-dark{display:none}
 ${pg} .${P}-page-name{margin:0;min-width:0;font-size:16px;font-weight:650;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* While the opening view shows the business large, the bar does not repeat it.
    Faded, not removed: a screen reader still reads the heading. */
@@ -104,8 +107,16 @@ ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
 ${chat} .${P}-lead,${chat} .${P}-error{align-self:stretch}
 ${chat} .${P}-custom{align-self:stretch}
 ${chat} .${P}-lead-btn,${chat} .${P}-site-form-later,${chat} .${P}-error-btn{min-height:var(--pg-hit)}
-${chat} .${P}-field,${chat} .${P}-lead-form input,${chat} .${P}-lead-form textarea,${chat} .${P}-lead-form select{font-size:16px;min-height:var(--pg-hit)}
-${chat} .${P}-field-check{min-height:var(--pg-hit);align-items:center}
+/* A box to type in is a thumb high. A checkbox or a radio is not a box to
+   type in: it stays square (3.6.2: it was drawn 16x44), and its whole row,
+   the label included, is the 44px target round it. */
+${chat} .${P}-field,${chat} .${P}-lead-form input:not([type=checkbox]):not([type=radio]),${chat} .${P}-lead-form textarea,${chat} .${P}-lead-form select{font-size:16px;min-height:var(--pg-hit)}
+${chat} .${P}-field-check{min-height:var(--pg-hit);align-items:center;gap:12px}
+${chat} .${P}-lead-form .${P}-check{width:20px;height:20px;min-height:0;min-width:0;padding:0;flex:0 0 20px}
+${chat} .${P}-lead-form .${P}-check[type=checkbox]:checked::after{left:6px;top:2.5px;width:5px;height:10px}
+${chat} .${P}-lead-form .${P}-check[type=radio]:checked::after{left:5.5px;top:5.5px;width:7px;height:7px}
+${chat} .${P}-site-form-consent{align-items:flex-start;padding-block:10px}
+${chat} .${P}-site-form-consent .${P}-check{margin-top:0}
 /* A title or a thanks only a script focuses shows its ring after keyboard
    navigation (data-nav="keys", set by the page), never after a click or a tap. */
 ${pg}:not([data-nav="keys"]) [tabindex="-1"]:focus-visible{outline:none}
@@ -124,8 +135,9 @@ ${pg} .${P}-page-id{display:flex;align-items:flex-end;gap:14px;padding-inline:4p
 ${pg} .${P}-page-cover + .${P}-page-id{margin-top:-40px;padding-inline:16px}
 ${pg} .${P}-page-mark{flex:0 0 auto;width:72px;height:72px;border-radius:18px;background:var(--pg-bg);border:3px solid var(--pg-bg);box-shadow:0 2px 10px rgba(0,0,0,.14);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 ${pg} .${P}-page-mark img{width:100%;height:100%;object-fit:contain}
-${pg} .${P}-page-mark-wide{width:auto;max-width:200px;padding:8px 12px}
-${pg} .${P}-page-mark-wide img{width:176px;height:44px;max-width:100%;object-fit:contain}
+/* A wide logo (no square symbol): a fixed 200x72 box, the logo fitted in it
+   (3.6.2; the page app's server markup mirrors this box). */
+${pg} .${P}-page-mark-wide{width:200px;padding:8px 12px}
 ${pg} .${P}-page-big{margin:0;font-size:clamp(24px,4.2vw,32px);font-weight:700;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere;padding-block-start:6px}
 ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:44px}
 ${pg} .${P}-page-desc{margin:0;padding-inline:4px;color:var(--pg-muted);font-size:15px;line-height:1.5}
@@ -156,6 +168,11 @@ ${chat} .${P}-error .${P}-page-contact .${P}-page-h2{font-size:15px;font-weight:
 ${pg} .${P}-page-offline{width:100%;max-width:calc(var(--pg-col) + 32px);margin-inline:auto;padding-block:0 6px;padding-inline:16px}
 ${pg} .${P}-page-offline p{margin:0;padding-block:10px;padding-inline:14px;border-radius:12px;background:var(--aiw-caution-bg,#fff7e6);border:1px solid var(--aiw-caution-border,#f3d19c);color:var(--pg-text);font-size:14px}
 ${pg} .${P}-page-offline[hidden]{display:none}
+/* Over the box while it is held shut (3.6.2: the visitor's daily limit): when it opens again. */
+${pg} .${P}-page-held{width:100%;max-width:calc(var(--pg-col) + 32px);margin-inline:auto;padding-block:0 6px;padding-inline:16px}
+${pg} .${P}-page-held p{margin:0;padding-block:10px;padding-inline:14px;border-radius:12px;background:var(--pg-raised);border:1px solid var(--pg-border);color:var(--pg-text);font-size:14px}
+${pg} .${P}-page-held[hidden]{display:none}
+${chat} .${P}-input:disabled{opacity:.6;cursor:not-allowed}
 
 /* The foot: the privacy notice, the platform's line. */
 ${pg} .${P}-page-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 14px;padding-block:2px max(8px,env(safe-area-inset-bottom));padding-inline:16px;font-size:12px;color:var(--pg-muted)}
@@ -323,6 +340,7 @@ ${pg} .${P}-br-next{margin:0;padding-block:10px;padding-inline:12px;border-radiu
   ${pg} .${P}-page-cover + .${P}-page-id{padding-inline:0}
   ${pg} .${P}-page-cover ~ .${P}-page-desc{padding-inline:4px}
   ${pg} .${P}-page-mark{width:64px;height:64px}
+  ${pg} .${P}-page-mark.${P}-page-mark-wide{width:176px;padding:8px 10px}
   ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:40px}
 }
 @media (prefers-reduced-motion: reduce){

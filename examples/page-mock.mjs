@@ -78,6 +78,7 @@ const REPLY = {
       "Örnek Koy Otel'de üç tür oda var:\n\n- **Standart oda**: bahçe manzaralı, iki kişilik\n- **Deniz manzaralı oda**: balkonlu, iki kişilik\n- **Aile odası**: dört kişiye kadar\n\nKahvaltı her odada dahildir. Tarihlerinizi yazarsanız uygun odayı birlikte bakabiliriz.",
     form: "Talebinizi otele iletebilirim. Aşağıdaki formu doldurun; otel size en kısa sürede dönecek.",
     busy: "Şu anda çok yoğunuz, biraz sonra tekrar deneyin.",
+    daily: "Bugün burada sorabileceğiniz soruların sınırına ulaştınız. Yarın yeniden yazabilir ya da bizimle doğrudan iletişime geçebilirsiniz.",
     pass: "Bağlantınızı doğrulayamadık. Sayfayı yenileyip tekrar deneyin.",
   },
   en: {
@@ -85,6 +86,7 @@ const REPLY = {
       "Örnek Koy Otel has three kinds of rooms:\n\n- **Standard room**: garden view, for two\n- **Sea-view room**: with a balcony, for two\n- **Family room**: up to four people\n\nBreakfast is included in every room. Tell me your dates and we can look for the right room together.",
     form: "I can pass your request to the hotel. Fill in the form below; the hotel will get back to you soon.",
     busy: "We are very busy right now. Please try again in a little while.",
+    daily: "You have reached today's limit of questions here. You can write again tomorrow, or contact us directly.",
     pass: "We could not verify your connection. Reload the page and try again.",
   },
   de: {
@@ -92,6 +94,7 @@ const REPLY = {
       "Das Örnek Koy Otel hat drei Zimmerarten:\n\n- **Standardzimmer**: Gartenblick, für zwei\n- **Zimmer mit Meerblick**: mit Balkon, für zwei\n- **Familienzimmer**: bis zu vier Personen\n\nDas Frühstück ist in jedem Zimmer inklusive. Nennen Sie mir Ihre Reisedaten, dann suchen wir gemeinsam das passende Zimmer.",
     form: "Ich kann Ihre Anfrage an das Hotel weitergeben. Füllen Sie das Formular unten aus; das Hotel meldet sich bald bei Ihnen.",
     busy: "Gerade ist sehr viel los. Bitte versuchen Sie es gleich noch einmal.",
+    daily: "Sie haben das heutige Limit an Fragen hier erreicht. Sie können morgen wieder schreiben oder uns direkt kontaktieren.",
     pass: "Wir konnten Ihre Verbindung nicht prüfen. Laden Sie die Seite neu und versuchen Sie es noch einmal.",
   },
   ru: {
@@ -99,6 +102,7 @@ const REPLY = {
       "В Örnek Koy Otel три типа номеров:\n\n- **Стандартный номер**: вид на сад, на двоих\n- **Номер с видом на море**: с балконом, на двоих\n- **Семейный номер**: до четырёх человек\n\nЗавтрак включён во все номера. Напишите даты поездки, и мы вместе подберём номер.",
     form: "Я могу передать вашу заявку в отель. Заполните форму ниже; отель скоро с вами свяжется.",
     busy: "Сейчас у нас очень много обращений. Попробуйте чуть позже.",
+    daily: "Вы исчерпали лимит вопросов на сегодня. Напишите снова завтра или свяжитесь с нами напрямую.",
     pass: "Не удалось проверить ваше соединение. Обновите страницу и попробуйте снова.",
   },
   zh: {
@@ -106,6 +110,7 @@ const REPLY = {
       "Örnek Koy Otel 有三种房型：\n\n- **标准间**：花园景观，可住两人\n- **海景房**：带阳台，可住两人\n- **家庭房**：最多可住四人\n\n所有房型都含早餐。告诉我您的日期，我们可以一起找到合适的房间。",
     form: "我可以把您的请求转给酒店。请填写下面的表单，酒店会尽快回复您。",
     busy: "我们现在非常忙，请稍后再试。",
+    daily: "您今天在这里的提问次数已用完。您可以明天再来，或直接与我们联系。",
     pass: "我们无法验证您的连接。请刷新页面后重试。",
   },
 };
@@ -159,23 +164,24 @@ const REFUSALS = {
  * the same card when typed.
  */
 export const CANNED = {
-  tr: { available: "12–16 Haziran için 2 yetişkin ve 6 yaşında bir çocuk için oda var mı?", mixed: "12–16 Haziran'da aile odası müsait mi?", pending: "12–16 Haziran için fiyatlarla odalar?", cannot: "12–16 Haziran'a şimdi bakabilir misiniz?" },
-  en: { available: "Is there a room for 12–16 June, 2 adults and a child of 6?", mixed: "Is the family room free on 12–16 June?", pending: "Rooms with prices for 12–16 June?", cannot: "Can you check 12–16 June right now?" },
-  de: { available: "Gibt es ein Zimmer vom 12. bis 16. Juni für 2 Erwachsene und ein Kind (6)?", mixed: "Ist das Familienzimmer vom 12. bis 16. Juni frei?", pending: "Zimmer mit Preisen für den 12. bis 16. Juni?", cannot: "Können Sie den 12. bis 16. Juni jetzt prüfen?" },
-  ru: { available: "Есть ли номер на 12–16 июня для 2 взрослых и ребёнка 6 лет?", mixed: "Свободен ли семейный номер 12–16 июня?", pending: "Номера с ценами на 12–16 июня?", cannot: "Можете проверить 12–16 июня прямо сейчас?" },
-  zh: { available: "6月12日至16日，2位成人和1位6岁儿童，有房吗？", mixed: "6月12日至16日家庭房有空吗？", pending: "6月12日至16日的房间和价格？", cannot: "现在能查一下6月12日至16日吗？" },
+  tr: { available: "12–16 Haziran için 2 yetişkin ve 6 yaşında bir çocuk için oda var mı?", mixed: "12–16 Haziran'da aile odası müsait mi?", pending: "12–16 Haziran için fiyatlarla odalar?", cannot: "12–16 Haziran'a şimdi bakabilir misiniz?", full: "24–28 Temmuz'da yer var mı, dolu mu?" },
+  en: { available: "Is there a room for 12–16 June, 2 adults and a child of 6?", mixed: "Is the family room free on 12–16 June?", pending: "Rooms with prices for 12–16 June?", cannot: "Can you check 12–16 June right now?", full: "Are you full on 24–28 July?" },
+  de: { available: "Gibt es ein Zimmer vom 12. bis 16. Juni für 2 Erwachsene und ein Kind (6)?", mixed: "Ist das Familienzimmer vom 12. bis 16. Juni frei?", pending: "Zimmer mit Preisen für den 12. bis 16. Juni?", cannot: "Können Sie den 12. bis 16. Juni jetzt prüfen?", full: "Sind Sie vom 24. bis 28. Juli ausgebucht?" },
+  ru: { available: "Есть ли номер на 12–16 июня для 2 взрослых и ребёнка 6 лет?", mixed: "Свободен ли семейный номер 12–16 июня?", pending: "Номера с ценами на 12–16 июня?", cannot: "Можете проверить 12–16 июня прямо сейчас?", full: "У вас всё занято на 24–28 июля?" },
+  zh: { available: "6月12日至16日，2位成人和1位6岁儿童，有房吗？", mixed: "6月12日至16日家庭房有空吗？", pending: "6月12日至16日的房间和价格？", cannot: "现在能查一下6月12日至16日吗？", full: "7月24日至28日都订满了吗？" },
 };
 
 /** What the assistant says before each card. */
 const LEAD = {
-  tr: { available: "12–16 Haziran için baktım. Seçenekler aşağıda; fiyatlar tüm konaklamanın toplamıdır.", mixed: "12–16 Haziran için baktım. Aile odası bu tarihlerde uygun değil; diğerleri aşağıda.", pending: "12–16 Haziran için baktım; otelin fiyatları geliyor.", cannot: "Şu anda müsaitliğe bakamıyorum, ama talebinizi otele iletebilirsiniz." },
-  en: { available: "I checked 12–16 June. Here is what is free; prices are the total for the whole stay.", mixed: "I checked 12–16 June. The family room is not available for these dates; the others are below.", pending: "I checked 12–16 June; the hotel's prices are on their way.", cannot: "I can't check availability right now, but you can still send the hotel a request." },
-  de: { available: "Ich habe den 12. bis 16. Juni geprüft. Das ist frei; die Preise gelten für den ganzen Aufenthalt.", mixed: "Ich habe den 12. bis 16. Juni geprüft. Das Familienzimmer ist an diesen Daten nicht verfügbar; die anderen sehen Sie unten.", pending: "Ich habe den 12. bis 16. Juni geprüft; die Preise des Hotels kommen gleich.", cannot: "Ich kann die Verfügbarkeit gerade nicht prüfen, aber Sie können dem Hotel eine Anfrage senden." },
-  ru: { available: "Я проверил 12–16 июня. Вот что свободно; цены указаны за всё проживание.", mixed: "Я проверил 12–16 июня. Семейного номера на эти даты нет; остальные ниже.", pending: "Я проверил 12–16 июня; цены отеля сейчас подойдут.", cannot: "Сейчас я не могу проверить наличие мест, но вы можете отправить отелю запрос." },
-  zh: { available: "我查询了6月12日至16日。以下是有空的房间，价格为整个住宿的总价。", mixed: "我查询了6月12日至16日。家庭房这些日期无房，其他房型见下方。", pending: "我查询了6月12日至16日，酒店的价格马上就到。", cannot: "目前无法查询空房，但您仍可以向酒店发送请求。" },
+  tr: { available: "12–16 Haziran için baktım. Seçenekler aşağıda; fiyatlar tüm konaklamanın toplamıdır.", mixed: "12–16 Haziran için baktım. Aile odası bu tarihlerde uygun değil; diğerleri aşağıda.", pending: "12–16 Haziran için baktım; otelin fiyatları geliyor.", cannot: "Şu anda müsaitliğe bakamıyorum, ama talebinizi otele iletebilirsiniz.", full: "24–28 Temmuz için baktım: bu tarihlerde boş oda yok." },
+  en: { available: "I checked 12–16 June. Here is what is free; prices are the total for the whole stay.", mixed: "I checked 12–16 June. The family room is not available for these dates; the others are below.", pending: "I checked 12–16 June; the hotel's prices are on their way.", cannot: "I can't check availability right now, but you can still send the hotel a request.", full: "I checked 24–28 July: no room is free on these dates." },
+  de: { available: "Ich habe den 12. bis 16. Juni geprüft. Das ist frei; die Preise gelten für den ganzen Aufenthalt.", mixed: "Ich habe den 12. bis 16. Juni geprüft. Das Familienzimmer ist an diesen Daten nicht verfügbar; die anderen sehen Sie unten.", pending: "Ich habe den 12. bis 16. Juni geprüft; die Preise des Hotels kommen gleich.", cannot: "Ich kann die Verfügbarkeit gerade nicht prüfen, aber Sie können dem Hotel eine Anfrage senden.", full: "Ich habe den 24. bis 28. Juli geprüft: An diesen Daten ist kein Zimmer frei." },
+  ru: { available: "Я проверил 12–16 июня. Вот что свободно; цены указаны за всё проживание.", mixed: "Я проверил 12–16 июня. Семейного номера на эти даты нет; остальные ниже.", pending: "Я проверил 12–16 июня; цены отеля сейчас подойдут.", cannot: "Сейчас я не могу проверить наличие мест, но вы можете отправить отелю запрос.", full: "Я проверил 24–28 июля: на эти даты свободных номеров нет." },
+  zh: { available: "我查询了6月12日至16日。以下是有空的房间，价格为整个住宿的总价。", mixed: "我查询了6月12日至16日。家庭房这些日期无房，其他房型见下方。", pending: "我查询了6月12日至16日，酒店的价格马上就到。", cannot: "目前无法查询空房，但您仍可以向酒店发送请求。", full: "我查询了7月24日至28日：这些日期没有空房。" },
 };
 
 const KIND_WORDS = {
+  full: /dolu|full|ausgebucht|занято|订满/i,
   mixed: /aile|family|famil|семейн|家庭/i,
   pending: /fiyat|price|preis|цен|价格/i,
   cannot: /şimdi|right now|jetzt|сейчас|现在/i,
@@ -184,6 +190,8 @@ const KIND_WORDS = {
 
 /** The stay every canned question asks about. */
 const STAY = { checkIn: "2027-06-12", checkOut: "2027-06-16", adults: 2, childrenAges: [6] };
+/** The stay the "full" question asks about: nothing is free. */
+const STAY_FULL = { checkIn: "2027-07-24", checkOut: "2027-07-28", adults: 2, childrenAges: [] };
 
 /** A kept conversation's cards (`?kept` on the example): an old check
  *  the api still has, and one it no longer has. */
@@ -313,6 +321,12 @@ export function createPageMock(o) {
       frames.push({ type: "error", code: "site_hourly_limit", retry: false, message: r.busy });
       return stream(frames);
     }
+    // The visitor's own daily limit (3.6.2), as platform sends it
+    // (7a151abb): the server's sentence, no time.
+    if (/limit|sınır|лимит|上限/.test(q)) {
+      frames.push({ type: "error", code: "visitor_daily_limit", retry: false, message: r.daily ?? REPLY.en.daily });
+      return stream(frames);
+    }
     // A question with a date in it about rooms: the availability card.
     const canned = Object.entries(CANNED[lang] ?? {}).find(([, t]) => t.toLowerCase() === q.trim());
     const kind = canned
@@ -322,7 +336,10 @@ export function createPageMock(o) {
         : undefined;
     if (kind) {
       const id = crypto.randomUUID();
-      checks.set(id, { kind, stay: STAY, threadId, lang, gets: 0 });
+      checks.set(id, { kind, stay: kind === "full" ? STAY_FULL : STAY, threadId, lang, gets: 0 });
+      // The tool runs (3.6.2): a status frame, a held gap, then the answer
+      // word by word.
+      frames.push({ type: "status", status: "checking_availability" }, { wait: 1800 });
       for (const w of words(LEAD[lang][kind], lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
       frames.push({ type: "text", d: `\n\n[[availability:${JSON.stringify({ id })}]]` });
       frames.push({ type: "done", messageId: crypto.randomUUID() });
@@ -399,6 +416,7 @@ export function createPageMock(o) {
     const fits = (i) => (guests > ROOMS[i].max ? [{ code: "too_many_guests", max: ROOMS[i].max }] : []);
     let rooms;
     if (kind === "cannot") rooms = [];
+    else if (kind === "full") rooms = [room(0, [{ code: "sold_out" }]), room(1, [{ code: "sold_out" }]), room(2, [{ code: "stop_sell" }])];
     else if (kind === "mixed")
       rooms = [room(0, fits(0)), room(1, fits(1)), room(2, nights < 5 ? [{ code: "min_stay", nights: 5 }] : fits(2)), room(3, [{ code: "closed_to_arrival" }])];
     else if (kind === "check")
@@ -415,7 +433,8 @@ export function createPageMock(o) {
       rooms,
       priceState: kind === "cannot" ? "none" : priced ? "shown" : "pending",
       ...(priced ? {} : { retryAfterMs: 2500 }),
-      bookingRequest: {
+      // No room free: the server sends no booking request (3.6.2).
+      bookingRequest: rooms.length && !rooms.some((r) => r.verdict === "available") ? null : {
         formId: FORM_STAY,
         prefill: {
           stay: { from: stay.checkIn, to: stay.checkOut },

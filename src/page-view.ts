@@ -37,7 +37,7 @@ import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, stayOfAnswers } from "./availability";
 import { availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
 import { bookingExtras } from "./booking-fields";
-import { PAGE_COVER_SIZES } from "./page-hero";
+import { PAGE_COVER_SIZES, pageSchemeKey } from "./page-hero";
 
 /** What the visitor is seeing, for a page that wants to follow along. */
 export type SitePageState =
@@ -141,6 +141,17 @@ const NOT_BUSY = new Set([
   "site_unavailable",
 ]);
 
+/**
+ * THE VISITOR'S OWN DAILY LIMIT (3.6.2): not "we are busy" but "you have
+ * written enough for today". The server's sentence, the ways to reach the
+ * business that a visitor can use at once (phone, WhatsApp, e-mail), and
+ * the box held shut, with when it opens again if the server said.
+ */
+const DAILY_LIMIT = new Set(["visitor_daily_limit"]);
+
+/** Statuses a page has words for (3.6.2): see `statusText`. */
+type PageStatus = "checking_availability";
+
 const ICON = {
   globe:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
@@ -183,13 +194,23 @@ function img(src: string, alt: string, cls?: string): HTMLImageElement {
   return i;
 }
 
-/** The opening view's mark: the square symbol, or the logo in a wide box;
+/** The opening view's mark: the square symbol, or the logo in a wide box
+ *  (with its dark version beside it, shown in a dark scheme, 3.6.2);
  *  either way a fixed size (the CSS's), so the name beside it never moves. */
-function markImg(logo: { symbol: string | null; src: string }): HTMLImageElement {
-  const i = img(logo.symbol ?? logo.src, "");
-  i.width = logo.symbol ? 72 : 176;
-  i.height = logo.symbol ? 72 : 44;
-  return i;
+function markImgs(logo: { symbol: string | null; src: string; srcDark: string | null }): HTMLImageElement[] {
+  const sized = (src: string): HTMLImageElement => {
+    const i = img(src, "");
+    i.width = logo.symbol ? 72 : 176;
+    i.height = logo.symbol ? 72 : 44;
+    return i;
+  };
+  if (logo.symbol) return [sized(logo.symbol)];
+  const light = sized(logo.src);
+  if (!logo.srcDark) return [light];
+  light.classList.add(`${PREFIX}-page-logo-light`, `${PREFIX}-page-has-dark`);
+  const dark = sized(logo.srcDark);
+  dark.classList.add(`${PREFIX}-page-logo-dark`);
+  return [light, dark];
 }
 
 /** The header's logo: a fixed box, so nothing moves when the picture comes
@@ -237,11 +258,13 @@ function outLink(a: HTMLAnchorElement, href: string): HTMLAnchorElement {
   return a;
 }
 
-/** The ways to reach the business, as links a thumb can hit. */
+/** The ways to reach the business, as links a thumb can hit. `direct`:
+ *  only the ones that reach a person now (phone, WhatsApp, e-mail). */
 function contactBlock(
   c: SitePageContact,
   w: ReturnType<typeof pagePack>["page"],
-  heading?: string
+  heading?: string,
+  direct = false
 ): HTMLElement | null {
   const items: HTMLElement[] = [];
   const add = (href: string, label: string, icon: string, out: boolean) => {
@@ -257,8 +280,9 @@ function contactBlock(
   if (c.phone) add(`tel:${c.phone.replace(/[^\d+]/g, "")}`, w.contactCall, ICON.phone, false);
   if (c.whatsapp) add(c.whatsapp, w.contactWhatsapp, ICON.chat, true);
   if (c.email) add(`mailto:${c.email}`, w.contactEmail, ICON.mail, false);
-  if (c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true);
-  if (c.website) add(c.website, w.contactWebsite, ICON.web, true);
+  if (!direct && c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true);
+  if (!direct && c.website) add(c.website, w.contactWebsite, ICON.web, true);
+  if (direct && !items.length) return null;
   if (!items.length && !c.address) return null;
   const box = node("section", "page-contact");
   const h = node("h2", "page-h2", heading ?? w.contactTitle);
@@ -270,7 +294,7 @@ function contactBlock(
     ul.append(...items);
     box.append(ul);
   }
-  if (c.address) box.append(node("p", "page-address", c.address));
+  if (c.address && !direct) box.append(node("p", "page-address", c.address));
   return box;
 }
 
@@ -333,7 +357,7 @@ function build(
   });
 
   // ── Scheme: the business's, or the device's with the visitor's switch ──
-  const schemeKey = `aiw:scheme:${page.siteKey}`;
+  const schemeKey = pageSchemeKey(page.siteKey);
   let scheme: "light" | "dark" | "auto" = page.scheme;
   let chosen: "light" | "dark" | null =
     page.scheme === "auto" && !o.preview
@@ -508,7 +532,7 @@ function build(
     const id = node("div", "page-id");
     if (page.logo) {
       const mark = node("div", `page-mark${page.logo.symbol ? "" : " page-mark-wide"}`);
-      mark.append(markImg(page.logo));
+      mark.append(...markImgs(page.logo));
       mark.setAttribute("aria-hidden", "true");
       id.append(mark);
     }
@@ -587,7 +611,7 @@ function build(
     const id = node("div", "page-id");
     if (page.logo) {
       const mark = node("div", `page-mark${page.logo.symbol ? "" : " page-mark-wide"}`);
-      mark.append(markImg(page.logo));
+      mark.append(...markImgs(page.logo));
       mark.setAttribute("aria-hidden", "true");
       id.append(mark);
     }
@@ -674,6 +698,35 @@ function build(
       controls.scrollDown(true);
     };
 
+    // ── The box held shut: the visitor's daily limit (3.6.2) ─────────────
+    const held = node("div", "page-held");
+    held.setAttribute("role", "status");
+    held.hidden = true;
+    let lockedNow = false;
+    let unlockTimer: ReturnType<typeof setTimeout> | null = null;
+    cleanups.push(() => {
+      if (unlockTimer) clearTimeout(unlockTimer);
+    });
+    const unlock = (): void => {
+      lockedNow = false;
+      held.hidden = true;
+      held.replaceChildren();
+      controls?.syncBox();
+    };
+    const lock = (until: number | undefined): void => {
+      lockedNow = true;
+      if (unlockTimer) clearTimeout(unlockTimer);
+      unlockTimer = null;
+      // When it opens again, only if the server said (its sentence already
+      // says "tomorrow"); otherwise the box stays shut until the page is
+      // opened again, and the server answers for itself then.
+      const when = until !== undefined ? writeAgain(until, page.language, w) : null;
+      held.replaceChildren(...(when ? [node("p", undefined, when)] : []));
+      held.hidden = !when;
+      if (until !== undefined) unlockTimer = setTimeout(unlock, Math.max(0, until - Date.now()));
+      controls?.syncBox();
+    };
+
     const busyAfter = (card: HTMLElement): void => {
       const c = contactBlock(page.contact, w, w.busyContact);
       if (c) card.append(c);
@@ -693,7 +746,7 @@ function build(
       },
       renewsOn: (code) => code === "visitor_pass_required" && pass !== null,
       waitingText: w.oneMoment,
-      maySend: () => !syncOffline(),
+      maySend: () => !syncOffline() && !lockedNow,
       onTurn(e) {
         if (e.kind === "sending") setState("sending");
         else if (e.kind === "waiting") setState("preparing");
@@ -705,7 +758,12 @@ function build(
           setState("limited");
         else setState("error");
       },
-      onError(card, code, transport) {
+      statusText: (status) =>
+        (({ checking_availability: w.checkingAvailability }) as Record<PageStatus, string>)[
+          status as PageStatus
+        ] ?? null,
+      locked: () => lockedNow,
+      onError(card, code, transport, until) {
         if (transport && typeof navigator !== "undefined" && navigator.onLine === false) {
           const t = card.querySelector(`.${PREFIX}-error-text`);
           if (t) t.textContent = w.offline;
@@ -723,6 +781,14 @@ function build(
           const row =
             card.querySelector(`.${PREFIX}-error-actions`) ?? card;
           row.append(b);
+          return;
+        }
+        if (code && DAILY_LIMIT.has(code)) {
+          // Nothing to try again: the box is shut until the time said.
+          card.querySelector(`.${PREFIX}-error-retry`)?.remove();
+          const c = contactBlock(page.contact, w, fill(w.closedBody, { name }), true);
+          if (c) card.append(c);
+          lock(until);
           return;
         }
         if (code && !NOT_BUSY.has(code)) busyAfter(card);
@@ -766,6 +832,7 @@ function build(
         panelEl = c.panel;
         paintScheme();
         c.form.before(offline);
+        c.form.before(held);
         placeOpening();
         // The bar's "New conversation" and the root's opening-view class
         // follow the window's own -blank (nothing asked yet).
@@ -1012,6 +1079,26 @@ function build(
       },
     },
   };
+}
+
+/**
+ * When a visitor held at their daily limit may write again, in the page's
+ * language and the visitor's own clock: a time today, or a day and a time.
+ */
+function writeAgain(
+  until: number,
+  lang: string,
+  w: ReturnType<typeof pagePack>["page"]
+): string | null {
+  const at = new Date(until);
+  try {
+    const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(at);
+    if (at.toDateString() === new Date().toDateString()) return fill(w.writeAgainAt, { time });
+    const date = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long" }).format(at);
+    return fill(w.writeAgainOn, { date, time });
+  } catch {
+    return null;
+  }
 }
 
 function fine(): boolean {

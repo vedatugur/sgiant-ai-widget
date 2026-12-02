@@ -160,8 +160,19 @@ test(
         const img = box.querySelector(`.${P}-panel .${P}-av-img`) as HTMLImageElement | null;
         const before = img ? "img" : "mark";
         const src = img?.getAttribute("src") ?? "";
-        // api.example does not exist: the image fails to load.
-        await new Promise((r) => setTimeout(r, 1500));
+        // api.example does not exist: the image fails to load. HOW LONG
+        // that takes is the network's (a name lookup that fails), not the
+        // window's: a fixed 1.5 s wait failed once in a full run, with many
+        // browsers starting at once and the lookup slower than that. So the
+        // load's own end is waited for (its error event, which the window
+        // answers in the same task), with a generous ceiling.
+        if (img && !(img.complete && img.naturalWidth === 0))
+          await new Promise((r) => {
+            img.addEventListener("error", r, { once: true });
+            img.addEventListener("load", r, { once: true });
+            setTimeout(r, 15000);
+          });
+        await new Promise((r) => setTimeout(r, 0));
         const after = box.querySelector(`.${P}-panel .${P}-av-img`) ? "img" : "mark";
         h.destroy();
         return { before, src, after };

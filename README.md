@@ -599,7 +599,25 @@ const page = createSitePage({
 - `onState` is told what the visitor sees: `ready`, `preparing` (a question
   waits for the visitor pass: "One moment…"), `sending`, `streaming`,
   `form`, `submitted`, `limited` (busy or too fast; the contact links are
-  added under the sentence), `offline`, `error`, `off`.
+  added under the sentence; or the visitor's own daily limit, below),
+  `offline`, `error`, `off`.
+- **While the answer is coming** (3.6.2) a status line over the box says
+  "Thinking…" until the first frame, and "Checking availability…" (in the
+  page's language) when the stream sends `{type:"status",
+  status:"checking_availability"}` while the hotel's calendar is read; the
+  answer's first words clear it. A status the page has no words for is
+  ignored. The line sits between the conversation and the box, so neither
+  the box nor the lines above move when the words start; an answer that
+  arrives whole after a held call is drawn the same way.
+- **The visitor's daily limit** (3.6.2): an error frame with
+  `code: "visitor_daily_limit"` shows the server's own sentence, no "Try
+  again", and under it the ways to reach the business at once (phone,
+  WhatsApp, e-mail; not the map or the website). The box is shut. When the
+  frame says when the visitor may write again (`retryAfter` in seconds,
+  `retryAfterMs`, or a time in `retryAt`/`resetsAt`/`until`; the platform
+  sends none today) a line over the box says when, and the box opens again
+  then; without one it stays shut until the page is opened again. Busy
+  refusals (`chat_busy`, `site_hourly_limit`) look as they did.
 - `readSitePage(answer, apiBase): SitePage | null` is the reading alone,
   pure and DOM-free, for a server. Each field is judged on its own: a bad
   colour is the default colour, a picture on another server or a link that
@@ -619,7 +637,11 @@ const page = createSitePage({
   server's sentence with a Reload button.
 - The conversation is kept in the tab, or on the device for a day when the
   answer says `keepConversation: "device"`. A visitor's light or dark
-  choice is kept in `aiw:scheme:<siteKey>`.
+  choice is kept in `localStorage` under `aiw:scheme:<siteKey>`
+  (`pageSchemeKey(siteKey)`), as `"light"` or `"dark"`; see "The visitor's
+  light or dark before the first paint".
+- Language links are https; plain http only on a developer's machine:
+  `localhost`, a name under it (`ornek.localhost`, 3.6.2) or 127.0.0.1.
 - Without a bundler: `sgiant-ai-widget/page-global`
   (`dist/sgiant-ai-widget-page.global.js`) defines `window.SgiantAiWidgetPage`
   with `createSitePage`, `createSitePagePreview`, `readSitePage` and (3.6.1)
@@ -704,6 +726,50 @@ const handle = createSitePage({
 });
 ```
 
+**The opening view's mark**, for a server that draws it too (3.6.2): the
+business's square symbol in a 72x72 box (64x64 up to 639px wide), 18px
+corners, a 3px border in the page's background. A logo with no symbol is
+drawn in a **wide box: 200x72 (176x64 up to 639px)**, padding 8px 12px
+(8px 10px on a phone), the same border and corners, the logo fitted in it
+(`object-fit: contain`), its dark version in a dark scheme. Every box is
+`box-sizing: border-box`, and the name sits beside it, 14px away. (3.6.1
+squeezed the wide logo into the phone's 64px square.)
+
+### The visitor's light or dark before the first paint (3.6.2)
+
+On an "auto" page a visitor who chose light or dark saw the server's page
+in the device's colours first, then the page's in theirs. The choice is
+in `localStorage` under `pageSchemeKey(siteKey)`; `pageSchemeScript(siteKey)`
+returns the few bytes to inline in your `<head>` that put it on `<html>`
+before the first paint. The package gives the snippet, not an option:
+the page itself already reads the same key, and only the server's markup
+was early. Pure, so call it on the server:
+
+```tsx
+import { pageSchemeScript } from "sgiant-ai-widget";
+
+<script dangerouslySetInnerHTML={{ __html: pageSchemeScript(page.siteKey) }} />
+```
+
+It is exactly:
+
+```js
+try{var s=localStorage.getItem("aiw:scheme:<siteKey>");if(s==="light"||s==="dark")document.documentElement.setAttribute("data-sgiant-aiw-scheme",s)}catch(e){}
+```
+
+and your CSS reads the attribute before the device's preference:
+
+```css
+html[data-sgiant-aiw-scheme="dark"] { /* dark */ }
+@media (prefers-color-scheme: dark) {
+  html:not([data-sgiant-aiw-scheme="light"]) { /* dark */ }
+}
+```
+
+A Content-Security-Policy that allows no inline script needs its hash or
+nonce. On a page whose business chose light or dark there is no switch and
+nothing is kept.
+
 Measured with the page app's server markup and CSS (a 412px phone, 4x CPU,
 150 ms and 1.6 Mbps; 3.6.1 numbers in the release notes): the cover is
 412x232 at y=57 before and after the swap, there is one `<img>` and one
@@ -740,6 +806,10 @@ card, read by that id from `GET /public/ai/availability/:checkId?siteKey=&thread
   reaches the page.
 - **Cannot check** (`status: "cannot_check"`): it says so plainly, makes no
   claim about rooms and still offers the booking request.
+- **No room free and no booking request** (3.6.2; the server sends no
+  `bookingRequest` then): no request button, "None of the rooms are free
+  for these dates.", and "Try other dates" as the card's one button. The
+  "this is a request" note is drawn only where a request can be sent.
 - **Buttons.** "Request this room" opens the hotel's booking request
   (`bookingRequest.formId`) prefilled with the stay, the guests and that
   room; "Try other dates" opens dates and guests on the card and runs the
@@ -857,6 +927,29 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.6.2
+
+From 3.6.1. Nothing is removed, and the WordPress window and the signed-in
+app behave as they did.
+
+- A checkbox or a radio in a page's form is a 20px square again (3.6.1 drew
+  it 16x44); its row, the label included, is the 44px target. A page app's
+  own rule working round it can go.
+- A wide logo with no square symbol keeps its wide box on a phone (176x64;
+  200x72 wider), with its dark version in a dark scheme. A server drawing
+  the opening view: see "The opening view's mark".
+- Language links on `*.localhost` (http) are kept, for development.
+- New: `pageSchemeKey(siteKey)` and `pageSchemeScript(siteKey)`, in the main
+  entry and the page's global, for a server page in the visitor's scheme
+  from its first paint.
+- New: the `status` frame (`checking_availability`) on the status line, and
+  "Thinking…" no longer vanishes at the first frame of a new conversation.
+- New: `visitor_daily_limit` shows the server's sentence, the direct
+  contact links and a shut box.
+- A card with no `bookingRequest` and no room free offers other dates only.
+- Page words: `checkingAvailability`, `writeAgainAt`, `writeAgainOn` in
+  every language.
 
 ## Upgrading to 3.6.1
 

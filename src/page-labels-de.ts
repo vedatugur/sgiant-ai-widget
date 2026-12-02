@@ -40,6 +40,9 @@ export const PAGE_PACK_DE: PageLanguagePack = {
       "Wir konnten Ihre Verbindung nicht prüfen. Laden Sie die Seite neu und versuchen Sie es noch einmal.",
     reload: "Seite neu laden",
     demo: "Dies ist eine Demo; es wird nichts gebucht.",
+    checkingAvailability: "Ich prüfe die Verfügbarkeit …",
+    writeAgainAt: "Sie können ab {time} Uhr wieder schreiben.",
+    writeAgainOn: "Sie können ab {date}, {time} Uhr wieder schreiben.",
   },
   window: {
     siteUnavailable: "Der Assistent ist auf dieser Website gerade nicht verfügbar.",

@@ -115,12 +115,23 @@ function text(value: unknown, max: number): string | null {
   return t ? t.slice(0, max) : null;
 }
 
+/**
+ * A developer's own machine: `localhost`, a name under it
+ * (`ornek.localhost`, which browsers resolve to this machine; 3.6.2) or
+ * 127.0.0.1. No other host is taken over http: a production page is
+ * https-only.
+ */
+export function isDevelopmentHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/\.$/, "");
+  return h === "localhost" || h.endsWith(".localhost") || h === "127.0.0.1";
+}
+
 /** An https address (or http on this machine, for a developer). */
 function webAddress(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
     const url = new URL(value.trim());
-    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    const local = isDevelopmentHost(url.hostname);
     if (url.protocol === "https:" || (local && url.protocol === "http:"))
       return url.href;
   } catch {

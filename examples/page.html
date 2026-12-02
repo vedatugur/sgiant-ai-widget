@@ -28,6 +28,10 @@
       // ?kept  (a kept conversation with an earlier card and an expired one)
       // ?ssr   (a stand-in for a server's page first, its cover in the
       //         contract's box, handed over with adopt and swapped on ready)
+      // ?wide  (a wide logo and no square symbol)
+      // Asked in the box: "busy" (the server is busy), "limit" (the
+      // visitor's daily limit, 3.6.2), "Are you full on 24–28 July?" (a card
+      // with no room free and no booking request, 3.6.2).
       import { createPageMock, CANNED, KEPT_CHECKS } from "./page-mock.mjs";
       const qs = new URLSearchParams(location.search);
       const lang = qs.get("lang") || "tr";
@@ -64,6 +68,7 @@
         document.documentElement.lang = answer.language;
         document.documentElement.dir = answer.dir;
         document.title = answer.title;
+        if (qs.has("wide") && answer.logo) answer.logo.symbol = null;
         if (qs.has("avail") && CANNED[answer.language])
           answer.suggestions = Object.values(CANNED[answer.language]);
         if (qs.has("kept")) {

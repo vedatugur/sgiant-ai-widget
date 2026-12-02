@@ -39,6 +39,9 @@ export const PAGE_PACK_EN: PageLanguagePack = {
       "We could not verify your connection. Reload the page and try again.",
     reload: "Reload the page",
     demo: "This is a demo; nothing is booked.",
+    checkingAvailability: "Checking availability…",
+    writeAgainAt: "You can write again at {time}.",
+    writeAgainOn: "You can write again on {date} at {time}.",
   },
   window: visitorWords(WIDGET_LABELS),
   booking: {

@@ -45,6 +45,13 @@ export interface PageWords {
   reload: string;
   /** On the platform's demo page. */
   demo: string;
+  /** The status line while the assistant checks the hotel's calendar
+   *  (3.6.2, a `checking_availability` status frame). */
+  checkingAvailability: string;
+  /** Over the box held shut by the visitor's daily limit (3.6.2): when it
+   *  opens again. `{time}` today; `{date}` and `{time}` a later day. */
+  writeAgainAt: string;
+  writeAgainOn: string;
 }
 
 /**

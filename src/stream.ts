@@ -170,7 +170,7 @@ export interface TurnStreamContext {
   unsay: (q: Waiting) => void;
   showError: (
     raw: string,
-    show?: { retry?: boolean; alone?: boolean; code?: string; transport?: boolean },
+    show?: { retry?: boolean; alone?: boolean; code?: string; transport?: boolean; until?: number },
   ) => void;
   noteApiResult: (result: "ok" | "unreachable" | number) => void;
   maybeDing: (force?: boolean) => void;
@@ -581,6 +581,8 @@ export function createTurnStream(ctx: TurnStreamContext) {
       retry?: boolean;
       code?: string;
       transport?: boolean;
+      /** When the visitor may write again, if the refusal said (3.6.2). */
+      until?: number;
     } = {};
     // ON AN ASSISTANT PAGE (./page-hooks): the server refused the visitor
     // pass. Answered once by a new pass and the same question sent again;
@@ -922,6 +924,11 @@ export function createTurnStream(ctx: TurnStreamContext) {
                   // A brand-new conversation just got its id — the star row can
                   // stop hiding itself.
                   st.paintStarItem();
+                  // The status line is drawn for the conversation on screen,
+                  // which has only now taken the id: said again, so "Thinking…"
+                  // does not vanish at the first frame of a new conversation.
+                  if (page && named && !producedAny)
+                    onTurnStatus(frame.threadId, L("statusThinking"));
                 }
                 // After the view took the id, so a reload restores the thread
                 // the marker points at.
@@ -968,6 +975,15 @@ export function createTurnStream(ctx: TurnStreamContext) {
                     `part-frame-${frame.part ?? ""}`,
                     `sgiant-ai-widget: a \`part\` frame was not drawn: ${drawn.problems.join("; ")}`,
                   );
+              }
+              // WHAT THE ANSWER IS DOING, ON AN ASSISTANT PAGE (3.6.2): a
+              // `status` frame while a tool runs (`checking_availability`)
+              // puts its words on the status line, which the first words of
+              // the answer clear. A status the page has no words for is
+              // ignored; the window a website loads ignores them all.
+              if (frame.type === "status" && page && live() && typeof frame.status === "string") {
+                const said = page.statusText?.(frame.status) ?? null;
+                if (said) onTurnStatus(turnKey(), said);
               }
               // Inline data widget (render_chart). Flush the current text first so
               // the chart lands AFTER it, in order — not below the whole reply.
@@ -1142,6 +1158,10 @@ export function createTurnStream(ctx: TurnStreamContext) {
                   : {};
                 // The code itself, for an assistant page only (./page-hooks).
                 if (coded) failureIs.code = String(frame.code);
+                // When the visitor may write again, if the refusal says so
+                // (3.6.2; read tolerantly: seconds, milliseconds or a time).
+                const until = coded ? refusalUntil(frame as unknown as Record<string, unknown>) : null;
+                if (until !== null) failureIs.until = until;
               }
             }
           }
@@ -1198,6 +1218,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
         page?.onTurn({
           kind: "ended",
           ...(failureIs.code ? { code: failureIs.code } : {}),
+          ...(failureIs.until !== undefined ? { until: failureIs.until } : {}),
           failed: Boolean(failure) || transportLost,
           transport: transportLost,
         });
@@ -1421,4 +1442,33 @@ export function createTurnStream(ctx: TurnStreamContext) {
   }
 
   return { send, resumeInflight, turnLanded };
+}
+
+/**
+ * When a refusal says the visitor may write again (3.6.2), as epoch
+ * milliseconds, or null. Read tolerantly, since the server's field is new:
+ * `retryAfter` (seconds), `retryAfterMs`, or a time in `retryAt`,
+ * `resetsAt` or `until`. Anything in the past or more than two days away
+ * is not believed.
+ */
+export function refusalUntil(frame: Record<string, unknown>, now = Date.now()): number | null {
+  const num = (v: unknown): number | null =>
+    typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
+  let at: number | null = null;
+  const secs = num(frame.retryAfter);
+  const ms = num(frame.retryAfterMs);
+  if (secs !== null) at = now + secs * 1000;
+  else if (ms !== null) at = now + ms;
+  else
+    for (const k of ["retryAt", "resetsAt", "until"]) {
+      const v = frame[k];
+      if (typeof v !== "string" || !v.trim()) continue;
+      const t = Date.parse(v);
+      if (Number.isFinite(t)) {
+        at = t;
+        break;
+      }
+    }
+  if (at === null || at <= now || at > now + 2 * 86_400_000) return null;
+  return Math.round(at);
 }

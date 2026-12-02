@@ -140,6 +140,7 @@ is the list:
 | `meta` | `isStaff` **and** `modelLabel` |
 | `searches` | `queries` (a list; terms with no text draw nothing) |
 | `turn` | `turnId` (a string; see "Stop that stops the turn") |
+| `status` | `status` (a string; on an assistant page only, 3.6.2: `checking_availability` puts "Checking availability…" on the status line until the answer's first words; any other status, and every status in another window, is ignored) |
 
 The **type name** matters as much as the fields. A chart is `type: "widget"`; sent as `type: "text"` with a `spec` it renders nothing, silently. Every type the widget acts on is named in this document, and a test asserts that.
 
