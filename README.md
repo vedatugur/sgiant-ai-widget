@@ -589,11 +589,13 @@ const page = createSitePage({
   routes; pictures are taken only from it), `page` (the answer), and
   optionally `initialText` (put in the box, never sent), `labels` (the
   window's words, as for the window), `poweredByHref` (where the "Powered
-  by" line links; plain text without it) and `onState`. Null, with nothing
+  by" line links; plain text without it), `onState`, and (3.6.1) `adopt`
+  and `onReady` (see "Handing over a server-drawn page"). Null, with nothing
   drawn, when the answer is not a page this version can draw (another
   version, a former address answered with `moved`, no site key).
-- The handle: `state`, `newConversation()` (clears without asking),
-  `setScheme("light" | "dark" | "auto")`, `destroy()`.
+- The handle: `state`, `ready` (3.6.1, a promise), `newConversation()`
+  (clears without asking), `setScheme("light" | "dark" | "auto")`,
+  `destroy()`.
 - `onState` is told what the visitor sees: `ready`, `preparing` (a question
   waits for the visitor pass: "One moment…"), `sending`, `streaming`,
   `form`, `submitted`, `limited` (busy or too fast; the contact links are
@@ -620,14 +622,93 @@ const page = createSitePage({
   choice is kept in `aiw:scheme:<siteKey>`.
 - Without a bundler: `sgiant-ai-widget/page-global`
   (`dist/sgiant-ai-widget-page.global.js`) defines `window.SgiantAiWidgetPage`
-  with `createSitePage`, `createSitePagePreview` and `readSitePage`. The
-  WordPress global does not carry the page.
+  with `createSitePage`, `createSitePagePreview`, `readSitePage` and (3.6.1)
+  `pageCoverCss`, `PAGE_COVER_SIZES` and `PAGE_HERO`. The WordPress global
+  does not carry the page. Since 3.6.1 this file is **UTF-8** (its words are
+  written as letters, not `\uXXXX` escapes): serve it as
+  `Content-Type: text/javascript; charset=utf-8`, or load it from a page
+  whose own charset is UTF-8. Served as Latin-1 its Turkish, German,
+  Russian and Chinese words would come out garbled. The WordPress global
+  stays ASCII-escaped, as before.
 - `createSitePagePreview({ container, page, apiBase?, labels? })` in
   `./internal` draws the same page from the answer being edited and sends
   nothing.
 
 The example is `examples/page.html`; `npm run page:mock` serves it against
-a stand-in for the platform (`scripts/page-mock-server.mjs`).
+a stand-in for the platform (`scripts/page-mock-server.mjs`). With `?ssr` it
+draws a stand-in for a server's page first and hands it over, as below.
+
+### Handing over a server-drawn page (3.6.1)
+
+A page app that draws the page on its server first (so the first paint is
+the page, with JavaScript off too) and then hands over to `createSitePage`
+should do three things, so the cover neither changes size nor is drawn
+twice, and the page's largest paint (LCP) never waits for this script.
+
+**1. Draw the cover in the contract's box.** The box is one set of numbers
+(`PAGE_HERO`), and the page's own cover is drawn from it:
+
+- It sits directly under a 56px header bar with a 1px line under it (57px
+  from the top, below the safe area), in an element as wide as the page.
+- Phone (up to 639px wide): the full width, `aspect-ratio: 16/9`, square
+  corners.
+- From 640px: centred, `width: min(760px, 100% - 32px)`, 16px under the bar,
+  `aspect-ratio: 16/7`, never taller than `min(34vh, 330px)`, 20px corners.
+- The picture fills it (`object-fit: cover`), and nothing is drawn over it.
+
+`pageCoverCss(selector)` returns exactly that as CSS for the element that
+holds your `<img>` (or `<picture>`); pure, so call it on the server and
+inline it after your own rules. Give the `<img>` `sizes={PAGE_COVER_SIZES}`
+(`(min-width: 792px) 760px, (min-width: 640px) calc(100vw - 32px), 100vw`),
+the `sizes` the page's own cover has, so both choose the same picture from
+the `srcset`.
+
+```tsx
+import { pageCoverCss, PAGE_COVER_SIZES } from "sgiant-ai-widget";
+
+const css = PAGE_CSS + pageCoverCss(".cover"); // inlined in <head>
+
+<div className="cover">
+  <img src={cover.src} srcSet={cover.srcset} sizes={PAGE_COVER_SIZES}
+       width={cover.width} height={cover.height} alt={cover.alt}
+       fetchPriority="high" />
+</div>
+```
+
+**2. Hand the picture over** with `adopt: { cover }`: the `<img>`, its
+`<picture>`, or the element holding them. The page does not create a second
+picture: it waits until the browser has painted yours where it is (its own
+LCP entry naming it, or a moment after it decoded when it is not the largest
+paint), then MOVES that same element into its cover box. Its attributes are
+not touched. `destroy()` puts it back where it was. Without `adopt`, an
+element inside `container` marked `data-sgiant-aiw-cover` is taken the same
+way; without either, the page draws its own `<img>` as before. A page that is
+switched off has no cover and takes nothing.
+
+**3. Swap on `ready`.** `onReady()` is called once, when the opening view is
+drawn and its cover is decoded and in its box, in the same frame callback as
+the move, so hiding your server's page there never shows a frame without a
+cover. The same moment is `handle.ready` (a promise that never rejects: a
+cover that fails to load is ready when it has failed) and a
+`sgiant-aiw:ready` event on the container. Keep a ceiling of your own (the
+page app waits 2.5 s at most): in a background tab the browser runs no
+frames, and a picture that never answers never decodes.
+
+```js
+const handle = createSitePage({
+  container: document.getElementById("aiw-root"),
+  apiBase,
+  page: answer,
+  adopt: { cover: document.querySelector(".ssr-page .cover img") },
+  onReady: () => document.body.classList.add("widget-on"), // hides the server's page
+});
+```
+
+Measured with the page app's server markup and CSS (a 412px phone, 4x CPU,
+150 ms and 1.6 Mbps; 3.6.1 numbers in the release notes): the cover is
+412x232 at y=57 before and after the swap, there is one `<img>` and one
+fetch, and the LCP element is the server's picture whether the picture is
+fast or 2 s slow.
 
 Adding a language is one file, `src/page-labels-<code>.ts` (copy the English
 one), and its line in `src/page-labels.ts`; a test checks the two agree. The
@@ -776,6 +857,37 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.6.1
+
+From 3.5.0. **3.6.0 was never published**: 3.6.1 is the first release with
+the availability card and booking request (3.6.0's work) and these changes.
+Nothing is removed, and the WordPress window and the signed-in app behave
+as they did.
+
+- New, for a page drawn on a server first (see "Handing over a server-drawn
+  page"): `adopt: { cover }` and `onReady` in `createSitePage`'s options,
+  `handle.ready`, the `sgiant-aiw:ready` event, and the cover's contract,
+  `pageCoverCss`, `PAGE_COVER_SIZES` and `PAGE_HERO`, in the main entry and
+  the page's global.
+- The page's own cover now has `sizes={PAGE_COVER_SIZES}`; its box is
+  unchanged.
+- The page's logo has a fixed box (32px high, `min(160px, 40vw)` wide,
+  `width`/`height` set), so nothing moves when it loads; a logo is fitted in
+  it and sits at its start. The opening view's mark has its size set too.
+- Children's ages: only the empty pickers are marked, and the sentence says
+  how many are missing ("2 çocuğun yaşı henüz seçilmedi."). The words key is
+  `agesMissing`, a plural, in place of `agesRequired`.
+- A title or a thanks that only the page focuses (a form's title on a
+  phone, the availability card's title) shows its focus ring after keyboard
+  navigation (Tab, the arrows, Enter or Space on a control) and not after a
+  click, a tap or typing a question.
+- A short day puts a comma before a weekday that comes last after only a
+  space: Turkish "13 Haz, Paz" (was "13 Haz Paz"). English, German, Russian
+  and Chinese are as before. The card, the form and the sent summary use the
+  same words.
+- The page's global (`./page-global`) is built as UTF-8 and must be served
+  as UTF-8 (see above). About 14 kB smaller unpacked; gzip is about the same.
 
 ## Upgrading to 3.5
 

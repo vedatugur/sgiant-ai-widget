@@ -26,6 +26,8 @@
       // ?long  (a conversation already under way)
       // ?avail (the availability questions among the opening ones)
       // ?kept  (a kept conversation with an earlier card and an expired one)
+      // ?ssr   (a stand-in for a server's page first, its cover in the
+      //         contract's box, handed over with adopt and swapped on ready)
       import { createPageMock, CANNED, KEPT_CHECKS } from "./page-mock.mjs";
       const qs = new URLSearchParams(location.search);
       const lang = qs.get("lang") || "tr";
@@ -100,6 +102,34 @@
           document.body.dataset.passMs = String(e.detail.ms);
           document.body.dataset.passWorker = String(e.detail.inWorker);
         });
+        // ?ssr: what a page app draws on its server, here drawn first: a
+        // bar and the cover in the contract's box (pageCoverCss), with the
+        // contract's sizes. The window takes that picture over and says
+        // when to hide the stand-in.
+        let ssr = null;
+        if (qs.has("ssr") && answer.state === "open" && answer.cover) {
+          const css = document.createElement("style");
+          css.textContent =
+            ".ssr{position:fixed;inset:0;z-index:1;background:#fff;font:16px system-ui,sans-serif}" +
+            ".ssr-bar{height:57px;border-bottom:1px solid #e3e5ea;display:flex;align-items:center;padding:0 16px;font-weight:650}" +
+            SgiantAiWidgetPage.pageCoverCss(".ssr-cover");
+          document.head.append(css);
+          ssr = document.createElement("div");
+          ssr.className = "ssr";
+          const bar = document.createElement("div");
+          bar.className = "ssr-bar";
+          bar.textContent = answer.name;
+          const cover = document.createElement("div");
+          cover.className = "ssr-cover";
+          const img = document.createElement("img");
+          img.srcset = answer.cover.srcset;
+          img.sizes = SgiantAiWidgetPage.PAGE_COVER_SIZES;
+          img.src = answer.cover.src;
+          img.alt = answer.cover.alt;
+          cover.append(img);
+          ssr.append(bar, cover);
+          document.body.append(ssr);
+        }
         window.pageHandle = SgiantAiWidgetPage.createSitePage({
           container: box,
           apiBase: api,
@@ -107,6 +137,11 @@
           initialText: qs.get("q") || undefined,
           poweredByHref: "https://github.com/vedatugur/sgiant-ai-widget",
           onState: (s) => (document.body.dataset.state = s),
+          ...(ssr ? { adopt: { cover: ssr.querySelector("img") } } : {}),
+          onReady: () => {
+            ssr?.remove();
+            document.body.dataset.ready = "true";
+          },
         });
       }
     </script>
