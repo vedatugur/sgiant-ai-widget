@@ -146,7 +146,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     clearDates: "Сбросить даты",
     stayRequired: "Выберите даты заезда и выезда.",
     stayPast: "Дата заезда не может быть раньше сегодняшней.",
-    agesRequired: "Укажите возраст каждого ребёнка.",
+    agesMissing: { one: "Не выбран возраст {n} ребёнка.", few: "Не выбран возраст {n} детей.", many: "Не выбран возраст {n} детей.", other: "Не выбран возраст {n} ребёнка." },
     adultsLabel: "Взрослые",
     childrenLabel: "Дети",
     childAge: "Ребёнок {n}",

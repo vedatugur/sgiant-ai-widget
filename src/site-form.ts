@@ -409,6 +409,10 @@ export interface CustomField {
   /** Put a value in (a later prefill). */
   set?: (v: unknown) => void;
   focus?: () => void;
+  /** The controls to mark when `check` holds the answer back, where only
+   *  some of the field's are wrong (the children's ages that are empty);
+   *  without it, every one in the field. */
+  invalid?: () => HTMLElement[];
   /** Called with the field's box once it is built (to hide it, say). */
   mount?: (box: HTMLElement) => void;
 }
@@ -439,6 +443,7 @@ interface Control {
   check?: (v: SiteFormValue | undefined) => string | null;
   set?: (v: unknown) => void;
   focus?: () => void;
+  invalid?: () => HTMLElement[];
 }
 
 /** The forms drawn, each with how to put values in later. */
@@ -659,6 +664,7 @@ export function buildSiteForm(input: {
       ...(custom?.check ? { check: custom.check } : {}),
       ...(custom?.set ? { set: custom.set } : {}),
       ...(custom?.focus ? { focus: custom.focus } : {}),
+      ...(custom?.invalid ? { invalid: custom.invalid } : {}),
     });
   }
   prefillers.set(wrap, (prefill) => {
@@ -750,8 +756,9 @@ export function buildSiteForm(input: {
             ? w[p]
             : "";
     c.node.classList.toggle(`${PREFIX}-field-invalid`, p !== null);
+    const wrong = p && c.invalid ? new Set(c.invalid()) : null;
     for (const x of c.node.querySelectorAll<HTMLElement>("input,select,textarea")) {
-      if (p) {
+      if (p && (!wrong || wrong.has(x))) {
         x.setAttribute("aria-invalid", "true");
         x.setAttribute("aria-describedby", c.err.id);
       } else {

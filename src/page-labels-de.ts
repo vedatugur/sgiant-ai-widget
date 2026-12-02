@@ -146,7 +146,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     clearDates: "Daten löschen",
     stayRequired: "Wählen Sie Ihr Anreise- und Abreisedatum.",
     stayPast: "Die Anreise kann nicht vor heute liegen.",
-    agesRequired: "Wählen Sie das Alter jedes Kindes.",
+    agesMissing: { one: "Das Alter von {n} Kind fehlt noch.", other: "Das Alter von {n} Kindern fehlt noch." },
     adultsLabel: "Erwachsene",
     childrenLabel: "Kinder",
     childAge: "Kind {n}",

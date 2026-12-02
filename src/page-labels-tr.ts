@@ -90,7 +90,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     clearDates: "Tarihleri temizle",
     stayRequired: "Giriş ve çıkış tarihlerinizi seçin.",
     stayPast: "Giriş tarihi bugünden önce olamaz.",
-    agesRequired: "Her çocuğun yaşını seçin.",
+    agesMissing: { other: "{n} çocuğun yaşı henüz seçilmedi." },
     adultsLabel: "Yetişkin",
     childrenLabel: "Çocuk",
     childAge: "{n}. çocuk",

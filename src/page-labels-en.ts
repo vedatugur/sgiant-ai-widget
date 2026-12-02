@@ -92,7 +92,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     clearDates: "Clear dates",
     stayRequired: "Choose your check-in and check-out dates.",
     stayPast: "Check-in can't be before today.",
-    agesRequired: "Choose each child's age.",
+    agesMissing: { one: "{n} child's age is still missing.", other: "{n} children's ages are still missing." },
     adultsLabel: "Adults",
     childrenLabel: "Children",
     childAge: "Child {n}",

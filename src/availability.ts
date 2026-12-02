@@ -278,16 +278,28 @@ export function firstDayOfWeek(lang: string): number {
 }
 
 /** A calendar day in the page's language (`Intl`, read as a day, not an
- *  instant, so no zone moves it). */
+ *  instant, so no zone moves it).
+ *
+ *  THE WEEKDAY READS AS ITS OWN WORD (3.6.1). Where the language puts the
+ *  weekday last after only a space, a comma is put before it: Turkish
+ *  "13 Haz Paz" read as one run of short words; "13 Haz, Paz" reads as
+ *  "13 Haziran, Pazar". The language's own order is kept, and a language
+ *  that already separates the weekday (English, German, Russian) or writes
+ *  it straight on (Chinese, "6月13日周日") is as `Intl` gives it. */
 export function formatDay(
   iso: string,
   lang: string,
   opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }
 ): string {
   try {
-    return new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" }).format(
-      new Date(`${iso}T00:00:00Z`)
-    );
+    const f = new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" });
+    const at = new Date(`${iso}T00:00:00Z`);
+    if (!opts.weekday || (!opts.day && !opts.month)) return f.format(at);
+    const parts = f.formatToParts(at);
+    const n = parts.length;
+    if (n >= 3 && parts[n - 1]!.type === "weekday" && parts[n - 2]!.type === "literal" && /^\s+$/u.test(parts[n - 2]!.value))
+      parts[n - 2] = { type: "literal", value: ", " };
+    return parts.map((p) => p.value).join("");
   } catch {
     return iso;
   }

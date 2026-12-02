@@ -149,7 +149,8 @@ export interface BookingWords {
   /** Validation sentences. */
   stayRequired: string;
   stayPast: string;
-  agesRequired: string;
+  /** `{n}`: how many children's ages are still to choose (3.6.1). */
+  agesMissing: Plural;
   /** The editor's guest fields, where the form's own labels are not there. */
   adultsLabel: string;
   childrenLabel: string;

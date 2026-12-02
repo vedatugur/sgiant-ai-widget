@@ -1,4 +1,5 @@
 import { PREFIX } from "./prefix";
+import { PAGE_HERO } from "./page-hero";
 
 /**
  * THE STYLESHEET OF A BUSINESS'S ASSISTANT PAGE (sgiant-platform#725).
@@ -23,8 +24,10 @@ export function pageCss(): string {
   const P = PREFIX;
   const pg = `.${P}-page`;
   const chat = `${pg} .${P}-panel.${P}-pagechat`;
+  // The cover's box (./page-hero): the same numbers a host's server draws with.
+  const H = PAGE_HERO;
   return `
-${pg}{--pg-bg:#ffffff;--pg-text:#16181d;--pg-muted:#596070;--pg-border:#e3e5ea;--pg-raised:#f4f5f7;--pg-col:760px;--pg-hit:44px;--pg-ink:var(--pg-ink-light,#4a3fd1);--pg-accent:#6d28d9;--pg-on-accent:#ffffff;--pg-ok-bg:#e6f5ec;--pg-ok-ink:#17703a;--pg-warn-bg:#fff7e6;--pg-warn-border:#f3d19c;--pg-warn-ink:#9a5b00;--pg-err:#b23b18;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--pg-bg);color:var(--pg-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;text-size-adjust:100%;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top)}
+${pg}{--pg-bg:#ffffff;--pg-text:#16181d;--pg-muted:#596070;--pg-border:#e3e5ea;--pg-raised:#f4f5f7;--pg-col:${H.column}px;--pg-hit:44px;--pg-ink:var(--pg-ink-light,#4a3fd1);--pg-accent:#6d28d9;--pg-on-accent:#ffffff;--pg-ok-bg:#e6f5ec;--pg-ok-ink:#17703a;--pg-warn-bg:#fff7e6;--pg-warn-border:#f3d19c;--pg-warn-ink:#9a5b00;--pg-err:#b23b18;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--pg-bg);color:var(--pg-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;text-size-adjust:100%;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top)}
 ${pg}{color-scheme:light}
 ${pg}.${P}-page-dark{color-scheme:dark;--pg-bg:#111317;--pg-text:#eceef2;--pg-muted:#a4aab6;--pg-border:#2a2e36;--pg-raised:#1b1e24;--pg-ink:var(--pg-ink-dark,#b9a8ff);--pg-ok-bg:#132a1d;--pg-ok-ink:#7ad7a0;--pg-warn-bg:#2a2112;--pg-warn-border:#5c4517;--pg-warn-ink:#f5c46b;--pg-err:#ff9b7a}
 ${pg} *,${pg} *::before,${pg} *::after{box-sizing:border-box}
@@ -39,7 +42,10 @@ ${pg} .${P}-page-skip:focus{transform:none}
 /* The bar at the top: the business on the start side, the page's controls on the end side. */
 ${pg} .${P}-page-top{flex:0 0 auto;display:flex;align-items:center;gap:4px;min-height:56px;padding-block:6px;padding-inline:16px 8px;border-bottom:1px solid var(--pg-border);background:var(--pg-bg);position:relative;z-index:3}
 ${pg} .${P}-page-brand{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;transition:opacity .2s ease}
-${pg} .${P}-page-brand img{display:block;max-height:32px;max-width:min(160px,40vw);width:auto;height:auto;object-fit:contain}
+/* The logo's box is fixed (the answer gives no size): a wide logo is fitted
+   into it, a narrow one sits at its start, and nothing moves when it loads. */
+${pg} .${P}-page-brand img{display:block;flex:0 0 auto;height:32px;width:min(160px,40vw);object-fit:contain;object-position:left center}
+${pg}[dir=rtl] .${P}-page-brand img{object-position:right center}
 ${pg} .${P}-page-brand .${P}-page-logo-dark{display:none}
 ${pg}.${P}-page-dark .${P}-page-brand .${P}-page-logo-dark{display:block}
 ${pg}.${P}-page-dark .${P}-page-brand .${P}-page-logo-light.${P}-page-has-dark{display:none}
@@ -100,22 +106,26 @@ ${chat} .${P}-custom{align-self:stretch}
 ${chat} .${P}-lead-btn,${chat} .${P}-site-form-later,${chat} .${P}-error-btn{min-height:var(--pg-hit)}
 ${chat} .${P}-field,${chat} .${P}-lead-form input,${chat} .${P}-lead-form textarea,${chat} .${P}-lead-form select{font-size:16px;min-height:var(--pg-hit)}
 ${chat} .${P}-field-check{min-height:var(--pg-hit);align-items:center}
+/* A title or a thanks only a script focuses shows its ring after keyboard
+   navigation (data-nav="keys", set by the page), never after a click or a tap. */
+${pg}:not([data-nav="keys"]) [tabindex="-1"]:focus-visible{outline:none}
 ${chat} .${P}-form-title:focus{outline:none}
-${chat} .${P}-form-title:focus-visible{outline:2px solid var(--pg-ink)}
+${pg}[data-nav="keys"] .${P}-panel.${P}-pagechat .${P}-form-title:focus-visible{outline:2px solid var(--pg-ink)}
 
 /* The opening view, at the top of the conversation: the cover, the business,
    the greeting, the questions to ask, the ways to reach it. Gone the moment
    a question is sent; with reduced motion as without, it simply is not there. */
 ${pg} .${P}-page-hero{display:flex;flex-direction:column;gap:10px;margin-block-end:4px}
 ${chat}:not(.${P}-blank) .${P}-page-hero,${chat}:not(.${P}-blank) .${P}-page-after{display:none}
-${pg} .${P}-page-cover{position:relative;flex:0 0 auto;margin:0;border-radius:20px;overflow:hidden;background:var(--pg-raised);aspect-ratio:16/7;max-height:min(34vh,330px);width:100%}
+${pg} .${P}-page-cover{position:relative;flex:0 0 auto;margin:0;border-radius:${H.radius}px;overflow:hidden;background:var(--pg-raised);aspect-ratio:${H.wideRatio};max-height:${H.wideMaxHeight};width:100%}
+${pg} .${P}-page-cover picture{display:contents}
 ${pg} .${P}-page-cover img{display:block;width:100%;height:100%;object-fit:cover}
 ${pg} .${P}-page-id{display:flex;align-items:flex-end;gap:14px;padding-inline:4px}
 ${pg} .${P}-page-cover + .${P}-page-id{margin-top:-40px;padding-inline:16px}
 ${pg} .${P}-page-mark{flex:0 0 auto;width:72px;height:72px;border-radius:18px;background:var(--pg-bg);border:3px solid var(--pg-bg);box-shadow:0 2px 10px rgba(0,0,0,.14);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 ${pg} .${P}-page-mark img{width:100%;height:100%;object-fit:contain}
 ${pg} .${P}-page-mark-wide{width:auto;max-width:200px;padding:8px 12px}
-${pg} .${P}-page-mark-wide img{width:auto;height:44px;max-width:176px}
+${pg} .${P}-page-mark-wide img{width:176px;height:44px;max-width:100%;object-fit:contain}
 ${pg} .${P}-page-big{margin:0;font-size:clamp(24px,4.2vw,32px);font-weight:700;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere;padding-block-start:6px}
 ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:44px}
 ${pg} .${P}-page-desc{margin:0;padding-inline:4px;color:var(--pg-muted);font-size:15px;line-height:1.5}
@@ -291,7 +301,9 @@ ${chat} .${P}-site-form-sub,${chat} .${P}-site-form-help,${chat} .${P}-site-form
 ${chat} .${P}-site-form .${P}-form-err{font-size:14px}
 /* A field to fix: its control in the error colour, not a frame round its label. */
 ${chat} .${P}-site-form .${P}-field-invalid{outline:0}
-${chat} .${P}-site-form .${P}-field-invalid :is(.${P}-field,.${P}-dr-end){border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
+${chat} .${P}-site-form .${P}-field-invalid :is(.${P}-field,.${P}-dr-end):not(.${P}-age-s){border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
+/* The children's ages: only the pickers still empty, in the form and in the card's editor. */
+${pg} .${P}-age-s[aria-invalid="true"]{border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
 ${chat} .${P}-site-form-consent{font-size:14px;line-height:1.45}
 ${chat} .${P}-lead.${P}-site-form{padding:16px}
 
@@ -305,7 +317,9 @@ ${pg} .${P}-br-next{margin:0;padding-block:10px;padding-inline:12px;border-radiu
 
 @media (max-width:639px){
   ${pg} .${P}-avail-room-bottom .${P}-avail-btn{flex:1 1 100%}
-  ${pg} .${P}-page-cover{margin-inline:-16px;margin-top:-16px;width:calc(100% + 32px);max-height:none;border-radius:0;aspect-ratio:16/9}
+}
+@media (max-width:${H.phoneMax}px){
+  ${pg} .${P}-page-cover{margin-inline:-${H.gutter}px;margin-top:-${H.gutter}px;width:calc(100% + ${2 * H.gutter}px);max-height:none;border-radius:0;aspect-ratio:${H.phoneRatio}}
   ${pg} .${P}-page-cover + .${P}-page-id{padding-inline:0}
   ${pg} .${P}-page-cover ~ .${P}-page-desc{padding-inline:4px}
   ${pg} .${P}-page-mark{width:64px;height:64px}

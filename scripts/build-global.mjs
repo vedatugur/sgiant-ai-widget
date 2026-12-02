@@ -37,6 +37,12 @@ const TARGETS = [
     entry: "src/page-global.ts",
     out: `dist/${pkg.name}-page.global.js`,
     global: "SgiantAiWidgetPage",
+    // UTF-8, not \uXXXX escapes (3.6.1): the page's words in five languages
+    // are most of what is not code, and the page app serves this file itself,
+    // as text/javascript; charset=utf-8. The README says it must be served so.
+    // The WordPress global stays ASCII: a WordPress site serves it with
+    // whatever charset its server picks.
+    charset: "utf8",
   },
   {
     entry: "src/charts.ts",
@@ -62,6 +68,7 @@ for (const t of TARGETS) {
     legalComments: "none",
     banner: { js: `/*! ${pkg.name} ${pkg.version} — MIT — ${pkg.homepage} */` },
     metafile: true,
+    ...(t.charset ? { charset: t.charset } : {}),
   });
   const out = result.metafile.outputs[t.out];
   console.log(

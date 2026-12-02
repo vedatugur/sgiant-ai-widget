@@ -43,6 +43,11 @@ export interface Page {
   evaluate<T = unknown>(expression: string): Promise<T>;
   /** A real mouse click at a point, the kind that carries user activation. */
   click(x: number, y: number): Promise<void>;
+  /** A real key press, as the browser's input (Tab, Enter, Escape, the
+   *  arrows), so the browser's own idea of keyboard use follows it. */
+  press(key: "Tab" | "Enter" | "Escape" | "ArrowDown" | "ArrowUp", shift?: boolean): Promise<void>;
+  /** Real typing: a key press per character. */
+  type(text: string): Promise<void>;
   /**
    * The next page of the same visit: a real navigation in the same tab, with
    * the bundle loaded again. Nothing is cleared, so what the tab and the
@@ -183,6 +188,26 @@ export async function withBrowser(
       async shot(file) {
         const r = await send("Page.captureScreenshot", { format: "png" }, sessionId);
         writeFileSync(file, Buffer.from(r.data, "base64"));
+      },
+      async press(key, shift = false) {
+        const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40 } as const;
+        const base = {
+          key,
+          code: key,
+          windowsVirtualKeyCode: codes[key],
+          nativeVirtualKeyCode: codes[key],
+          modifiers: shift ? 8 : 0,
+        };
+        await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base }, sessionId);
+        if (key === "Enter")
+          await send("Input.dispatchKeyEvent", { type: "char", ...base, text: "\r" }, sessionId);
+        await send("Input.dispatchKeyEvent", { type: "keyUp", ...base }, sessionId);
+      },
+      async type(text) {
+        for (const ch of text) {
+          await send("Input.dispatchKeyEvent", { type: "keyDown", key: ch, text: ch }, sessionId);
+          await send("Input.dispatchKeyEvent", { type: "keyUp", key: ch }, sessionId);
+        }
       },
       async click(x, y) {
         for (const type of ["mousePressed", "mouseReleased"])

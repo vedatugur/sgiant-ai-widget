@@ -455,6 +455,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       field(w.childrenLabel, `${baseId}-c`, children.node)
     );
     const err = n("div", "avail-msg");
+    err.id = `${baseId}-err`;
     err.setAttribute("role", "alert");
     err.hidden = true;
     const row = n("div", "avail-actions");
@@ -479,18 +480,29 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       e.preventDefault();
       const v = dr.read();
       const list = ages.ages();
+      // Only the pickers still empty are marked, and their number said.
+      const empty = list === null ? ages.empty() : [];
+      for (const x of ages.node.querySelectorAll("select")) {
+        x.removeAttribute("aria-invalid");
+        x.removeAttribute("aria-describedby");
+      }
       const problem = !v.from || !v.to
         ? w.stayRequired
         : v.from < todayIn(zone, now())
           ? w.stayPast
-          : list === null
-            ? w.agesRequired
+          : empty.length
+            ? plural(w.agesMissing, empty.length, lang)
             : null;
       if (problem) {
         err.textContent = problem;
         err.hidden = false;
-        if (problem === w.agesRequired) ages.focus();
-        else dr.focus();
+        if (empty.length && problem !== w.stayRequired && problem !== w.stayPast) {
+          for (const x of empty) {
+            x.setAttribute("aria-invalid", "true");
+            x.setAttribute("aria-describedby", err.id);
+          }
+          ages.focus();
+        } else dr.focus();
         return;
       }
       err.hidden = true;

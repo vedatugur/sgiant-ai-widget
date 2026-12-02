@@ -37,6 +37,7 @@ import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, stayOfAnswers } from "./availability";
 import { availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
 import { bookingExtras } from "./booking-fields";
+import { PAGE_COVER_SIZES } from "./page-hero";
 
 /** What the visitor is seeing, for a page that wants to follow along. */
 export type SitePageState =
@@ -75,11 +76,38 @@ export interface SitePageOptions {
   /** Where the "Powered by" line links; without it, plain text. */
   poweredByHref?: string;
   onState?: (state: SitePageState) => void;
+  /**
+   * What the host already drew and the page takes over instead of drawing
+   * it again (3.6.1).
+   *
+   * `cover`: the server's cover, the `<img>` or `<picture>` (or an element
+   * holding one). It is left where it is until the browser has painted it
+   * there, then MOVED into the page's cover box, with `ready`: no second
+   * picture is fetched or decoded, and the page's largest paint never
+   * waits for this script. Put back where it was on `destroy()`. Its attributes are not touched:
+   * draw it with `PAGE_COVER_SIZES` and in the box `pageCoverCss` gives, and
+   * it neither changes size nor moves. Without it, an element in
+   * `container` marked `data-sgiant-aiw-cover` is taken; without either,
+   * the page draws its own. Ignored when the page has no cover, or is
+   * switched off.
+   */
+  adopt?: { cover?: HTMLElement | null };
+  /**
+   * Called once, when the opening view is drawn with its cover decoded and
+   * in place (3.6.1): the moment to remove the server's page. In the same
+   * task, so a host that hides its own page here never shows a frame
+   * without a cover. Also `handle.ready` and a `sgiant-aiw:ready` event on
+   * the container.
+   */
+  onReady?: () => void;
 }
 
 export interface SitePageHandle {
   /** What the visitor is seeing now. */
   readonly state: SitePageState;
+  /** Resolves with `onReady` (3.6.1). Never rejects: a cover that does not
+   *  load is ready when it has failed. */
+  readonly ready: Promise<void>;
   /** The conversation cleared and the opening view back, without asking. */
   newConversation(): void;
   /** Light, dark, or the device's own. Not kept: the visitor's switch is. */
@@ -153,6 +181,53 @@ function img(src: string, alt: string, cls?: string): HTMLImageElement {
   i.alt = alt;
   i.decoding = "async";
   return i;
+}
+
+/** The opening view's mark: the square symbol, or the logo in a wide box;
+ *  either way a fixed size (the CSS's), so the name beside it never moves. */
+function markImg(logo: { symbol: string | null; src: string }): HTMLImageElement {
+  const i = img(logo.symbol ?? logo.src, "");
+  i.width = logo.symbol ? 72 : 176;
+  i.height = logo.symbol ? 72 : 44;
+  return i;
+}
+
+/** The header's logo: a fixed box, so nothing moves when the picture comes
+ *  in, whatever its shape (the answer gives no size). */
+function logoImg(src: string, cls: string): HTMLImageElement {
+  const i = img(src, "", cls);
+  i.width = 160;
+  i.height = 32;
+  i.setAttribute("aria-hidden", "true");
+  return i;
+}
+
+/** The picture a host hands over (`adopt.cover`): the `<picture>` round
+ *  its `<img>` when there is one, else the `<img>`. */
+function adoptable(
+  el: HTMLElement | null | undefined
+): { node: HTMLElement; img: HTMLImageElement } | null {
+  if (!el || typeof el.querySelector !== "function") return null;
+  const im = (el.tagName === "IMG" ? el : el.querySelector("img")) as HTMLImageElement | null;
+  if (!im) return null;
+  const parent = im.parentElement;
+  return { node: parent && parent.tagName === "PICTURE" ? parent : im, img: im };
+}
+
+/** Keys that move focus or work a control: after one, focus is shown even
+ *  where only a script moves it. Typing in a box is not one of them. */
+const NAV_KEYS = new Set([
+  "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+  "Home", "End", "PageUp", "PageDown", "Escape", "F6",
+]);
+
+function typesText(t: EventTarget | null): boolean {
+  const e = t as HTMLElement | null;
+  if (!e || !e.tagName) return false;
+  if (e.isContentEditable || e.tagName === "TEXTAREA") return true;
+  if (e.tagName !== "INPUT") return false;
+  const type = (e as HTMLInputElement).type;
+  return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"].includes(type);
 }
 
 function outLink(a: HTMLAnchorElement, href: string): HTMLAnchorElement {
@@ -238,6 +313,25 @@ function build(
   root.style.setProperty("--pg-ink-light", inkLight);
   root.style.setProperty("--pg-ink-dark", inkDark);
 
+  // HOW THE VISITOR MOVES AROUND. A title or a thanks that only a script
+  // focuses shows its ring after keyboard navigation and never after a
+  // click or a tap. The browser's own rule (:focus-visible) shows it after
+  // any key, typing a question included, so a visitor who typed and then
+  // clicked saw a ring round a form's title. Typing changes nothing here.
+  const doc = o.container.ownerDocument ?? document;
+  const onNavKey = (e: KeyboardEvent): void => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (NAV_KEYS.has(e.key) || ((e.key === "Enter" || e.key === " ") && !typesText(e.target)))
+      root.setAttribute("data-nav", "keys");
+  };
+  const onPointer = (): void => root.removeAttribute("data-nav");
+  doc.addEventListener("keydown", onNavKey, true);
+  doc.addEventListener("pointerdown", onPointer, true);
+  cleanups.push(() => {
+    doc.removeEventListener("keydown", onNavKey, true);
+    doc.removeEventListener("pointerdown", onPointer, true);
+  });
+
   // ── Scheme: the business's, or the device's with the visitor's switch ──
   const schemeKey = `aiw:scheme:${page.siteKey}`;
   let scheme: "light" | "dark" | "auto" = page.scheme;
@@ -276,14 +370,11 @@ function build(
   const top = node("header", "page-top");
   const brand = node("div", "page-brand");
   if (page.logo) {
-    const light = img(page.logo.src, "", "page-logo-light");
-    light.setAttribute("aria-hidden", "true");
+    const light = logoImg(page.logo.src, "page-logo-light");
     brand.append(light);
     if (page.logo.srcDark) {
       light.classList.add(`${PREFIX}-page-has-dark`);
-      const dark = img(page.logo.srcDark, "", "page-logo-dark");
-      dark.setAttribute("aria-hidden", "true");
-      brand.append(dark);
+      brand.append(logoImg(page.logo.srcDark, "page-logo-dark"));
     }
   }
   const h1 = node("h1", "page-name", name);
@@ -397,6 +488,19 @@ function build(
   let pass: VisitorPass | null = null;
   let controls: PageControls | null = null;
 
+  // THE SERVER'S COVER, TAKEN OVER (3.6.1): see `adopt`.
+  const taken =
+    !o.preview && page.state !== "off" && page.cover
+      ? adoptable(
+          o.adopt?.cover ??
+            o.container.querySelector<HTMLElement>("[data-sgiant-aiw-cover]")
+        )
+      : null;
+  let coverImg: HTMLImageElement | null = null;
+  let coverFig: HTMLElement | null = null;
+  /** Where the taken picture was, to put it back on destroy. */
+  let home: { parent: Node; next: Node | null } | null = null;
+
   // ── The closed view ──────────────────────────────────────────────────────
   if (page.state === "off") {
     const closed = node("div", "page-closed");
@@ -404,7 +508,7 @@ function build(
     const id = node("div", "page-id");
     if (page.logo) {
       const mark = node("div", `page-mark${page.logo.symbol ? "" : " page-mark-wide"}`);
-      mark.append(img(page.logo.symbol ?? page.logo.src, ""));
+      mark.append(markImg(page.logo));
       mark.setAttribute("aria-hidden", "true");
       id.append(mark);
     }
@@ -458,24 +562,32 @@ function build(
     const hero = node("div", "page-hero");
     if (page.cover) {
       const fig = node("figure", "page-cover");
-      const c = img(page.cover.src, page.cover.alt);
-      if (page.cover.srcset) {
-        c.srcset = page.cover.srcset;
-        c.sizes = "(min-width: 800px) 760px, 100vw";
+      coverFig = fig;
+      if (taken) {
+        // The server's picture, moved in with `ready`: nothing is fetched
+        // or decoded a second time.
+        coverImg = taken.img;
+      } else {
+        const c = img(page.cover.src, page.cover.alt);
+        if (page.cover.srcset) {
+          c.srcset = page.cover.srcset;
+          c.sizes = PAGE_COVER_SIZES;
+        }
+        if (page.cover.width && page.cover.height) {
+          c.width = page.cover.width;
+          c.height = page.cover.height;
+        }
+        c.setAttribute("fetchpriority", "high");
+        if (!page.cover.alt) c.setAttribute("role", "presentation");
+        fig.append(c);
+        coverImg = c;
       }
-      if (page.cover.width && page.cover.height) {
-        c.width = page.cover.width;
-        c.height = page.cover.height;
-      }
-      c.setAttribute("fetchpriority", "high");
-      if (!page.cover.alt) c.setAttribute("role", "presentation");
-      fig.append(c);
       hero.append(fig);
     }
     const id = node("div", "page-id");
     if (page.logo) {
       const mark = node("div", `page-mark${page.logo.symbol ? "" : " page-mark-wide"}`);
-      mark.append(img(page.logo.symbol ?? page.logo.src, ""));
+      mark.append(markImg(page.logo));
       mark.setAttribute("aria-hidden", "true");
       id.append(mark);
     }
@@ -811,11 +923,71 @@ function build(
     /* as above */
   }
 
+  // READY: the opening view drawn, its cover decoded and in its box.
+  //
+  // A TAKEN PICTURE IS PAINTED WHERE IT IS FIRST. Moved the moment it had
+  // decoded, it was first painted in the page's box, after this script,
+  // and the page's largest paint (LCP) waited for the script (a slow
+  // picture on a throttled phone: 50 ms later than the server's page). So
+  // it stays until the browser has reported it as a largest paint, in its
+  // own words (an LCP entry naming it), and is then moved in the same frame
+  // callback as `onReady`, so a host that swaps its page there shows no
+  // frame without a cover. A picture that is never the largest paint (a
+  // small cover beside a long greeting), or a browser that does not say,
+  // is moved a moment after it has decoded.
+  let gone = false;
+  let markReady: () => void = () => {};
+  const ready = new Promise<void>((r) => (markReady = r));
+  const frame = (f: () => void): void => {
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(f);
+    else setTimeout(f, 0);
+  };
+  const decoded: Promise<unknown> =
+    coverImg && typeof coverImg.decode === "function"
+      ? coverImg.decode().catch(() => undefined)
+      : Promise.resolve();
+  const paintedWhereItIs = (im: HTMLImageElement): Promise<void> =>
+    new Promise<void>((done) => {
+      let seen: PerformanceObserver | null = null;
+      const finish = (): void => {
+        seen?.disconnect();
+        done();
+      };
+      try {
+        seen = new PerformanceObserver((list) => {
+          if (list.getEntries().some((e) => (e as { element?: Element | null }).element === im)) finish();
+        });
+        seen.observe({ type: "largest-contentful-paint", buffered: true });
+        cleanups.push(() => seen?.disconnect());
+      } catch {
+        /* no LCP entries here: the moment after decoding below */
+      }
+      void decoded.then(() => setTimeout(finish, seen ? 250 : 0));
+    });
+  void (taken && coverImg ? paintedWhereItIs(coverImg) : decoded).then(() =>
+    frame(() => {
+      if (gone) return;
+      if (taken && coverFig) {
+        const parent = taken.node.parentNode;
+        if (parent) home = { parent, next: taken.node.nextSibling };
+        coverFig.append(taken.node);
+      }
+      try {
+        o.onReady?.();
+      } catch {
+        /* a host's listener is not the page's problem */
+      }
+      root.dispatchEvent(new CustomEvent(`${PREFIX}:ready`, { bubbles: true }));
+      markReady();
+    })
+  );
+
   return {
     handle: {
       get state() {
         return state;
       },
+      ready,
       newConversation() {
         controls?.newChat();
       },
@@ -825,9 +997,17 @@ function build(
         paintScheme();
       },
       destroy() {
+        gone = true;
         for (const c of cleanups.splice(0)) c();
         pass?.destroy();
         chat?.destroy();
+        // The host's picture goes back where it was.
+        if (taken && home) {
+          const { parent, next } = home;
+          if (next && next.parentNode === parent) parent.insertBefore(taken.node, next);
+          else parent.appendChild(taken.node);
+          home = null;
+        }
         root.remove();
       },
     },

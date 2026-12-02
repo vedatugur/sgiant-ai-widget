@@ -138,7 +138,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     clearDates: "清除日期",
     stayRequired: "请选择入住和退房日期。",
     stayPast: "入住日期不能早于今天。",
-    agesRequired: "请选择每位儿童的年龄。",
+    agesMissing: { other: "还有 {n} 位儿童的年龄未选择。" },
     adultsLabel: "成人",
     childrenLabel: "儿童",
     childAge: "儿童 {n}",

@@ -120,6 +120,9 @@ export interface AgesControl {
   /** Every age chosen, in order; null when one is missing. */
   ages(): number[] | null;
   count(): number;
+  /** The pickers still empty (3.6.1): only these are marked when the ages
+   *  are checked, and their number is said. */
+  empty(): HTMLSelectElement[];
   set(ages: number[]): void;
   focus(): void;
 }
@@ -159,7 +162,11 @@ export function buildAges(o: {
         sel.append(opt);
       }
       sel.value = kept[i] ?? "";
-      sel.addEventListener("change", () => (kept[i] = sel.value));
+      sel.addEventListener("change", () => {
+        kept[i] = sel.value;
+        // Chosen: this picker is no longer the one that is missing.
+        if (sel.value !== "") sel.removeAttribute("aria-invalid");
+      });
       cell.append(lab, sel);
       box.append(cell);
     }
@@ -189,7 +196,14 @@ export function buildAges(o: {
       kept.push(...ages.map(String));
       draw();
     },
-    focus: () => box.querySelector<HTMLSelectElement>("select")?.focus(),
+    empty: () =>
+      [...box.querySelectorAll<HTMLSelectElement>("select")].filter((x) => x.value === ""),
+    // The first one still to choose, else the first.
+    focus: () =>
+      (
+        [...box.querySelectorAll<HTMLSelectElement>("select")].find((x) => x.value === "") ??
+        box.querySelector<HTMLSelectElement>("select")
+      )?.focus(),
   };
 }
 
@@ -342,7 +356,11 @@ export function bookingExtras(
           const list = control.ages();
           return list ? list.join(", ") : control.count() ? "?" : "";
         },
-        check: () => (control.count() > 0 && control.ages() === null ? w.agesRequired : null),
+        check: () => {
+          const missing = control.count() > 0 ? control.empty().length : 0;
+          return missing ? plural(w.agesMissing, missing, lang) : null;
+        },
+        invalid: () => control.empty(),
         set: (v) => control.set(readAges(v)),
         focus: () => control.focus(),
         mount: (box) => {

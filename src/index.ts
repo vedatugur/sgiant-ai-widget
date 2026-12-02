@@ -24,6 +24,9 @@ export {
   type CardPrice,
   type CardStay,
 } from "./availability";
+// The cover's box, one contract for the page app's server and the page
+// (3.6.1): its numbers, its `sizes` and its CSS for the host's own markup.
+export { PAGE_HERO, PAGE_COVER_SIZES, pageCoverCss } from "./page-hero";
 export {
   readSitePage,
   type SitePage,

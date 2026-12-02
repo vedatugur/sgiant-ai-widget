@@ -234,7 +234,7 @@ test(
         return { from: f.querySelector(".${P}-dr-end .${P}-dr-v").textContent, nights: f.querySelector(".${P}-dr-nights").textContent,
           adults: f.querySelector("input[id$='-adults-n']").value, children: f.querySelector("input[id$='-children-n']").value,
           age: f.querySelector(".${P}-ages select").value, room: f.querySelector("select[id$='-room-type']").value }; })()`);
-      assert.deepEqual(f, { from: "12 Haz 2027 Cmt", nights: "4 gece", adults: "2", children: "1", age: "6", room: "Fark etmez" });
+      assert.deepEqual(f, { from: "12 Haz 2027, Cmt", nights: "4 gece", adults: "2", children: "1", age: "6", room: "Fark etmez" });
     }, BROWSER);
   }
 );
