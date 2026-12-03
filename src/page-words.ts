@@ -31,6 +31,8 @@ export interface PageWords {
   contactEmail: string;
   contactWebsite: string;
   contactMap: string;
+  /** Said before the business's hours to a screen reader only (3.7.0). */
+  contactHours: string;
   privacy: string;
   poweredBy: string;
   /** The page of a business whose assistant is switched off. */

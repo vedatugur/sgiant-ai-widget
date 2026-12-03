@@ -15,6 +15,26 @@
  * finds no hooks and runs exactly as before.
  */
 import type { SiteFormDef, SiteFormExtras } from "./site-form";
+import type { SitePageFormRefusal } from "./page-events";
+
+/**
+ * What became of a business's form, as the page hears it (3.7.0: the page
+ * tells its host, and follows its own state).
+ *
+ * `sent` is every answer the window treats as taken (its thanks is drawn):
+ * `id` is the submission's id when the server answered 201 with one, and
+ * null otherwise (the field no person sees, answered as taken, stores
+ * nothing). `answers` stay in the page: only what it chooses leaves it.
+ */
+export type PageFormEvent =
+  | { kind: "open"; def: SiteFormDef; refilled: boolean }
+  | {
+      kind: "sent";
+      def: SiteFormDef;
+      id: string | null;
+      answers: Readonly<Record<string, unknown>>;
+    }
+  | { kind: "refused"; def: SiteFormDef; reason: SitePageFormRefusal };
 
 /**
  * A business's form sent from a page, as the kept conversation holds it
@@ -107,7 +127,15 @@ export interface PageHooks {
   consentFor(consent: Readonly<Record<string, string>>): { text: string; language: string };
   /** Extra fields for a form's submission; `fresh` asks for a new pass. */
   submitBody(fresh: boolean): Promise<Record<string, unknown>>;
-  onForm(kind: "open" | "submitted"): void;
+  onForm(e: PageFormEvent): void;
+  /** The host's own fields for a form's submission (3.7.0), put first:
+   *  the window's own keys always win. */
+  submitExtras?(): Record<string, unknown>;
+  /** The host's own fields for a turn (3.7.0), put before the window's. */
+  turnExtras?(): Record<string, unknown>;
+  /** A visitor's message was accepted for sending (3.7.0); not one
+   *  restored from a kept conversation. */
+  onVisitorMessage?(): void;
   /** Said in a form's place when the server answers ALREADY_SENT: the
    *  visitor sent this same request before (3.6.4). */
   alreadySentText?: string;

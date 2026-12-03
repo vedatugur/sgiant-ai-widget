@@ -31,6 +31,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     contactEmail: "电子邮件",
     contactWebsite: "网站",
     contactMap: "路线",
+    contactHours: "营业时间",
     privacy: "隐私声明",
     poweredBy: "由 {brand} 提供支持",
     closedTitle: "助手暂时无法回复。",

@@ -168,6 +168,8 @@ ${pg} .${P}-page-link{display:inline-flex;align-items:center;gap:8px;min-height:
 ${pg} .${P}-page-link:hover{border-color:var(--pg-ink)}
 ${pg} .${P}-page-link svg{width:18px;height:18px;flex:0 0 auto;color:var(--pg-ink)}
 ${pg} .${P}-page-address{margin:0;color:var(--pg-muted);font-size:14px}
+/* When the business is open (3.7.0): a line under the address, drawn like it. */
+${pg} .${P}-page-hours{margin:0;color:var(--pg-muted);font-size:14px}
 /* The same links under a busy answer, and the reload under a failed pass. */
 ${chat} .${P}-error .${P}-page-contact{margin-top:10px}
 ${chat} .${P}-error .${P}-page-contact .${P}-page-h2{font-size:15px;font-weight:500;color:var(--pg-text)}
@@ -185,6 +187,8 @@ ${chat} .${P}-input:disabled{opacity:.6;cursor:not-allowed}
 /* The foot: the privacy notice, the platform's line. */
 ${pg} .${P}-page-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 14px;padding-block:2px max(8px,env(safe-area-inset-bottom));padding-inline:16px;font-size:12px;color:var(--pg-muted)}
 ${pg} .${P}-page-foot a{color:var(--pg-muted);text-decoration:underline;text-underline-offset:2px;display:inline-flex;align-items:center;min-height:32px}
+/* A host's own button in the foot (3.7.0, footLinks): drawn as the links beside it. */
+${pg} .${P}-page-foot-btn{appearance:none;margin:0;padding:0;border:0;background:none;font:inherit;color:var(--pg-muted);text-decoration:underline;text-underline-offset:2px;display:inline-flex;align-items:center;min-height:32px;cursor:pointer}
 ${pg}.${P}-page-kb .${P}-page-foot{display:none}
 
 /* The page of a business whose assistant is off. */

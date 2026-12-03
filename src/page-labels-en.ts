@@ -28,6 +28,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     contactEmail: "Email",
     contactWebsite: "Website",
     contactMap: "Directions",
+    contactHours: "Opening hours",
     privacy: "Privacy notice",
     poweredBy: "Powered by {brand}",
     closedTitle: "The assistant is not answering right now.",

@@ -127,6 +127,7 @@ import {
 } from "./site-chat";
 import { readSiteSettings, type SiteSettings } from "./site-chat";
 import { pageOf, type SentRecord } from "./page-hooks";
+import { refusalOfCode, submissionIdOf, type SitePageFormRefusal } from "./page-events";
 import {
   buildSiteForm,
   parseSiteFormDirective,
@@ -5146,7 +5147,7 @@ export function createAiChatWidget(
     if (page && openNow?.isConnected && prefillSiteForm(openNow, prefill)) {
       openNow.scrollIntoView?.({ block: "nearest" });
       openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
-      page.onForm("open");
+      page.onForm({ kind: "open", def, refilled: true });
       return "opened";
     }
     // On an assistant page: the consent sentence in the page's language, and
@@ -5191,6 +5192,8 @@ export function createAiChatWidget(
         sending: L("sending"),
         thanks: L("siteFormThanks"),
       },
+      // The window's own check held the form back (3.7.0: the page says so).
+      onHeld: (why) => page?.onForm({ kind: "refused", def, reason: why }),
       send: async (s): Promise<SiteFormOutcome> => {
         const post = async (fresh: boolean) =>
           fetch(sf.submitUrl, {
@@ -5198,6 +5201,8 @@ export function createAiChatWidget(
             headers: { "content-type": "application/json" },
             credentials: "omit",
             body: JSON.stringify({
+              // The host's own fields first (3.7.0): every key below wins.
+              ...(page?.submitExtras?.() ?? {}),
               siteKey: sf.siteKey,
               formId: def.id,
               // The conversation's id NOW: the server may have named a new
@@ -5218,12 +5223,22 @@ export function createAiChatWidget(
           thanks?: string | null;
           message?: string;
         };
-        let res = await post(false);
-        let body = (await res.json().catch(() => ({}))) as Said;
-        // A page's visitor pass refused: one new pass, and sent once more.
-        if (page && res.status === 400 && body.code === "VISITOR_PASS") {
-          res = await post(true);
+        const refused = (reason: SitePageFormRefusal): void =>
+          page?.onForm({ kind: "refused", def, reason });
+        let res: Response;
+        let body: Said;
+        try {
+          res = await post(false);
           body = (await res.json().catch(() => ({}))) as Said;
+          // A page's visitor pass refused: one new pass, and sent once more.
+          if (page && res.status === 400 && body.code === "VISITOR_PASS") {
+            res = await post(true);
+            body = (await res.json().catch(() => ({}))) as Said;
+          }
+        } catch (thrown) {
+          // No answer at all (the network): the form says it failed.
+          refused("error");
+          throw thrown;
         }
         // The same request again (3.6.4): on a page, the page's plain
         // sentence in the form's place, and nothing kept. Elsewhere it is
@@ -5236,7 +5251,7 @@ export function createAiChatWidget(
             : (page?.alreadySentText ?? null);
         if (said && body.code === "ALREADY_SENT") {
           openSiteForms.delete(def.id);
-          page?.onForm("submitted");
+          refused("already_sent");
           return { ok: true, thanks: said, plain: true };
         }
         if (res.ok || body.code === "ALREADY_SENT") {
@@ -5259,9 +5274,19 @@ export function createAiChatWidget(
             });
             saveState();
           }
-          page?.onForm("submitted");
+          if (body.code === "ALREADY_SENT") refused("already_sent");
+          else
+            page?.onForm({
+              kind: "sent",
+              def,
+              // Only a 201 with the submission's id is a request the
+              // business has: the hidden field's 200 carries none.
+              id: res.status === 201 ? submissionIdOf(body) : null,
+              answers: s.answers,
+            });
           return { ok: true, thanks: body.thanks ?? null };
         }
+        refused(refusalOfCode(body.code));
         if (body.code === "FIELDS") return { ok: false, problems: body.problems };
         // A booking request turned down for availability: the server's own
         // sentence, in the visitor's language (channel-calendar.yaml).
@@ -5288,7 +5313,7 @@ export function createAiChatWidget(
     log.appendChild(node);
     scrollDown(true);
     if (page) {
-      page.onForm("open");
+      page.onForm({ kind: "open", def, refilled: false });
       // On a page the form takes the visitor's attention: its first field
       // with a mouse; its title on a touch screen, where a focused field
       // would open the keyboard over the form before it was read.

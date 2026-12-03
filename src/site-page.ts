@@ -45,6 +45,9 @@ export interface SitePageContact {
   /** A street address, as text. */
   address?: string;
   mapsUrl?: string;
+  /** When the business is open (3.7.0): one line of plain text, already in
+   *  the page's language. Nothing compares it with the clock. */
+  hours?: string;
 }
 
 export interface SitePageLogo {
@@ -168,6 +171,9 @@ function readContact(v: unknown): SitePageContact {
   if (address) out.address = address;
   const maps = webAddress(v.mapsUrl);
   if (maps) out.mapsUrl = maps;
+  // One line: a line break the answer should not hold is a space here.
+  const hours = text(typeof v.hours === "string" ? v.hours.replace(/\s+/g, " ") : v.hours, 240);
+  if (hours) out.hours = hours;
   return out;
 }
 

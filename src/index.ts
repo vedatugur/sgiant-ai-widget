@@ -14,6 +14,14 @@ export {
   type SitePageHandle,
   type SitePageState,
 } from "./page-view";
+// What the page tells its host, for measurement (3.7.0): a closed union, and
+// every key each event may carry.
+export {
+  SITE_PAGE_EVENT_KEYS,
+  type SitePageEvent,
+  type SitePageFormKind,
+  type SitePageFormRefusal,
+} from "./page-events";
 // The availability card a hotel's page draws (3.6.0, sgiant-platform#725
 // stage D), read field by field as the page reads it: no room count survives.
 export {

@@ -29,6 +29,7 @@
 import { PREFIX } from "./prefix";
 import {
   CHECK_FRESH_MS,
+  daysBetween,
   formatAsOf,
   formatMoney,
   formatStay,
@@ -43,6 +44,7 @@ import { buildDateRange, type DateRangeControl } from "./date-range";
 import { buildAges, buildStepper } from "./booking-fields";
 import { plural, type BookingWords } from "./page-words";
 import { readItem, writeItem } from "./storage";
+import type { SitePageEvent } from "./page-events";
 
 export interface CardContext {
   api: string;
@@ -72,6 +74,11 @@ export interface CardContext {
   /** A card was read (3.6.3: the page learns from `isDemo` that it is a
    *  demo, for the booking request's sent summary). */
   onCard?(card: AvailabilityCard): void;
+  /** A card drawn live, again when its pending price came (3.7.0: the page
+   *  keeps the totals shown, for the request's value). */
+  onLive?(card: AvailabilityCard): void;
+  /** For the page's host (3.7.0): `check_availability` and `select_item`. */
+  onEvent?(e: SitePageEvent): void;
   now?(): Date;
 }
 
@@ -202,6 +209,22 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   let seq = 0;
   let titles = 0;
 
+  /** A live card with an answer, told to the page's host (3.7.0). */
+  const checked = (card: AvailabilityCard, origin: "assistant" | "visitor") => {
+    if (card.status !== "checked") return;
+    ctx.onEvent?.({
+      type: "check_availability",
+      origin,
+      leadTimeDays: Math.max(0, daysBetween(todayIn(card.timeZone, now()), card.stay.checkIn)),
+      nights: card.stay.nights,
+      adults: card.stay.adults,
+      children: card.stay.childrenAges.length,
+      anyAvailable: card.anyAvailable,
+      roomsAvailable: card.rooms.filter((r) => r.verdict === "available").length,
+      priceShown: card.rooms.some((r) => r.verdict === "available" && r.price !== null),
+    });
+  };
+
   const clear = () => {
     for (const r of ranges.splice(0)) r.destroy();
     root.replaceChildren();
@@ -282,6 +305,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     if (!fresh) return draw(card, "past");
     if (!replay) rememberCheck(ctx.memoryKey, card.id, now().getTime());
     draw(card, "live");
+    // Only a card this page load asked for is a check (never a kept one).
+    if (!replay) checked(card, "assistant");
     if (card.priceState === "pending") {
       // Once more after the server's wait, then whatever came is drawn.
       const t = window.setTimeout(async () => {
@@ -361,6 +386,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     ctx.onCard?.(card);
     rememberCheck(ctx.memoryKey, card.id, now().getTime(), replaces ?? undefined);
     draw(card, "live");
+    checked(card, "visitor");
     root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });
     root.scrollIntoView?.({ block: "nearest" });
     if (card.priceState === "pending") {
@@ -583,6 +609,13 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     };
     const request = async (b: HTMLButtonElement, room?: CardRoom) => {
       if (!card.bookingRequest) return;
+      if (room)
+        ctx.onEvent?.({
+          type: "select_item",
+          roomId: room.id,
+          roomName: room.name,
+          ...(room.price ? { price: room.price.total, currency: room.price.currency } : {}),
+        });
       b.disabled = true;
       msg.hidden = true;
       const out = await ctx.openForm(card.bookingRequest.formId, card.bookingRequest.prefill, room?.id);
@@ -593,6 +626,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       msg.hidden = false;
     };
 
+    if (mode === "live") ctx.onLive?.(card);
     if (mode === "past") {
       root.append(withIcon("avail-callout", ICON.history, w.pastBody));
       const again = btn(w.checkAgain, true);

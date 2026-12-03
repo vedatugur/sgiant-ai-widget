@@ -47,7 +47,8 @@
     "email": "merhaba@ornek-koy-otel.example",
     "website": "https://ornek-koy-otel.example",
     "address": "Örnek Koy, Örnek İlçe, Türkiye",
-    "mapsUrl": "https://maps.apple.com/?q=Ornek+Koy"
+    "mapsUrl": "https://maps.apple.com/?q=Ornek+Koy",
+    "hours": "Her gün 08:00-23:00"
   },
   "privacyUrl": "https://ornek-koy-otel.example/gizlilik",
   "forms": [],

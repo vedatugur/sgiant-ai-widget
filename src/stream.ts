@@ -507,6 +507,8 @@ export function createTurnStream(ctx: TurnStreamContext) {
       )
         nodes.push(n);
       drew = { nodes, entry };
+      // A visitor's message, on its way (3.7.0: the page counts it).
+      page?.onVisitorMessage?.();
     }
     // Remembered so a page load mid-turn can wait for the reply — see
     // `inflight`. A new conversation has no thread yet; its `threadId` frame
@@ -929,6 +931,8 @@ export function createTurnStream(ctx: TurnStreamContext) {
         // account's transcript with the old one's.
         signal: ends.signal,
         body: JSON.stringify({
+          // A page host's own fields first (3.7.0): every key below wins.
+          ...(page?.turnExtras?.() ?? {}),
           ...(opts.extraBody ?? {}),
           ...(picker ? { model: picker.value() } : {}),
           ...extra,

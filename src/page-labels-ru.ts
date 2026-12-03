@@ -33,6 +33,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     contactEmail: "Эл. почта",
     contactWebsite: "Сайт",
     contactMap: "Как добраться",
+    contactHours: "Часы работы",
     privacy: "Политика конфиденциальности",
     poweredBy: "Работает на {brand}",
     closedTitle: "Помощник сейчас не отвечает.",

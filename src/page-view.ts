@@ -34,11 +34,18 @@ import { injectPageStyles } from "./page-styles";
 import { PREFIX } from "./prefix";
 import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
-import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, stayOfAnswers } from "./availability";
+import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers } from "./availability";
 import { availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
 import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
-import { sentSiteForm } from "./site-form";
+import { sentSiteForm, type SiteFormDef } from "./site-form";
 import { PAGE_COVER_SIZES, pageSchemeKey } from "./page-hero";
+import {
+  hostExtras,
+  SUBMIT_KEYS,
+  TURN_KEYS,
+  type SitePageEvent,
+  type SitePageFormKind,
+} from "./page-events";
 
 /** What the visitor is seeing, for a page that wants to follow along. */
 export type SitePageState =
@@ -112,6 +119,32 @@ export interface SitePageOptions {
    * the container.
    */
   onReady?: () => void;
+  /**
+   * What happens on the page, for the host's measurement (3.7.0): see
+   * `SitePageEvent`. Called synchronously when each thing is known. Nothing
+   * the visitor typed is ever in an event. A handler that throws is ignored.
+   */
+  onEvent?: (e: SitePageEvent) => void;
+  /**
+   * The host's own fields for each form's submission (3.7.0), read at each
+   * send and merged into its body. A key the window sends itself (`siteKey`,
+   * `formId`, `threadId`, `answers`, `consent`, `consentText`, `website`,
+   * `language`, `visitorPass`) is never taken from here.
+   */
+  submitExtras?: () => Record<string, unknown>;
+  /**
+   * The host's own fields for each chat turn (3.7.0), read at each send and
+   * merged into its body. A key the window sends itself (`siteKey`,
+   * `language`, `threadId`, `content`, `visitorPass`, …) is never taken
+   * from here.
+   */
+  turnExtras?: () => Record<string, unknown>;
+  /**
+   * Up to two buttons in the page's foot, beside the privacy link and drawn
+   * like it (3.7.0): a host's "Cookie settings", say. The label is shown as
+   * given, in the page's language as the host chose it.
+   */
+  footLinks?: Array<{ label: string; onClick: () => void }>;
 }
 
 export interface SitePageHandle {
@@ -272,30 +305,35 @@ function outLink(a: HTMLAnchorElement, href: string): HTMLAnchorElement {
 
 /** The ways to reach the business, as links a thumb can hit. `direct`:
  *  only the ones that reach a person now (phone, WhatsApp, e-mail). */
+type ContactMethod = Extract<SitePageEvent, { type: "contact_click" }>["method"];
+
 function contactBlock(
   c: SitePageContact,
   w: ReturnType<typeof pagePack>["page"],
   heading?: string,
-  direct = false
+  direct = false,
+  /** A link was followed (3.7.0: the page tells its host). */
+  onClick?: (method: ContactMethod) => void
 ): HTMLElement | null {
   const items: HTMLElement[] = [];
-  const add = (href: string, label: string, icon: string, out: boolean) => {
+  const add = (href: string, label: string, icon: string, out: boolean, method: ContactMethod) => {
     const li = node("li");
     const a = node("a", "page-link");
     if (out) outLink(a, href);
     else a.href = href;
     a.innerHTML = icon;
     a.append(document.createTextNode(label));
+    if (onClick) a.addEventListener("click", () => onClick(method));
     li.append(a);
     items.push(li);
   };
-  if (c.phone) add(`tel:${c.phone.replace(/[^\d+]/g, "")}`, w.contactCall, ICON.phone, false);
-  if (c.whatsapp) add(c.whatsapp, w.contactWhatsapp, ICON.chat, true);
-  if (c.email) add(`mailto:${c.email}`, w.contactEmail, ICON.mail, false);
-  if (!direct && c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true);
-  if (!direct && c.website) add(c.website, w.contactWebsite, ICON.web, true);
+  if (c.phone) add(`tel:${c.phone.replace(/[^\d+]/g, "")}`, w.contactCall, ICON.phone, false, "phone");
+  if (c.whatsapp) add(c.whatsapp, w.contactWhatsapp, ICON.chat, true, "whatsapp");
+  if (c.email) add(`mailto:${c.email}`, w.contactEmail, ICON.mail, false, "email");
+  if (!direct && c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true, "maps");
+  if (!direct && c.website) add(c.website, w.contactWebsite, ICON.web, true, "website");
   if (direct && !items.length) return null;
-  if (!items.length && !c.address) return null;
+  if (!items.length && !c.address && !c.hours) return null;
   const box = node("section", "page-contact");
   const h = node("h2", "page-h2", heading ?? w.contactTitle);
   h.id = `${PREFIX}-pc-${Math.random().toString(36).slice(2, 8)}`;
@@ -307,6 +345,14 @@ function contactBlock(
     box.append(ul);
   }
   if (c.address && !direct) box.append(node("p", "page-address", c.address));
+  // WHEN IT IS OPEN (3.7.0), under the address and with the direct ways
+  // too (when to call). Said as written; a screen reader hears what it is
+  // first, as the eye sees from the line itself.
+  if (c.hours) {
+    const p = node("p", "page-hours");
+    p.append(node("span", "page-sr", `${w.contactHours}: `), document.createTextNode(c.hours));
+    box.append(p);
+  }
   return box;
 }
 
@@ -326,6 +372,17 @@ function build(
   const name = page.name || pack.window.unnamedAssistant;
   const cleanups: Array<() => void> = [];
   let state: SitePageState = page.state === "off" ? "off" : "ready";
+  /** Tell the host (3.7.0); its throw is never the page's. */
+  const emit = (e: SitePageEvent): void => {
+    if (o.preview || !o.onEvent) return;
+    try {
+      o.onEvent(e);
+    } catch {
+      /* a host's listener is not the page's problem */
+    }
+  };
+  const reached = (placement: "opening" | "error" | "closed") => (method: ContactMethod) =>
+    emit({ type: "contact_click", method, placement });
   const setState = (s: SitePageState): void => {
     if (s === state) return;
     state = s;
@@ -451,6 +508,11 @@ function build(
       a.textContent = l.name;
       if (l.code === page.language) a.setAttribute("aria-current", "true");
       if (o.preview) a.addEventListener("click", (e) => e.preventDefault());
+      // Before the browser leaves (3.7.0): a click's listeners run first.
+      else if (l.code !== page.language)
+        a.addEventListener("click", () =>
+          emit({ type: "language_switch", from: page.language, to: l.code })
+        );
       li.append(a);
       menu.append(li);
     }
@@ -507,6 +569,21 @@ function build(
     a.textContent = w.privacy;
     foot.append(a);
   }
+  // The host's own buttons (3.7.0), beside the privacy link and like it.
+  for (const f of (Array.isArray(o.footLinks) ? o.footLinks : []).slice(0, 2)) {
+    if (!f || typeof f.label !== "string" || !f.label.trim() || typeof f.onClick !== "function") continue;
+    const b = node("button", "page-foot-btn", f.label.trim().slice(0, 60));
+    b.type = "button";
+    b.addEventListener("click", () => {
+      if (o.preview) return;
+      try {
+        f.onClick();
+      } catch {
+        /* a host's button is not the page's problem */
+      }
+    });
+    foot.append(b);
+  }
   if (page.poweredBy) {
     const words = fill(w.poweredBy, { brand: BRAND });
     if (o.poweredByHref && /^https:\/\//.test(o.poweredByHref)) {
@@ -552,7 +629,7 @@ function build(
     big.setAttribute("aria-hidden", "true");
     id.append(big);
     card.append(id, node("h2", undefined, w.closedTitle));
-    const contacts = contactBlock(page.contact, w, fill(w.closedBody, { name }));
+    const contacts = contactBlock(page.contact, w, fill(w.closedBody, { name }), false, reached("closed"));
     if (contacts) card.append(contacts);
     closed.append(card);
     main.append(closed);
@@ -638,17 +715,18 @@ function build(
     // Under the greeting: the questions, the requests, the ways to reach it.
     const after = node("div", "page-after");
     const requests = node("div", "page-chips");
-    for (const f of page.forms.slice(0, 2)) {
+    page.forms.slice(0, 2).forEach((f, chipIndex) => {
       const chip = node("button", "page-chip page-chip-req");
       chip.type = "button";
       chip.innerHTML = ICON.form;
       chip.append(document.createTextNode(fill(w.leaveRequest, { form: f.name })));
-      chip.addEventListener("click", () =>
-        controls?.send(fill(w.leaveRequest, { form: f.name }))
-      );
+      chip.addEventListener("click", () => {
+        emit({ type: "suggestion_click", chipKind: "request", chipIndex });
+        controls?.send(fill(w.leaveRequest, { form: f.name }));
+      });
       requests.append(chip);
-    }
-    const contacts = contactBlock(page.contact, w);
+    });
+    const contacts = contactBlock(page.contact, w, undefined, false, reached("opening"));
 
     const placeOpening = (): void => {
       if (!controls) return;
@@ -674,6 +752,9 @@ function build(
     // A demo page (3.6.3): its answer says so, or a card it drew did. The
     // booking request's sent summary then says no one will be in touch.
     let demo = page.demo;
+    /** The totals live cards showed, by room type id (3.7.0): a request's
+     *  value is the total its room was shown with, or none. */
+    const shownTotals = new Map<string, { total: string; currency: string }>();
     const cardCtx: CardContext = {
       api,
       siteKey: page.siteKey,
@@ -703,6 +784,12 @@ function build(
       onCard: (card) => {
         if (card.isDemo) demo = true;
       },
+      onLive: (card) => {
+        for (const r of card.rooms)
+          if (r.verdict === "available" && r.price)
+            shownTotals.set(r.id, { total: r.price.total, currency: r.price.currency });
+      },
+      onEvent: emit,
     };
     const parts: Record<string, (host: HTMLElement, spec: unknown) => (() => void) | void> = {
       [AVAILABILITY_TAG]: availabilityPart(cardCtx),
@@ -746,8 +833,41 @@ function build(
     };
 
     const busyAfter = (card: HTMLElement): void => {
-      const c = contactBlock(page.contact, w, w.busyContact);
+      const c = contactBlock(page.contact, w, w.busyContact, false, reached("error"));
       if (c) card.append(c);
+    };
+
+    /** Visitor messages accepted in this page load (3.7.0). */
+    let messages = 0;
+    /** What a sent booking request may tell the host: numbers, and the
+     *  room by its id with the total it was shown at. Never a name, an
+     *  e-mail, a phone or a note. */
+    const sentFacts = (
+      def: SiteFormDef,
+      answers: Readonly<Record<string, unknown>>
+    ): { nights?: number; adults?: number; children?: number; roomId?: string; value?: string; currency?: string } => {
+      if (def.kind !== "booking_request") return {};
+      const out: { nights?: number; adults?: number; children?: number; roomId?: string; value?: string; currency?: string } = {};
+      const stay = stayOfAnswers(def.fields, answers);
+      if (stay) {
+        out.nights = daysBetween(stay.checkIn, stay.checkOut);
+        out.adults = stay.adults;
+      }
+      const kids = def.fields.find((f) => f.role === "children");
+      const n = kids ? Number(answers[kids.id]) : NaN;
+      if (Number.isInteger(n) && n >= 0) out.children = n;
+      else if (stay) out.children = stay.childrenAges.length;
+      const roomField = def.fields.find((f) => f.role === "room_type");
+      const ref = roomField ? roomRefOfAnswer(roomField, answers[roomField.id]) : null;
+      if (ref) {
+        out.roomId = ref;
+        const t = shownTotals.get(ref);
+        if (t) {
+          out.value = t.total;
+          out.currency = t.currency;
+        }
+      }
+      return out;
     };
 
     const hooks: PageHooks = {
@@ -788,7 +908,7 @@ function build(
           return;
         }
         if (code === "site_unavailable") {
-          const c = contactBlock(page.contact, w, fill(w.closedBody, { name }));
+          const c = contactBlock(page.contact, w, fill(w.closedBody, { name }), false, reached("error"));
           if (c) card.append(c);
           return;
         }
@@ -804,7 +924,7 @@ function build(
         if (code && DAILY_LIMIT.has(code)) {
           // Nothing to try again: the box is shut until the time said.
           card.querySelector(`.${PREFIX}-error-retry`)?.remove();
-          const c = contactBlock(page.contact, w, fill(w.closedBody, { name }), true);
+          const c = contactBlock(page.contact, w, fill(w.closedBody, { name }), true, reached("error"));
           if (c) card.append(c);
           lock(until);
           return;
@@ -823,7 +943,29 @@ function build(
         const p = await pass.get(fresh);
         return p ? { visitorPass: p } : {};
       },
-      onForm: (kind) => setState(kind === "open" ? "form" : "submitted"),
+      onForm(e) {
+        const formKind: SitePageFormKind = e.def.kind === "booking_request" ? "booking_request" : "general";
+        const form = { formId: e.def.id, formKind };
+        if (e.kind === "open") {
+          setState("form");
+          emit({ type: "form_open", ...form, formName: e.def.name, refilled: e.refilled });
+          return;
+        }
+        if (e.kind === "refused") {
+          // The same request again is thanked in the server's sentence, as
+          // before; the other refusals leave the form open.
+          if (e.reason === "already_sent") setState("submitted");
+          emit({ type: "form_refused", ...form, reason: e.reason });
+          return;
+        }
+        setState("submitted");
+        // The hidden field's 200 has no id: nothing reached the business.
+        if (!e.id) return;
+        emit({ type: "form_sent", submissionId: e.id, ...form, formName: e.def.name, ...sentFacts(e.def, e.answers) });
+      },
+      submitExtras: () => hostExtras(o.submitExtras, SUBMIT_KEYS),
+      turnExtras: () => hostExtras(o.turnExtras, TURN_KEYS),
+      onVisitorMessage: () => emit({ type: "chat_message", index: ++messages }),
       alreadySentText: pack.booking.alreadySent,
       // A sent form from a kept conversation (3.6.3): its thanks and, for a
       // booking request, what was asked, read field by field.
@@ -866,6 +1008,17 @@ function build(
       mount(c) {
         controls = c;
         panelEl = c.panel;
+        // A suggested question pressed (3.7.0). Caught on the way down: the
+        // window empties the row in the chip's own listener.
+        const onChip = (e: Event): void => {
+          const chip = (e.target as Element | null)?.closest?.(`.${PREFIX}-suggestion`);
+          if (!chip || chip.parentElement !== c.suggestionsEl) return;
+          if (!hooks.maySend()) return;
+          const chipIndex = [...c.suggestionsEl.querySelectorAll(`:scope > .${PREFIX}-suggestion`)].indexOf(chip);
+          emit({ type: "suggestion_click", chipKind: "suggestion", chipIndex });
+        };
+        c.suggestionsEl.addEventListener("click", onChip, true);
+        cleanups.push(() => c.suggestionsEl.removeEventListener("click", onChip, true));
         paintScheme();
         c.form.before(offline);
         c.form.before(held);

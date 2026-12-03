@@ -494,6 +494,9 @@ export function buildSiteForm(input: {
   words: SiteFormWords;
   send: (s: SiteFormSend) => Promise<SiteFormOutcome>;
   onClose: () => void;
+  /** The window's own check held the form back (3.7.0): a field, or the
+   *  consent box when every field was right. */
+  onHeld?: (why: "fields" | "consent") => void;
   /** What a page adds (none in a window on a website or in the app). */
   extras?: SiteFormExtras | null;
 }): HTMLElement {
@@ -814,18 +817,24 @@ export function buildSiteForm(input: {
     failed.textContent = w.failed;
     if (again) again.hidden = true;
     let held = false;
+    let fieldsHeld = false;
     const answers: Record<string, SiteFormValue> = {};
     for (const c of controls) {
       const v = c.read();
       const own = c.check?.(v) ?? null;
       const p = own ? { text: own } : checkValue(c.field, v);
       say(c, p);
-      if (p) held = true;
+      if (p) held = fieldsHeld = true;
       if (v !== undefined) answers[c.field.id] = v;
     }
     consentErr.hidden = consentBox.checked;
     if (!consentBox.checked) held = true;
     if (held) {
+      try {
+        input.onHeld?.(fieldsHeld ? "fields" : "consent");
+      } catch {
+        /* a listener is not the form's problem */
+      }
       focusFirst();
       return;
     }

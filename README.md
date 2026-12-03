@@ -601,6 +601,42 @@ const page = createSitePage({
   `form`, `submitted`, `limited` (busy or too fast; the contact links are
   added under the sentence; or the visitor's own daily limit, below),
   `offline`, `error`, `off`.
+- `onState("submitted")` is not a conversion: it is also said for a
+  repeat the server refused and for an answer to the field no person sees.
+  Measure with `onEvent` (3.7.0), below.
+- **What happened, for measurement** (3.7.0): `onEvent(e: SitePageEvent)`
+  is called synchronously when each thing is known. The union is closed
+  (`SITE_PAGE_EVENT_KEYS` lists every key of each type), and **no event
+  carries anything the visitor typed**: no question, name, e-mail, phone,
+  message or chip text. A handler that throws is ignored. Nothing is
+  emitted from `createSitePagePreview`.
+
+  | `type` | when | fields |
+  | --- | --- | --- |
+  | `chat_message` | a visitor's message accepted for sending in this page load (not one restored from a kept conversation) | `index` (from 1; 1 is the chat's start) |
+  | `check_availability` | a live availability card drawn with an answer (`status: "checked"`); never a kept card drawn again, a past one, or one that could not check | `origin` (`assistant`: from a reply; `visitor`: the page's own "other dates" or "check again"), `leadTimeDays` (whole days from the hotel's today to check-in), `nights`, `adults`, `children`, `anyAvailable`, `roomsAvailable`, `priceShown` |
+  | `select_item` | a room's request button on a card pressed | `roomId`, `roomName`, and `price`, `currency` when the card showed a total for that room |
+  | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card) |
+  | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room |
+  | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error` |
+  | `contact_click` | a contact link followed | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`), `placement` (`opening`, `error`, `closed`) |
+  | `language_switch` | a language in the menu chosen, before the browser leaves | `from`, `to` |
+  | `suggestion_click` | a suggested question or a "leave a request" chip pressed | `chipKind` (`suggestion` or `request`), `chipIndex` (from 0) |
+
+  The field no person sees is answered 200 with no id: nothing is emitted.
+- **The host's own fields** (3.7.0): `submitExtras: () => object` is read
+  at each form's send and merged into its body; `turnExtras: () => object`
+  at each chat turn, into the turn's body. A key the window sends itself
+  is never taken from them (a form's `siteKey`, `formId`, `threadId`,
+  `answers`, `consent`, `consentText`, `website`, `language`,
+  `visitorPass`; a turn's `siteKey`, `language`, `model`, `visitorPass`,
+  `pageContext`, `accountId`, `threadId`, `content`, `attachments`,
+  `parentId`, `regenerate`, `partsVersion`, `replaysQuestions`). A function
+  that throws or returns something other than an object adds nothing.
+- **The host's foot buttons** (3.7.0): `footLinks: [{ label, onClick }]`,
+  at most two, drawn in the page's foot beside the privacy link and like it
+  (`button.sgiant-aiw-page-foot-btn`, 32px high, reached by Tab). The label
+  is shown as given: pass it in the page's language.
 - **While the answer is coming** (3.6.2) a status line over the box says
   "Thinking…" until the first frame, and "Checking availability…" (in the
   page's language) when the stream sends `{type:"status",
@@ -624,6 +660,12 @@ const page = createSitePage({
   is not https is left out.
 - An answer with `state: "off"` draws the closed view: who the business is
   and how to reach it, and no box.
+- **When the business is open** (3.7.0): `contact.hours` (one line of
+  plain text, already in the page's language, at most 240 characters) is
+  drawn under the address in every contact block, as
+  `<p class="sgiant-aiw-page-hours"><span class="sgiant-aiw-page-sr">Opening
+  hours: </span>…</p>` (the label for a screen reader only, in the page's
+  language), styled as the address. A block with only the hours is drawn.
 - The page draws its own `header`, `main` and `footer`, sets `lang` and
   `dir` on its root and is laid out with logical properties, so a
   right-to-left language needs no change here. Give it a plain element at
@@ -958,6 +1000,29 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.7.0
+
+From 3.6.5. Nothing is removed and nothing a host does today changes;
+everything below is new and optional.
+
+- **The contact block says when the business is open**: `contact.hours` in
+  the page's answer (platform 508c5cc9) is read (`SitePageContact.hours`,
+  at most 240 characters, one line) and drawn under the address as
+  `p.sgiant-aiw-page-hours`, with a screen-reader label ("Çalışma
+  saatleri", "Opening hours", "Öffnungszeiten", "Часы работы", "营业时间";
+  page word `contactHours`). A host that draws the opening view on its
+  server should draw the same line after its address, styled as the
+  address (margin 0, the muted colour, 14px), so nothing moves at the
+  hand-over.
+- **`onEvent`**: what happened on the page, for measurement, as a closed
+  union `SitePageEvent` (exported, with `SitePageFormKind`,
+  `SitePageFormRefusal` and `SITE_PAGE_EVENT_KEYS`). `form_sent` is the
+  conversion: only a 201 with the submission's id. See "A business's own
+  assistant page".
+- **`submitExtras`** and **`turnExtras`**: the host's own fields on each
+  form submission and each chat turn; the window's own keys always win.
+- **`footLinks`**: up to two buttons of the host's in the page's foot.
 
 ## Upgrading to 3.6.5
 

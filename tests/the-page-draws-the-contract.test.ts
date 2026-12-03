@@ -32,7 +32,7 @@ test("the example carries the very bytes the tests read", () => {
       readFileSync(join(import.meta.dirname, "..", "examples", "page-fixtures", f)),
       f
     );
-  assert.match(readFileSync(join(FIX, "README.md"), "utf8"), /ef411b29/);
+  assert.match(readFileSync(join(FIX, "README.md"), "utf8"), /508c5cc9/);
 });
 
 test("the open page: every field the page draws", () => {
@@ -53,7 +53,8 @@ test("the open page: every field the page draws", () => {
   assert.ok(p.logo?.srcDark && p.logo.symbol);
   assert.equal(p.cover?.srcset.split(",").length, 3);
   assert.equal(p.cover?.width, 1920);
-  assert.deepEqual(Object.keys(p.contact).sort(), ["address", "email", "mapsUrl", "phone", "website", "whatsapp"]);
+  assert.deepEqual(Object.keys(p.contact).sort(), ["address", "email", "hours", "mapsUrl", "phone", "website", "whatsapp"]);
+  assert.equal(p.contact.hours, "Her gün 08:00-23:00");
   assert.deepEqual(p.forms.map((f) => f.name), ["Rezervasyon talebi", "Transfer talebi"]);
   assert.equal(p.privacyUrl, "https://ornek-koy-otel.example/gizlilik");
   assert.deepEqual(p.visitorPass, { required: true });
@@ -69,6 +70,8 @@ test("the same page in German says so, and keeps its default", () => {
   assert.equal(p.defaultLanguage, "tr");
   assert.match(p.greeting!, /^Hallo!/);
   assert.equal(pagePack(p.language).code, "de");
+  // The hours come already in the page's language (3.7.0).
+  assert.equal(p.contact.hours, "Täglich 08:00-23:00");
 });
 
 test("off is drawn too: who it is and how to reach it, and nothing to ask", () => {
@@ -80,6 +83,20 @@ test("off is drawn too: who it is and how to reach it, and nothing to ask", () =
   assert.equal(p.cover, null);
   assert.ok(p.logo);
   assert.ok(p.contact.phone);
+  assert.equal(p.contact.hours, "Her gün 08:00-23:00");
+});
+
+test("the hours (3.7.0): one line, at most 240 characters, and absent when not a text", () => {
+  const v1 = fixture("site-page.v1.json") as Record<string, any>;
+  const read = (hours: unknown) =>
+    readSitePage({ ...v1, contact: { ...v1.contact, hours } }, API)!.contact.hours;
+  assert.equal(read("Hafta içi 09:00-18:00\nCumartesi 10:00-14:00"), "Hafta içi 09:00-18:00 Cumartesi 10:00-14:00");
+  assert.equal(read("x".repeat(300))!.length, 240);
+  assert.equal(read("   "), undefined);
+  assert.equal(read(42), undefined);
+  assert.equal(read(undefined), undefined);
+  const { hours: _drop, ...rest } = v1.contact;
+  assert.equal("hours" in readSitePage({ ...v1, contact: rest }, API)!.contact, false);
 });
 
 test("closed on failure: a former address, another version, no key", () => {

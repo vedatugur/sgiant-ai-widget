@@ -31,6 +31,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     contactEmail: "E-Mail",
     contactWebsite: "Website",
     contactMap: "Anfahrt",
+    contactHours: "Öffnungszeiten",
     privacy: "Datenschutzhinweis",
     poweredBy: "Bereitgestellt von {brand}",
     closedTitle: "Der Assistent antwortet gerade nicht.",

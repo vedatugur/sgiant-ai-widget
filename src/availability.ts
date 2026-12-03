@@ -481,3 +481,13 @@ export function roomOptionFor(field: RoleField, roomId: string): string | undefi
   const at = field.optionRefs?.indexOf(roomId) ?? -1;
   return at >= 0 ? field.options?.[at] : undefined;
 }
+
+/** The room type id a room field's answer names (3.7.0), or null for none
+ *  or "no preference". The answer is the option's value, or as shown. */
+export function roomRefOfAnswer(field: RoleField, answer: unknown): string | null {
+  if (typeof answer !== "string" || !answer || !field.optionRefs) return null;
+  let at = field.optionValues?.indexOf(answer) ?? -1;
+  if (at < 0) at = field.options?.indexOf(answer) ?? -1;
+  const ref = at >= 0 ? field.optionRefs[at] : undefined;
+  return ref ? ref : null;
+}
