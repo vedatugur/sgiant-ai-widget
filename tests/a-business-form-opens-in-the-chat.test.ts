@@ -27,7 +27,7 @@ test("the form's words, as approved, in both languages", () => {
   assert.deepEqual(pick(WIDGET_LABELS_TR), {
     siteFormOptional: "(isteğe bağlı)",
     siteFormPrefilled: "Sohbetinizden dolduruldu; değiştirebilirsiniz.",
-    siteFormSend: "Gönder",
+    siteFormSend: "Talebi gönder",
     siteFormNotNow: "Şimdi değil",
     siteFormPrivacy: "Gizlilik metni",
     siteFormRequired: "Bu alanı doldurun.",
@@ -47,7 +47,7 @@ test("the form's words, as approved, in both languages", () => {
   assert.deepEqual(pick(WIDGET_LABELS), {
     siteFormOptional: "(optional)",
     siteFormPrefilled: "Filled in from your chat; you can change it.",
-    siteFormSend: "Send",
+    siteFormSend: "Send request",
     siteFormNotNow: "Not now",
     siteFormPrivacy: "Privacy notice",
     siteFormRequired: "Please fill in this field.",

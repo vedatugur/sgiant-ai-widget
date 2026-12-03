@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
+import { serverReply } from "../examples/page-mock.mjs";
 
 /**
  * 3.6.4: WHAT IS TYPED IN THE PAGE'S BOX IS SENT WHOLE.
@@ -23,9 +24,13 @@ const Q1 = "18-21 Haziran için 2 yetişkin ve 7 yaşında bir çocuk, oda var m
 const Q2 = "Temmuzda 17-20 arası 2 yetişkin için yer var mı?";
 
 /** The page with a stand-in api; `ssr`: a server-drawn box outside the
- *  container, focused, holding `ssr` already. Mounting is left to `go`. */
-const prepare = (page: Page, o: { ssr?: boolean } = {}) =>
-  page.evaluate(`(${(v1: string, o: Record<string, any>, thread: string) => {
+ *  container, focused. `host`: as the page app does it (3.6.5), the page is
+ *  hidden until `onReady`, which shows it and hides the server's page (the
+ *  box stays in the document, out of sight), with no focus moved by the
+ *  host. Mounting is left to `go`. Replies are shaped as the real server
+ *  shapes them (`serverReply`). */
+const prepare = (page: Page, o: { ssr?: boolean; host?: boolean } = {}) =>
+  page.evaluate(`(() => { window.__serverReply = ${serverReply}; return (${(v1: string, o: Record<string, any>, thread: string) => {
     const w = window as any;
     w.__sent = [];
     let n = 0;
@@ -38,8 +43,11 @@ const prepare = (page: Page, o: { ssr?: boolean } = {}) =>
       if (url.includes("/site-forms")) return json({ privacyUrl: "https://x.example/p", language: "tr", consent: { tr: "x", en: "x" }, forms: [] });
       const body = init?.body ? JSON.parse(init.body) : {};
       w.__sent.push(body.content);
+      const reply = w.__serverReply("Tamam.", []);
       return new Response(
-        [{ type: "thread", threadId: thread }, { type: "text", d: "Tamam." }, { type: "done" }].map((f) => JSON.stringify(f) + "\n").join("")
+        [{ type: "thread", threadId: thread }, { type: "text", d: reply.words }, ...(reply.tail ? [{ type: "assistant_delta", text: reply.tail }] : []), { type: "done" }]
+          .map((f) => JSON.stringify(f) + "\n")
+          .join("")
       );
     };
     document.body.style.margin = "0";
@@ -52,7 +60,7 @@ const prepare = (page: Page, o: { ssr?: boolean } = {}) =>
     }
     const box = document.createElement("div");
     box.id = "root";
-    box.style.cssText = "height:100vh";
+    box.style.cssText = o.host ? "height:100vh;display:none" : "height:100vh";
     document.body.append(box);
     w.__go = () => {
       w.__states = [];
@@ -63,12 +71,16 @@ const prepare = (page: Page, o: { ssr?: boolean } = {}) =>
         onState: (s: string) => w.__states.push(s),
         onReady: () => {
           w.__ready = true;
-          document.querySelector("[data-sgiant-aiw-box]")?.remove();
+          const ssr = document.querySelector<HTMLElement>("[data-sgiant-aiw-box]");
+          if (o.host) {
+            box.style.display = "";
+            if (ssr) ssr.style.display = "none";
+          } else ssr?.remove();
         },
       });
     };
     return true;
-  }})(${JSON.stringify(V1)}, ${JSON.stringify(o)}, ${JSON.stringify(THREAD)})`);
+  }})(${JSON.stringify(V1)}, ${JSON.stringify(o)}, ${JSON.stringify(THREAD)}); })()`);
 
 const until = (page: Page, cond: string, ms = 5000) =>
   page.evaluate<boolean>(`(async () => {
@@ -168,6 +180,29 @@ test(
       assert.ok(await until(page, "window.__ready === true"));
       assert.equal(await box(page), Q1, "the page's box holds all of it");
       assert.equal(await page.evaluate(`document.activeElement === document.querySelector(".${P}-input")`), true, "and has the focus");
+      const r = await sendAndRead(page);
+      assert.equal(r.sent, Q1);
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: a page hidden until the hand-over, as the page app has it, takes the focus after onReady, so typing goes on with no letter lost and no help from the host (3.6.5)",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([1280, 800]);
+      await prepare(page, { ssr: true, host: true });
+      await page.type("18-21 Haziran ");
+      await page.evaluate("window.__go()");
+      // The page is built hidden: letters still go into the server's box.
+      await page.type("için 2 yetişkin ");
+      assert.ok(await until(page, "window.__ready === true"));
+      // The hand-over is done: the server's box is out of sight, and the
+      // next letters must reach the page's box.
+      await page.type("ve 7 yaşında bir çocuk, oda var mı?");
+      assert.equal(await page.evaluate(`document.activeElement === document.querySelector(".${P}-input")`), true, "the page's box has the focus");
+      assert.equal(await box(page), Q1, "every letter in the page's box");
       const r = await sendAndRead(page);
       assert.equal(r.sent, Q1);
     }, BROWSER);

@@ -37,7 +37,7 @@ export const WIDGET_LABELS_TR: WidgetLabels = {
   // their site. Words 35–46 and 29 as approved by the owner on 29 Oct 2026.
   siteFormOptional: "(isteğe bağlı)",
   siteFormPrefilled: "Sohbetinizden dolduruldu; değiştirebilirsiniz.",
-  siteFormSend: "Gönder",
+  siteFormSend: "Talebi gönder",
   siteFormNotNow: "Şimdi değil",
   siteFormPrivacy: "Gizlilik metni",
   siteFormRequired: "Bu alanı doldurun.",

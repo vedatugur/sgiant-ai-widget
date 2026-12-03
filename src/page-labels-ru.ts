@@ -55,7 +55,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     savedNotice: "Этот разговор сохраняется, и компания может его прочитать.",
     siteFormOptional: "(необязательно)",
     siteFormPrefilled: "Заполнено на основе вашего чата; можно изменить.",
-    siteFormSend: "Отправить",
+    siteFormSend: "Отправить заявку",
     siteFormNotNow: "Не сейчас",
     siteFormPrivacy: "Политика конфиденциальности",
     siteFormRequired: "Заполните это поле.",

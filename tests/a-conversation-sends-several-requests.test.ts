@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PAGE_LANGUAGE_PACKS } from "../dist/page-labels.js";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
+import { alreadySent, serverReply } from "../examples/page-mock.mjs";
 
 /**
  * 3.6.4: A CONVERSATION MAY SEND SEVERAL REQUESTS (the owner's rule). Other
@@ -67,17 +68,24 @@ const FORMS = {
 
 /**
  * The page with a stand-in api that keeps its state in sessionStorage, so a
- * reload talks to the same "server". Chat turn n answers `replies[n]` with
- * a card; `submits`: the submit's answers in turn; `expireAfter`: passes
- * older than that many chat turns are refused once (`visitor_pass_required`).
+ * reload talks to the same "server". Chat turn n answers `replies[n]`: what
+ * the model said (`say`, any directive it wrote included) and the turn's
+ * cards, shaped as the real server shapes them (`serverReply`, 3.6.5: the
+ * model's directives out, the cards after the words). A submit is answered
+ * as the real server does (`alreadySent`: the same request twice is 409
+ * ALREADY_SENT with its sentence), or by `submits` in turn when given;
+ * `expireAfter`: passes older than that many chat turns are refused once
+ * (`visitor_pass_required`).
  */
+type Reply = { say: string; cards?: string[] };
 const THREAD2 = "22222222-3333-4444-8555-666666666666";
-const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: number; body: unknown }>; expireAfter?: number; switchAt?: number } = {}) =>
-  page.evaluate(`(${async (v1: string, o: Record<string, any>, forms: unknown, cards: Record<string, unknown>, thread: string) => {
+const mount = (page: Page, o: { replies?: Reply[]; submits?: Array<{ status: number; body: unknown }>; expireAfter?: number; switchAt?: number } = {}) =>
+  page.evaluate(`(() => { window.__serverReply = ${serverReply}; window.__alreadySent = ${alreadySent}; return (${async (v1: string, o: Record<string, any>, forms: unknown, cards: Record<string, unknown>, thread: string) => {
     const w = window as any;
-    const db = JSON.parse(sessionStorage.getItem("__db") ?? '{"chats":[],"submits":[],"passes":0}');
+    const db = JSON.parse(sessionStorage.getItem("__db") ?? '{"chats":[],"submits":[],"passes":0,"seen":[]}');
     const save = () => sessionStorage.setItem("__db", JSON.stringify(db));
     w.__db = db;
+    db.seen ??= [];
     const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
     w.fetch = async (input: any, init?: any) => {
       const url = String(typeof input === "string" ? input : input.url).replace("https://api.example", "");
@@ -96,8 +104,11 @@ const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: nu
       if (url.includes("/site-forms/submit")) {
         db.submits.push(body);
         save();
-        const s = (o.submits ?? [])[db.submits.length - 1] ?? { status: 201, body: { ok: true, thanks: null } };
-        return json(s.body, s.status);
+        const canned = (o.submits ?? [])[db.submits.length - 1];
+        if (canned) return json(canned.body, canned.status);
+        const again = (window as any).__alreadySent(db.seen, body);
+        save();
+        return again ? json(again, 409) : json({ ok: true, thanks: null }, 201);
       }
       if (url.includes("/site-forms")) return json(forms);
       // The chat. A pass from before `expireAfter` turns is refused once.
@@ -105,9 +116,16 @@ const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: nu
       const refuse = o.expireAfter !== undefined && turn >= o.expireAfter && body.visitorPass === "pass-1";
       db.chats.push({ threadId: body.threadId ?? null, pass: body.visitorPass, refused: refuse });
       save();
+      const said = (o.replies ?? [])[turn] ?? { say: "Tamam." };
+      const reply = (window as any).__serverReply(said.say, said.cards ?? []);
       const frames = refuse
         ? [{ type: "error", code: "visitor_pass_required", retry: true, message: "Yeniden doğrulayın." }]
-        : [{ type: "thread", threadId: o.switchAt !== undefined && turn >= o.switchAt ? o.thread2 : thread }, { type: "text", d: (o.replies ?? [])[turn] ?? "Tamam." }, { type: "done" }];
+        : [
+            { type: "thread", threadId: o.switchAt !== undefined && turn >= o.switchAt ? o.thread2 : thread },
+            { type: "text", d: reply.words },
+            ...(reply.tail ? [{ type: "assistant_delta", text: reply.tail }] : []),
+            { type: "done" },
+          ];
       return new Response(frames.map((f) => JSON.stringify(f) + "\n").join(""));
     };
     const box = document.createElement("div");
@@ -122,7 +140,7 @@ const mount = (page: Page, o: { replies?: string[]; submits?: Array<{ status: nu
       onState: (s: string) => w.__states.push(s),
     });
     return Boolean(w.__page);
-  }})(${JSON.stringify(V1)}, ${JSON.stringify({ ...o, thread2: THREAD2 })}, ${JSON.stringify(FORMS)}, ${JSON.stringify(CARDS)}, ${JSON.stringify(THREAD)})`);
+  }})(${JSON.stringify(V1)}, ${JSON.stringify({ ...o, thread2: THREAD2 })}, ${JSON.stringify(FORMS)}, ${JSON.stringify(CARDS)}, ${JSON.stringify(THREAD)}); })()`);
 
 const until = (page: Page, cond: string, ms = 5000) =>
   page.evaluate<boolean>(`(async () => {
@@ -167,7 +185,9 @@ test(
     await withBrowser(async (page) => {
       for (const view of [[375, 812], [1280, 800]] as const) {
         await page.open(view, { mobile: view[0] < 600 });
-        const replies = [`Haziran'a baktım.\n\n[[availability:{"id":"${A1}"}]]`, `Temmuz'a baktım.\n\n[[availability:{"id":"${A2}"}]]`];
+        // The model writes a card directive of its own in the first reply
+        // (the July one): the server takes it out; only the turn's card is sent.
+        const replies: Reply[] = [{ say: `Haziran'a baktım.\n\n[[availability:{"id":"${A2}"}]]`, cards: [A1] }, { say: "Temmuz'a baktım.", cards: [A2] }];
         await mount(page, { replies });
         await ask(page, "12-15 Haziran?");
         await requestFrom(page, 0, "Ayşe");
@@ -202,13 +222,41 @@ test(
 );
 
 test(
+  "in a browser: the same request twice is refused by the server in its own sentence; other dates are taken (3.6.5, the server's rule in the stand-in)",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([1280, 800]);
+      await mount(page, { replies: [{ say: "Haziran'a baktım.", cards: [A1] }, { say: "Temmuz'a baktım.", cards: [A2] }] });
+      await ask(page, "12-15 Haziran?");
+      await requestFrom(page, 0, "Deneme");
+      // The same card, the same room, the same dates: the same request.
+      await requestFrom(page, 0, "Deneme");
+      await ask(page, "17-20 Temmuz?");
+      await requestFrom(page, 1, "Deneme");
+      const submits = await page.evaluate<any[]>("window.__db.submits");
+      assert.equal(submits.length, 3, "all three reached the server");
+      assert.equal(submits[0].language, "tr");
+      const said = (await confirmations(page)).map((t) => t.trim());
+      assert.equal(said.length, 3);
+      assert.match(said[0], /Deniz manzaralı oda/, "the first is thanked");
+      assert.equal(said[1], "Bu rezervasyon talebini zaten gönderdiniz. Otel size dönüş yapacak.", "the server's sentence, not the page's");
+      assert.match(said[2], /Aile odası/, "other dates are a new request");
+      assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-br-sent").length`), 2);
+      const stored = JSON.parse(await page.evaluate<string>(`sessionStorage.getItem(${JSON.stringify(STORE)})`));
+      assert.equal(stored.messages.filter((m: any) => m.sent).length, 2, "the refused one keeps no record");
+    }, BROWSER);
+  }
+);
+
+test(
   "in a browser: the server's ALREADY_SENT is said plainly in the form's place, and nothing is kept",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
       await page.open([1280, 800]);
       await mount(page, {
-        replies: [`Baktım.\n\n[[availability:{"id":"${A1}"}]]`],
+        replies: [{ say: "Baktım.", cards: [A1] }],
         submits: [{ status: 409, body: { error: "already sent", code: "ALREADY_SENT" } }],
       });
       await ask(page, "12-15 Haziran?");
@@ -230,7 +278,7 @@ test(
   async () => {
     await withBrowser(async (page) => {
       await page.open([1280, 800]);
-      const replies = [`Baktım.\n\n[[availability:{"id":"${A1}"}]]`, "Tamam.", "Tamam."];
+      const replies: Reply[] = [{ say: "Baktım.", cards: [A1] }, { say: "Tamam." }, { say: "Tamam." }];
       await mount(page, { replies, expireAfter: 1 });
       await ask(page, "12-15 Haziran?");
       // The second turn's pass is refused once: a new pass, sent again.
@@ -260,7 +308,7 @@ test(
       await page.open([1280, 800]);
       const message = "Bu talebi zaten gönderdiniz. Size dönüş yapılacak.";
       await mount(page, {
-        replies: [`Baktım.\n\n[[availability:{"id":"${A1}"}]]`],
+        replies: [{ say: "Baktım.", cards: [A1] }],
         submits: [{ status: 409, body: { code: "ALREADY_SENT", message } }],
       });
       await ask(page, "12-15 Haziran?");
@@ -276,7 +324,7 @@ test(
   async () => {
     await withBrowser(async (page) => {
       await page.open([1280, 800]);
-      const replies = [`Baktım.\n\n[[availability:{"id":"${A1}"}]]`, "Tamam.", "Tamam."];
+      const replies: Reply[] = [{ say: "Baktım.", cards: [A1] }, { say: "Tamam." }, { say: "Tamam." }];
       await mount(page, { replies, switchAt: 1 });
       await ask(page, "12-15 Haziran?");
       // The server starts a new thread on the second turn (a 30-minute gap).

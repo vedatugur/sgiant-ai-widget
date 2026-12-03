@@ -70,7 +70,7 @@ export const WIDGET_LABELS = {
   // their site. Words 35–46 and 29 as approved by the owner on 29 Oct 2026.
   siteFormOptional: "(optional)",
   siteFormPrefilled: "Filled in from your chat; you can change it.",
-  siteFormSend: "Send",
+  siteFormSend: "Send request",
   siteFormNotNow: "Not now",
   siteFormPrivacy: "Privacy notice",
   siteFormRequired: "Please fill in this field.",

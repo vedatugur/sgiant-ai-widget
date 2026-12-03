@@ -710,7 +710,10 @@ switched off has no cover and takes nothing.
 **Optionally, hand the box over too** (3.6.4) with `adopt: { box }`: a
 server-drawn question box a visitor can type in before the page takes
 over. Its text is carried into the page's box when the page is built and
-again at the hand-over, so nothing typed in between is lost.
+again at the hand-over, so nothing typed in between is lost. Since 3.6.5
+the page's box takes the focus (when the server's box had it) right after
+`onReady` returns, so a host that shows the page and hides its own there
+needs to move no focus itself.
 
 **3. Swap on `ready`.** `onReady()` is called once, when the opening view is
 drawn and its cover is decoded and in its box, in the same frame callback as
@@ -955,6 +958,33 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.6.5
+
+From 3.6.4. Nothing is removed and no option changes.
+
+- **A booking request's Send is never under the question box.** On a
+  page, when the box below the conversation grows (a second line, a
+  third), the conversation keeps its lower edge instead of its top, so
+  what sat just above the box stays in view. Pressing Send with a field
+  left empty brings the first field in error, with its message, into
+  view, and Send with it when both fit. Whatever the browser or the page
+  scrolls to (a focused field, a button, an error) stops 24 pixels above
+  the box (`scroll-padding` on the conversation). The same holds for an
+  availability card's own "Try other dates" form.
+- **Changed window word** (same key, new text): `siteFormSend`, the send
+  button of every form a business draws in the chat (the booking request,
+  a transfer request, any other), so it no longer reads like the question
+  box's Send: tr "Talebi gönder", en "Send request", de "Anfrage senden",
+  ru "Отправить заявку", zh "提交请求". The question box keeps "Send". A
+  host that passes its own `siteFormSend` keeps its own.
+- **The focus at the hand-over** (`adopt.box`): the page's box takes the
+  focus after `onReady` returns, not before it. A host that shows the page
+  in `onReady` and moved the focus there itself can stop doing so;
+  keeping it does no harm.
+- The opening view under a cover: the description and the "demo" note
+  start at the business's row's edge, at phone width (no inset) as wide
+  (16px).
 
 ## Upgrading to 3.6.4
 

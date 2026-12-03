@@ -1050,18 +1050,38 @@ function build(
           "textarea[data-sgiant-aiw-box], input[data-sgiant-aiw-box]"
         ) ??
         null);
-  const carryBox = (): void => {
+  // Read and given in two steps (3.6.5): at the hand-over what the server's
+  // box holds, and whether it has the focus, is read BEFORE `onReady`, and
+  // given to the page's box AFTER it. A host shows this page in `onReady`
+  // (until then it may be hidden, where nothing can take the focus) and
+  // hides its own there (which drops the focus its box had on <body>).
+  // Given before, the focus was lost and the next letter typed went
+  // nowhere; the page app worked around it by moving the focus itself.
+  // What was carried last: a page box still holding just that was not typed
+  // in since, so it takes what the server's box holds now (a page built
+  // hidden leaves the focus, and the typing, in the server's box).
+  let carried: string | null = null;
+  const readBox = (): (() => void) => {
     const c = controls as PageControls | null;
-    if (!serverBox || !c) return;
+    if (!serverBox || !c) return () => {};
     const typed = serverBox.value;
     const hadFocus = serverBox.ownerDocument?.activeElement === serverBox;
-    if (typed.trim() && !c.input.value.trim()) {
-      c.setDraft(typed);
-      const end = c.input.value.length;
-      c.input.setSelectionRange?.(end, end);
-    }
-    if (hadFocus) c.input.focus({ preventScroll: true });
+    return () => {
+      const mine = c.input.value;
+      if (typed.trim() && typed !== mine && (!mine.trim() || mine === carried)) {
+        c.setDraft(typed);
+        carried = c.input.value;
+        const end = c.input.value.length;
+        c.input.setSelectionRange?.(end, end);
+      }
+      if (hadFocus) {
+        c.input.focus({ preventScroll: true });
+        const end = c.input.value.length;
+        c.input.setSelectionRange?.(end, end);
+      }
+    };
   };
+  const carryBox = (): void => readBox()();
   // Now, too: the page's box took the focus as it was built (a mouse), so
   // what is typed from here on goes into it, and it must start with what
   // was typed before. At the hand-over, again, for a box that stayed empty.
@@ -1102,12 +1122,13 @@ function build(
         if (parent) home = { parent, next: taken.node.nextSibling };
         coverFig.append(taken.node);
       }
-      carryBox();
+      const give = readBox();
       try {
         o.onReady?.();
       } catch {
         /* a host's listener is not the page's problem */
       }
+      give();
       root.dispatchEvent(new CustomEvent(`${PREFIX}:ready`, { bubbles: true }));
       markReady();
     })

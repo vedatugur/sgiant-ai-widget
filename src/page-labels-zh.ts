@@ -51,7 +51,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     savedNotice: "此对话会被保存，商家可以查看。",
     siteFormOptional: "（选填）",
     siteFormPrefilled: "已根据您的聊天内容填写，可以修改。",
-    siteFormSend: "发送",
+    siteFormSend: "提交请求",
     siteFormNotNow: "暂不",
     siteFormPrivacy: "隐私声明",
     siteFormRequired: "请填写此项。",

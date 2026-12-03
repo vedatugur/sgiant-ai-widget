@@ -6,6 +6,7 @@ import { parseAnyDirective, parseJsonDirective, stripAllDirectives } from "../di
 import { sentFacts, readSentFacts } from "../dist/booking-fields.js";
 import { PAGE_LANGUAGE_PACKS } from "../dist/page-labels.js";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
+import { serverReply } from "../examples/page-mock.mjs";
 
 /**
  * 3.6.3: WHAT A RELOAD OF demo.ayca.page LOST, AND A BRACKET TOO MANY.
@@ -154,15 +155,22 @@ const kept = (page: Page) =>
   page.evaluate<{ threadId: string; messages: Array<{ role: string; content: string; sent?: any }> }>(`JSON.parse(sessionStorage.getItem(${JSON.stringify(STORE)}))`);
 
 const WORDS = "I checked both stays. The first has room; the second is full.";
-/** What the server sends since 2026-12-02: the words, then the cards. */
-const serverTurn = (ids: string[], tail: Frame[] = []): Frame[] => [
-  { type: "thread", threadId: THREAD },
-  { wait: 80 },
-  ...WORDS.split(/(?<= )/).flatMap((d) => [{ type: "text", d }, { wait: 15 }]),
-  { type: "assistant_delta", text: "\n\n" + ids.map((id) => `[[availability:{"id":"${id}"}]]`).join("\n\n") },
-  ...tail,
-  { type: "done" },
-];
+/**
+ * What the server sends since 2026-12-02, from what the model wrote
+ * (`serverReply`, the mock's copy of the real server's rule, 3.6.5): the
+ * model's own directives taken out of its words, the words streamed, then
+ * the turn's cards and at most one form, in one `assistant_delta`.
+ */
+const serverTurn = (ids: string[], model = WORDS): Frame[] => {
+  const r = serverReply(model, ids);
+  return [
+    { type: "thread", threadId: THREAD },
+    { wait: 80 },
+    ...r.words.split(/(?<= )/).flatMap((d) => [{ type: "text", d }, { wait: 15 }]),
+    ...(r.tail ? [{ type: "assistant_delta", text: r.tail }] : []),
+    { type: "done" },
+  ];
+};
 
 // ── C. the whole run of closing brackets, and spacing ────────────────────
 test("every directive kind takes the whole run of closing brackets and spacing a model writes", () => {
@@ -232,20 +240,25 @@ test("every language has the demo's sent line, and Turkish and English say it as
 
 // ── the server's shape, live ─────────────────────────────────────────────
 test(
-  "in a browser: the server's cards after the words draw once each, in order, with no empty paragraph, and are kept with the words",
+  "in a browser: the server's cards after the words draw once each, in order, with no empty paragraph, and are kept with the words; the model's own directives never reach the page, its form comes after the cards",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
       for (const view of [[375, 812], [1280, 800]] as const) {
         await page.open(view, { mobile: view[0] < 600 });
-        await mount(page, { frames: serverTurn([A1, A2]), cards: { [A1]: card(A1), [A2]: card(A2, { anyAvailable: false, rooms: [], bookingRequest: null, status: "cannot_check", asOf: null, priceState: "none" }) } });
+        // The model wrote a card of its own making mid-sentence and a form
+        // request: the server takes both out and sends the form after the
+        // turn's cards.
+        const model = `I checked both stays. [[availability:{"id":"${GONE}"}]]The first has room; the second is full.\n\n[[site-form:{"id":"${FORM}","prefill":{"adults":2}}]]`;
+        await mount(page, { frames: serverTurn([A1, A2], model), cards: { [A1]: card(A1), [GONE]: card(GONE), [A2]: card(A2, { anyAvailable: false, rooms: [], bookingRequest: null, status: "cannot_check", asOf: null, priceState: "none" }) } });
         await ask(page, "12-16 June and 24-28 July?");
         assert.ok(await settled(page));
         assert.ok(await until(page, `document.querySelectorAll(".${P}-avail[data-state]:not([data-state=loading])").length === 2`));
+        assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "the form opens");
         const shape = await logShape(page);
         const kinds = shape.map((s) => s.kind);
-        assert.deepEqual(kinds.slice(-4), ["user", "assistant", "card", "card"], JSON.stringify(kinds));
-        assert.equal(shape.at(-3)!.text, WORDS);
+        assert.deepEqual(kinds.slice(-5), ["user", "assistant", "card", "card", "form"], JSON.stringify(kinds));
+        assert.equal(shape.at(-4)!.text, WORDS);
         assert.ok(!shape.some((s) => s.kind === "assistant" && !s.text), "no empty paragraph");
         assert.ok(!shape.some((s) => /\[\[|\]\]|^\]$/.test(s.text) && s.kind !== "card"), "no directive text");
         const reads = (await page.evaluate<Array<{ url: string }>>("window.__calls")).filter((c) => c.url.startsWith("/public/ai/availability/")).map((c) => c.url.split("?")[0].split("/").pop());

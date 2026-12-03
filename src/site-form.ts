@@ -776,14 +776,32 @@ export function buildSiteForm(input: {
       }
     }
   };
+  /**
+   * 3.6.5: WHAT WENT WRONG, AND THE BUTTONS, IN VIEW. An error drawn above
+   * the buttons pushes them down, and the conversation keeps its place: at
+   * the bottom of a form, Send slid under the box below it. So the field
+   * with its message is brought into view, and the buttons with it when the
+   * two fit in the conversation's height together (the field wins when they
+   * do not). The scrolling box's scroll-padding keeps both off its edges.
+   */
+  const reveal = (what: HTMLElement | null) => {
+    what?.scrollIntoView?.({ block: "nearest" });
+    const box = scrollerOf(row);
+    if (!box || !row.isConnected) return;
+    const cs = getComputedStyle(box);
+    const room =
+      box.clientHeight -
+      (parseFloat(cs.scrollPaddingTop) || 0) -
+      (parseFloat(cs.scrollPaddingBottom) || 0);
+    const top = (what ?? row).getBoundingClientRect().top;
+    if (row.getBoundingClientRect().bottom - top <= room) row.scrollIntoView?.({ block: "nearest" });
+  };
   const focusFirst = () => {
     const c = controls.find((x) => !x.err.hidden);
-    if (c?.focus) {
-      c.focus();
-      return;
-    }
     const bad = c?.node ?? (consentErr.hidden ? null : consentRow);
-    bad?.querySelector<HTMLElement>("input,select,textarea")?.focus();
+    if (c?.focus) c.focus();
+    else bad?.querySelector<HTMLElement>("input,select,textarea")?.focus({ preventScroll: true });
+    reveal(c ? c.node : (bad ?? (failed.hidden ? null : failed)));
   };
 
   // One send at a time: Enter, a second click or a script's requestSubmit
@@ -847,8 +865,9 @@ export function buildSiteForm(input: {
       failed.hidden = false;
       if (again) {
         again.hidden = false;
-        again.focus();
+        again.focus({ preventScroll: true });
       }
+      reveal(failed);
       return;
     }
     if (out.closed) {
@@ -857,6 +876,7 @@ export function buildSiteForm(input: {
       failed.hidden = false;
       submit.remove();
       later.disabled = false;
+      reveal(failed);
       return;
     }
     submit.disabled = false;
@@ -875,6 +895,15 @@ export function buildSiteForm(input: {
   });
 
   return wrap;
+}
+
+/** The nearest box around `node` that scrolls up and down (the log). */
+function scrollerOf(node: HTMLElement): HTMLElement | null {
+  for (let e = node.parentElement; e; e = e.parentElement) {
+    const y = getComputedStyle(e).overflowY;
+    if ((y === "auto" || y === "scroll") && e.scrollHeight > e.clientHeight) return e;
+  }
+  return null;
 }
 
 /** A sent form's place: its thanks, and what the page adds under it. */

@@ -9,8 +9,9 @@
  * refusal when asked to be busy), the business's forms, and since 3.6.0 the
  * hotel's availability: a card for a question with dates in it (available,
  * mixed, a price that arrives later, a check that cannot answer), the
- * page's own check, and a booking request that may be turned down (409) or
- * taken. The same function
+ * page's own check, and a booking request that may be turned down (409),
+ * refused as already sent (409 ALREADY_SENT, the same request twice) or
+ * taken. Since 3.6.5 a reply has the real server's shape (`serverReply`). The same function
  * runs in the browser as a stand-in for `fetch` (GitHub Pages, no server) and
  * behind scripts/page-mock-server.mjs (a real server, real streaming).
  *
@@ -216,6 +217,67 @@ const STAY_FULL = { checkIn: "2027-07-24", checkOut: "2027-07-28", adults: 2, ch
  *  the api still has, and one it no longer has. */
 export const KEPT_CHECKS = { old: "6c1d0f3a-5e2b-4a7c-8d90-0a1b2c3d4e5f", gone: "6c1d0f3a-5e2b-4a7c-8d90-ffffffffffff" };
 
+/**
+ * WHAT THE REAL SERVER DOES WITH A MODEL'S REPLY (sgiant-platform
+ * ai-public-chat, 3.6.5 of this mock): every directive the model wrote is
+ * taken out of its words, wherever it stood; then the turn's cards, one per
+ * check, in the order checked; then at most one `[[site-form]]`, the first
+ * the model asked for, after the text. `words` is streamed as text; `tail`
+ * is one `assistant_delta` ("" when there is nothing to add).
+ *
+ * Written with nothing from around it, so a test can run this very function
+ * in a page (`String(serverReply)`).
+ */
+export function serverReply(modelText, cardIds = [], formWanted = undefined) {
+  const directive = /\[\[\s*([a-z][a-z0-9-]*)\s*(?::\s*(\{[\s\S]*?\})\s*)?\](?:\s*\])+/gi;
+  let form = formWanted ?? null;
+  const words = String(modelText)
+    .replace(directive, (_all, tag, json) => {
+      if (form === null && String(tag).toLowerCase() === "site-form" && json) {
+        try {
+          form = JSON.parse(json);
+        } catch {
+          /* not a form the server would send */
+        }
+      }
+      return "";
+    })
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/ {2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const parts = cardIds.map((id) => `[[availability:${JSON.stringify({ id })}]]`);
+  if (form) parts.push(`[[site-form:${JSON.stringify(form)}]]`);
+  return { words, tail: parts.length ? `\n\n${parts.join("\n\n")}` : "" };
+}
+
+/**
+ * THE SAME BOOKING REQUEST TWICE IN ONE CONVERSATION IS REFUSED (the real
+ * server, 3.6.4): 409 `ALREADY_SENT` with a sentence for the visitor in their
+ * language. The same request is the same conversation, form, dates and
+ * room; other dates or another room are a new request. `seen` is the
+ * server's memory (an array, so a test can keep it in a tab). Returns the
+ * refusal's body, or null when the request is new (and remembers it).
+ * Written with nothing from around it, as `serverReply` is.
+ */
+export function alreadySent(seen, body) {
+  const a = (body && body.answers) || {};
+  const stay = a.stay || {};
+  const key = JSON.stringify([body.threadId ?? null, body.formId, stay.from ?? null, stay.to ?? null, a["room-type"] ?? null]);
+  if (!seen.includes(key)) {
+    seen.push(key);
+    return null;
+  }
+  const said = {
+    tr: "Bu rezervasyon talebini zaten gönderdiniz. Otel size dönüş yapacak.",
+    en: "You have already sent this booking request. The hotel will get back to you.",
+    de: "Sie haben diese Buchungsanfrage bereits gesendet. Das Hotel meldet sich bei Ihnen.",
+    ru: "Вы уже отправили эту заявку на бронирование. Отель свяжется с вами.",
+    zh: "您已发送过此预订请求，酒店会与您联系。",
+  };
+  return { error: said.en, code: "ALREADY_SENT", message: said[body.language] ?? said.tr };
+}
+
 const b64url = (bytes) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -253,6 +315,8 @@ export function createPageMock(o) {
   /** The language of the last turn: a check carries none of its own. */
   let lastLang = "tr";
   const used = new Set();
+  /** The booking requests taken, for `alreadySent`. */
+  const sent = [];
   /** What was sent, for a test or a curious reader. */
   const log = [];
 
@@ -367,30 +431,37 @@ export function createPageMock(o) {
       // The tool runs (3.6.2): a status frame, a held gap, then the answer
       // word by word.
       frames.push({ type: "status", status: "checking_availability" }, { wait: 1800 });
-      for (const w of words(two ? LEAD_TWO[lang] : LEAD[lang][kind], lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
-      // THE CARDS, AS THE SERVER PLACES THEM SINCE 2026-12-02: after the
-      // words, one directive per check, in a paragraph of their own, in one
+      // What the model wrote: its words, and for a card question that also
+      // asks for a request ("talep", "request") its own form directive
+      // between them (seen live with 3.6.2), and a card directive of its own
+      // making. THE SERVER TAKES EVERY ONE OF THEM OUT (`serverReply`) and
+      // sends, after the words, the turn's cards (one per check, in a
+      // paragraph of their own) and then at most one form, in one
       // `assistant_delta` (sgiant-platform ai-public-chat `cardDirectives`).
-      // A model's own form directive between the words and the cards (seen
-      // live with 3.6.2, which showed it as text): a card question that also
-      // asks for a request ("talep", "request").
+      let model = two ? LEAD_TWO[lang] : LEAD[lang][kind];
       if (/tale[pb]|request|anfrage|заявк|请求/.test(q)) {
         const prefill = { stay: { from: STAY.checkIn, to: STAY.checkOut }, adults: 2, children: 1, "children-ages": "6" };
-        frames.push({ type: "text", d: `\n\n[[site-form:${JSON.stringify({ id: FORM_STAY, prefill })}]]` });
+        model = `${model}\n\n[[site-form:${JSON.stringify({ id: FORM_STAY, prefill })}]]\n\n[[availability:{"id":"model-made"}]]`;
       }
-      const cards = made.map((id) => `[[availability:${JSON.stringify({ id })}]]`).join("\n\n");
-      if (slip) frames.push({ type: "text", d: `\n\n${cards}]` }, { wait: 120 }, { type: "text", d: "]" });
-      else frames.push({ type: "assistant_delta", text: `\n\n${cards}` });
+      const reply = serverReply(model, made);
+      for (const w of words(reply.words, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      // A slip the window must survive (`bracket`): one closing bracket too
+      // many, arriving in a chunk of its own.
+      if (slip) frames.push({ type: "text", d: `${reply.tail}]` }, { wait: 120 }, { type: "text", d: "]" });
+      else frames.push({ type: "assistant_delta", text: reply.tail });
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }
     const wantsForm = /talep|request|anfrage|заявк|请求|oda ayır|book|reserv|бронир|预订/.test(q);
-    const text = /long|uzun|ulaşım|get here/.test(q) ? LONG : wantsForm ? r.form : r.plain;
-    for (const w of words(text, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+    let text = /long|uzun|ulaşım|get here/.test(q) ? LONG : wantsForm ? r.form : r.plain;
     if (wantsForm) {
       const prefill = { stay: { from: "2027-06-12", to: "2027-06-16" }, adults: 2, "room-type": "Deniz manzaralı oda" };
-      frames.push({ type: "text", d: `\n\n[[site-form:${JSON.stringify({ id: FORM_STAY, prefill })}]]` });
+      text = `${text}\n\n[[site-form:${JSON.stringify({ id: FORM_STAY, prefill })}]]`;
     }
+    // The model's form directive comes back after the words, from the server.
+    const reply = serverReply(text, []);
+    for (const w of words(reply.words, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+    if (reply.tail) frames.push({ type: "assistant_delta", text: reply.tail });
     frames.push({ type: "done", messageId: crypto.randomUUID() });
     return stream(frames);
   }
@@ -543,6 +614,8 @@ export function createPageMock(o) {
       if (b.formId === FORM_STAY) {
         const refused = judge(b, b.language ?? "tr");
         if (refused) return refused;
+        const again = alreadySent(sent, b);
+        if (again) return json(again, 409);
         return json({ ok: true, id: crypto.randomUUID(), thanks: (BOOKING[b.language] ?? BOOKING.tr).thanks }, 201);
       }
       return json({ ok: true, thanks: null }, 201);

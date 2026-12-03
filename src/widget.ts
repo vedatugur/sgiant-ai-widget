@@ -3439,6 +3439,25 @@ export function createAiChatWidget(
   log.addEventListener("scroll", () => {
     pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
   });
+  // 3.6.5: A PAGE'S CONVERSATION KEEPS ITS LOWER EDGE WHEN IT GETS SHORTER.
+  // The box under it grows (a second line, a third), and a scrolling box
+  // keeps its top: what sat just above the box slid under it, a booking
+  // request's Send among them, even with the conversation at its very end.
+  // So when the log loses height, it is scrolled by as much, and what was
+  // at its lower edge stays there. Not on the opening view, which is read
+  // from the top; not while it is hidden (a height of 0).
+  let logHeight = 0;
+  const logSize =
+    page && typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          const h = log.clientHeight;
+          if (!h) return;
+          if (logHeight && h < logHeight && history.some((m) => m.role === "user"))
+            log.scrollTop += logHeight - h;
+          logHeight = h;
+        })
+      : null;
+  logSize?.observe(log);
   // Defensive wheel scrolling. The widget lives in the host's light DOM, so a
   // host that installs a global wheel handler — scroll-lock from an open
   // drawer/dialog (react-remove-scroll/Radix), or a smooth-scroll library —
@@ -6012,6 +6031,7 @@ export function createAiChatWidget(
         for (const ev of ["pointerdown", "pointermove", "keydown", "scroll", "focusin"])
           document.removeEventListener(ev, wake);
       unbindKeyboard();
+      logSize?.disconnect();
       clearRich();
       shell?.destroy();
       teardownFrame();

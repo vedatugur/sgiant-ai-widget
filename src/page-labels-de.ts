@@ -54,7 +54,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
       "Dieses Gespräch wird gespeichert und kann vom Unternehmen gelesen werden.",
     siteFormOptional: "(optional)",
     siteFormPrefilled: "Aus Ihrem Chat ausgefüllt; Sie können es ändern.",
-    siteFormSend: "Senden",
+    siteFormSend: "Anfrage senden",
     siteFormNotNow: "Jetzt nicht",
     siteFormPrivacy: "Datenschutzhinweis",
     siteFormRequired: "Bitte füllen Sie dieses Feld aus.",

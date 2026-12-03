@@ -309,6 +309,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         msg.hidden = false;
         button.disabled = false;
         button.textContent = button.dataset.word ?? button.textContent;
+        // 3.6.5: the message pushed the buttons down; both back in view.
+        (msg.closest("form") ?? button).scrollIntoView?.({ block: "nearest" });
         return;
       }
       error(text, () => void check(stay, replaces));
@@ -508,6 +510,9 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           }
           ages.focus();
         } else dr.focus();
+        // 3.6.5: the message pushed the buttons down: the form, whole, in
+        // view when it fits (its top first when it does not).
+        form.scrollIntoView?.({ block: "nearest" });
         return;
       }
       err.hidden = true;

@@ -84,6 +84,11 @@ ${chat}{position:relative;inset:auto;z-index:auto;flex:1 1 auto;width:100%;max-w
 ${chat} .${P}-header{display:none}
 ${chat} .${P}-chatcol{background:var(--pg-bg)}
 ${chat} .${P}-log{padding-block:16px 20px;padding-inline:max(16px,calc((100% - var(--pg-col)) / 2));gap:14px;background:var(--pg-bg)}
+/* 3.6.5: WHAT IS SCROLLED TO STOPS SHORT OF THE BOX. A focused field, a
+   form's button or an error brought into view by the browser or by the
+   window stops this far from the conversation's edges, never flush against
+   the box under it (a booking request's Send sat on that edge). */
+${chat} .${P}-log{scroll-padding-block:16px 24px}
 ${chat} .${P}-msg{font-size:16px;line-height:1.55}
 ${chat} .${P}-msg.${P}-assistant{background:transparent;border:0;padding:0;max-width:100%;font-size:16.5px;line-height:1.65;color:var(--pg-text)}
 ${chat} .${P}-msg.${P}-user{max-width:min(85%,560px);border-radius:20px;padding:10px 16px}
@@ -142,6 +147,9 @@ ${pg} .${P}-page-big{margin:0;font-size:clamp(24px,4.2vw,32px);font-weight:700;l
 ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:44px}
 ${pg} .${P}-page-desc{margin:0;padding-inline:4px;color:var(--pg-muted);font-size:15px;line-height:1.5}
 ${pg} .${P}-page-cover ~ .${P}-page-desc{padding-inline:16px}
+/* 3.6.5: the demo pill starts where the name and the description start,
+   with a cover as without (it sat 4px in, under a name 16px in). */
+${pg} .${P}-page-cover ~ .${P}-page-demo{margin-inline:16px}
 ${pg} .${P}-page-demo{align-self:flex-start;margin-inline:4px;padding-block:4px;padding-inline:10px;border-radius:999px;background:color-mix(in srgb,#f59e0b 18%,var(--pg-bg));color:var(--pg-text);font-size:13px;font-weight:600}
 /* The greeting, the first thing the assistant says, a little larger. */
 ${chat}.${P}-blank .${P}-msg.${P}-assistant{font-size:18px;line-height:1.55}
@@ -338,7 +346,10 @@ ${pg} .${P}-br-next{margin:0;padding-block:10px;padding-inline:12px;border-radiu
 @media (max-width:${H.phoneMax}px){
   ${pg} .${P}-page-cover{margin-inline:-${H.gutter}px;margin-top:-${H.gutter}px;width:calc(100% + ${2 * H.gutter}px);max-height:none;border-radius:0;aspect-ratio:${H.phoneRatio}}
   ${pg} .${P}-page-cover + .${P}-page-id{padding-inline:0}
-  ${pg} .${P}-page-cover ~ .${P}-page-desc{padding-inline:4px}
+  /* 3.6.5: the name's row has no inset here; the description and the
+     demo pill start at its edge (they sat 4px in, x=20 against x=16). */
+  ${pg} .${P}-page-cover ~ .${P}-page-desc{padding-inline:0}
+  ${pg} .${P}-page-cover ~ .${P}-page-demo{margin-inline:0}
   ${pg} .${P}-page-mark{width:64px;height:64px}
   ${pg} .${P}-page-mark.${P}-page-mark-wide{width:176px;padding:8px 10px}
   ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:40px}
