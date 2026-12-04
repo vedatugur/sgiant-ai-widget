@@ -93,6 +93,7 @@ import {
   showOpenRefusal,
   clearOpenRefusal,
   usableLocale,
+  maskForRecording,
 } from "./dom";
 import {
   hostDefinesPlatformTokens,
@@ -246,6 +247,8 @@ function siteWindow(
         site.language ?? locale,
         typeof document !== "undefined" ? document.documentElement?.lang : null
       ).unnamedAssistant,
+    // Named in the notice under the box (3.8.0); none: "the business".
+    ...(site.name ? { businessName: site.name } : {}),
     ...(site.greeting ? { greeting: site.greeting } : {}),
     ...(site.color ? { accent: site.color } : {}),
     ...(site.language ?? locale
@@ -439,6 +442,17 @@ export interface AiChatWidgetOptions {
    * about "Server error (403)", and trying again gets it again.
    */
   siteChat?: boolean;
+  /**
+   * The business a site's window belongs to (3.8.0): named in the notice
+   * under the box ("…read by {name}…"). Without it the notice says "the
+   * business". Set by `createSiteChat` and the assistant page.
+   */
+  businessName?: string;
+  /**
+   * Where the notice under the box links to, as "Privacy" (3.8.0): an
+   * https address, or a path on this site ("/privacy"). Without it, no link.
+   */
+  privacyHref?: string;
   /**
    * A PREVIEW of a site's window, drawn inside the app where its owner sets
    * it up (sgiant-platform#592): open from the start, placed in `container`
@@ -2481,7 +2495,9 @@ export function createAiChatWidget(
   hActions.appendChild(closeBtn);
   header.append(avatar, hName, hActions);
 
-  const log = el("div", `${PREFIX}-log`);
+  // Kept out of a host's session recordings (3.8.0): what a visitor writes
+  // and what is answered, the forms included.
+  const log = maskForRecording(el("div", `${PREFIX}-log`));
   // Accessible, scrollable conversation region. role=log + aria-live announces
   // streamed replies to screen readers; tabindex makes it keyboard-scrollable.
   log.setAttribute("role", "log");
@@ -3777,7 +3793,7 @@ export function createAiChatWidget(
   const suggestionsEl = el("div", `${PREFIX}-suggestions`);
   suggestionsEl.style.display = "none";
 
-  const form = el("form", `${PREFIX}-form`) as HTMLFormElement;
+  const form = maskForRecording(el("form", `${PREFIX}-form`) as HTMLFormElement);
   // THE BOX IS A TEXT AREA THAT GROWS, ON A ROW OF ITS OWN (#611).
   //
   // It was a one-line field sharing its row with the model picker and Send,
@@ -3794,7 +3810,7 @@ export function createAiChatWidget(
   //
   // Enter sends, as it always did. Shift+Enter is a new line, which a one-
   // line field could not hold.
-  const input = el("textarea", `${PREFIX}-input`) as HTMLTextAreaElement;
+  const input = maskForRecording(el("textarea", `${PREFIX}-input`) as HTMLTextAreaElement);
   input.rows = 1;
   // As long as the server takes, on the public window (#709, message-limit.ts).
   const maxChars = composerMaxLength(opts);
@@ -4088,9 +4104,26 @@ export function createAiChatWidget(
   // conversation is kept and the business can read it (sgiant-platform#648,
   // the owner's row 18 of 28 Oct 2026: under the box, always there). Not on
   // our own sites, which are not a business's.
+  //
+  // 3.8.0, A LEGAL REVIEW: it says the visitor writes with an AI, that the
+  // business (by name, when the window has one) reads the messages, and that
+  // they go to an AI provider abroad; and it links to the privacy notice
+  // when there is one.
   if (opts.siteChat) {
     const savedNote = el("p", `${PREFIX}-saved-note`);
-    savedNote.textContent = L("savedNotice");
+    const business = typeof opts.businessName === "string" ? opts.businessName.trim() : "";
+    savedNote.textContent = business
+      ? L("savedNotice", { name: business })
+      : L("savedNoticeNoName");
+    const href = privacyLink(opts.privacyHref);
+    if (href) {
+      const a = el("a", `${PREFIX}-saved-link`) as HTMLAnchorElement;
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = L("savedNoticePrivacy");
+      savedNote.append(" ", a);
+    }
     form.append(savedNote);
   }
 
@@ -5365,7 +5398,7 @@ export function createAiChatWidget(
 
   /** Render an AI-described input form inline; submit → host action. */
   function renderForm(spec: FormSpec): void {
-    const wrap = el("div", `${PREFIX}-lead`);
+    const wrap = maskForRecording(el("div", `${PREFIX}-lead`));
     if (spec.title) {
       const t = el("div", `${PREFIX}-form-title`);
       t.textContent = spec.title;
@@ -6087,4 +6120,22 @@ export function createAiChatWidget(
       panel.remove();
     },
   };
+}
+
+/**
+ * The notice's privacy link (3.8.0): an https address (http on a
+ * developer's machine), or a path on this site ("/privacy"). Anything else,
+ * a protocol-relative "//x" or a "javascript:" included, draws no link.
+ */
+export function privacyLink(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  if (/^\/(?!\/)/.test(t)) return t;
+  try {
+    const u = new URL(t);
+    const local = u.hostname === "localhost" || u.hostname.endsWith(".localhost") || u.hostname === "127.0.0.1";
+    return u.protocol === "https:" || (local && u.protocol === "http:") ? u.href : null;
+  } catch {
+    return null;
+  }
 }

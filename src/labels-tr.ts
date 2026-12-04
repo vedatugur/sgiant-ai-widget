@@ -32,7 +32,9 @@ export const WIDGET_LABELS_TR: WidgetLabels = {
   clearChat: "Bu sohbeti temizle",
   unnamedAssistant: "Asistan",
   previewNoWriting: "Önizlemede mesaj yazılmaz.",
-  savedNotice: "Bu konuşma kaydedilir ve işletme tarafından okunabilir.",
+  savedNotice: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
+  savedNoticeNoName: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, işletme tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
+  savedNoticePrivacy: "Gizlilik",
   // Site forms (#550): the form a customer built, drawn in the chat on
   // their site. Words 35–46 and 29 as approved by the owner on 29 Oct 2026.
   siteFormOptional: "(isteğe bağlı)",

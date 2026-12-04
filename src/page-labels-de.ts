@@ -51,8 +51,9 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     siteUnavailable: "Der Assistent ist auf dieser Website gerade nicht verfügbar.",
     unnamedAssistant: "Assistent",
     previewNoWriting: "In der Vorschau können Sie nicht schreiben.",
-    savedNotice:
-      "Dieses Gespräch wird gespeichert und kann vom Unternehmen gelesen werden.",
+    savedNotice: "Sie schreiben mit einem KI-Assistenten. Ihre Nachrichten werden gespeichert, von {name} gelesen und zur Beantwortung an einen KI-Anbieter im Ausland übermittelt.",
+    savedNoticeNoName: "Sie schreiben mit einem KI-Assistenten. Ihre Nachrichten werden gespeichert, vom Unternehmen gelesen und zur Beantwortung an einen KI-Anbieter im Ausland übermittelt.",
+    savedNoticePrivacy: "Datenschutz",
     siteFormOptional: "(optional)",
     siteFormPrefilled: "Aus Ihrem Chat ausgefüllt; Sie können es ändern.",
     siteFormSend: "Anfrage senden",

@@ -559,6 +559,8 @@ export function injectStyles(): void {
 .${PREFIX}-form-title{font-size:var(--aiw-font-sm);font-weight:600;margin-bottom:8px}
 .${PREFIX}-lead-form{display:flex;flex-direction:column;gap:8px}
 .${PREFIX}-saved-note{margin:0;font-size:11px;line-height:1.35;color:var(--aiw-muted)}
+/* The notice's privacy link (3.8.0): inline, underlined, so it is a link by its shape and not its colour alone. */
+.${PREFIX}-saved-link{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 /* The flag reason form (#433) reuses the lead card, and adds one row so
    Cancel and Flag sit together at the end rather than stacking full width. */
 .${PREFIX}-flag-row{display:flex;align-items:center;justify-content:flex-end;gap:6px}

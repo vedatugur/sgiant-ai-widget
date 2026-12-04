@@ -451,7 +451,7 @@ test("the page's box asks for the question in every language, and Turkish says s
   assert.equal(by.tr.window.askAnything, "Sorunuzu yazın…");
   assert.equal(by.en.window.askAnything, "Type your question…");
   for (const p of PAGE_LANGUAGE_PACKS as any[]) assert.ok(!p.window.askAnything.includes("{name}"), p.code);
-  assert.equal(by.tr.window.savedNotice, "Bu sohbet kaydedilir ve işletme tarafından okunabilir.");
+  assert.equal(by.tr.window.savedNotice, "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.");
   assert.equal(by.tr.window.siteFormPrefilled, "Sohbetinizden dolduruldu; değiştirebilirsiniz.");
   assert.equal(by.tr.page.newConversation, "Yeni sohbet");
   assert.equal(by.tr.booking.sendRequest, "Rezervasyon talebi gönder");

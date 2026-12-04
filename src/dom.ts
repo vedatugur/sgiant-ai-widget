@@ -307,3 +307,22 @@ export function addMsg(
   log.appendChild(msg);
   return msg;
 }
+
+/**
+ * THE ATTRIBUTES SESSION-RECORDING TOOLS READ AS "DO NOT RECORD THIS" (3.8.0,
+ * a legal review): Hotjar's, Microsoft Clarity's, LogRocket's and Sentry
+ * Replay's. Put on the conversation, the question box and every form the
+ * window draws, so a host's recorder keeps what a visitor writes out of its
+ * replays. Attributes only: nothing about the window's behaviour changes.
+ */
+export const RECORDING_MASK: Readonly<Record<string, string>> = {
+  "data-hj-suppress": "",
+  "data-clarity-mask": "true",
+  "data-private": "",
+  "data-sentry-mask": "",
+};
+
+export function maskForRecording<T extends Element>(node: T): T {
+  for (const [k, v] of Object.entries(RECORDING_MASK)) node.setAttribute(k, v);
+  return node;
+}

@@ -11,15 +11,13 @@ import { SKIP_WITHOUT_CHROME, withBrowser } from "./aiw-browser.ts";
  * On a customer's site only. Our own sites are not a business's, and say
  * nothing of the kind.
  */
-test("the sentence is the owner's, letter for letter, in both languages", () => {
-  assert.equal(
-    WIDGET_LABELS.savedNotice,
-    "This conversation is saved and can be read by the business."
-  );
-  assert.equal(
-    WIDGET_LABELS_TR.savedNotice,
-    "Bu konuşma kaydedilir ve işletme tarafından okunabilir."
-  );
+test("the sentence is the owner's, letter for letter, in both languages (3.8.0: it says it is an AI)", () => {
+  assert.equal(WIDGET_LABELS.savedNotice, "You are chatting with an AI assistant. Your messages are saved, read by {name}, and sent to an AI provider abroad to produce the answers.");
+  assert.equal(WIDGET_LABELS_TR.savedNotice, "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.");
+  assert.equal(WIDGET_LABELS.savedNoticeNoName, "You are chatting with an AI assistant. Your messages are saved, read by the business, and sent to an AI provider abroad to produce the answers.");
+  assert.equal(WIDGET_LABELS_TR.savedNoticeNoName, "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, işletme tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.");
+  // The owner's glossary: a conversation is a "sohbet".
+  assert.doesNotMatch(WIDGET_LABELS_TR.savedNotice, /konuşma/);
 });
 
 test(
@@ -68,10 +66,10 @@ test(
         app.destroy();
         return { tr, en, ours };
       }})()`);
-      assert.equal(seen.tr.text, "Bu konuşma kaydedilir ve işletme tarafından okunabilir.");
+      assert.equal(seen.tr.text, "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, Ada tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.", "the site's name; no privacy address in a site's settings, so no link");
       assert.equal(seen.tr.last, true, "it is not under the box");
       assert.equal(seen.tr.visible, true, "it is not drawn");
-      assert.equal(seen.en, "This conversation is saved and can be read by the business.");
+      assert.equal(seen.en, "You are chatting with an AI assistant. Your messages are saved, read by Ada, and sent to an AI provider abroad to produce the answers.");
       assert.equal(seen.ours, 0, "our own window says it");
     });
   }

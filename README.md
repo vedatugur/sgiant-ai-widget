@@ -1072,6 +1072,28 @@ before. Everything below is new.
   words; nothing the visitor typed is in any event.
 - **A form's submission** may carry `offeringId`; it is one of the
   window's own keys, never taken from `submitExtras`.
+- **The notice under the question box says it is an AI** (a legal
+  review). On a page and in a customer's site window: tr "Bir yapay zekâ
+  asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından
+  okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına
+  iletilir.", en "You are chatting with an AI assistant. Your messages are
+  saved, read by {name}, and sent to an AI provider abroad to produce the
+  answers." (de, ru, zh in the page packs). `{name}` is the page's `name`
+  (the site window's: the site settings' `name`); with none, the sentence
+  says "the business" (`savedNoticeNoName`). It ends with a "Privacy" link
+  (`savedNoticePrivacy`) to the new page option **`privacyHref`** (an
+  https address or a path on the host's site such as `/privacy`), else the
+  page's `privacyUrl`, else no link. Window labels `savedNotice` (changed),
+  `savedNoticeNoName` and `savedNoticePrivacy` (new). Markup, for a host
+  that draws it on its server: `<p class="sgiant-aiw-saved-note">{sentence}
+  <a class="sgiant-aiw-saved-link" href="{privacy}" target="_blank"
+  rel="noopener noreferrer">{Privacy}</a></p>`, the last child of the
+  question box's form, one space before the link.
+- **Masked for session recordings**: the conversation (`.sgiant-aiw-log`),
+  the question box's form and its textarea, and every form the window draws
+  carry `data-hj-suppress`, `data-clarity-mask="true"`, `data-private` and
+  `data-sentry-mask` (Hotjar, Clarity, LogRocket, Sentry Replay), on a page
+  and in every window. Attributes only; nothing else changes.
 - **New page words** (`PageLanguagePack.offers`, all five languages):
   `title`, `count`, `prev`, `next`, `details`, `itemDetails`, `photos`,
   `close`, `checkAvailability`, `stayTitle`, `leaveRequest`, `about`,

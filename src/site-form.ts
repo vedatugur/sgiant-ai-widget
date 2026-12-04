@@ -14,7 +14,7 @@
  * visitor is told at once, in the window's words, which field to fix.
  */
 import { parseJsonDirective } from "./directive";
-import { el } from "./dom";
+import { el, maskForRecording } from "./dom";
 import { PREFIX } from "./prefix";
 
 export const SITE_FORM_TAG = "site-form";
@@ -503,7 +503,8 @@ export function buildSiteForm(input: {
   const extras = input.extras ?? null;
   const { def, words: w } = input;
   const n = ++seq;
-  const wrap = el("div", `${PREFIX}-lead ${PREFIX}-site-form`);
+  // Kept out of a host's session recordings (3.8.0).
+  const wrap = maskForRecording(el("div", `${PREFIX}-lead ${PREFIX}-site-form`));
   wrap.setAttribute("data-site-form", def.id);
   const title = el("div", `${PREFIX}-form-title`);
   title.textContent = def.name;

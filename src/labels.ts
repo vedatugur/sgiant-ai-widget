@@ -63,9 +63,15 @@ export const WIDGET_LABELS = {
   /**
    * Under the box a visitor writes in, on a customer's site only
    * (sgiant-platform#648): what they write is kept, and the business can
-   * read it. The owner's words, 28 Oct 2026 (row 18).
+   * read it. The owner's words, 28 Oct 2026 (row 18). Since 3.8.0 (a legal
+   * review): it says the visitor writes with an AI, that the business reads
+   * the messages and that they go to an AI provider abroad. `{name}` is the
+   * business; `savedNoticeNoName` when the window has none. Ends with a
+   * link (`savedNoticePrivacy`) when there is a privacy address.
    */
-  savedNotice: "This conversation is saved and can be read by the business.",
+  savedNotice: "You are chatting with an AI assistant. Your messages are saved, read by {name}, and sent to an AI provider abroad to produce the answers.",
+  savedNoticeNoName: "You are chatting with an AI assistant. Your messages are saved, read by the business, and sent to an AI provider abroad to produce the answers.",
+  savedNoticePrivacy: "Privacy",
   // Site forms (#550): the form a customer built, drawn in the chat on
   // their site. Words 35–46 and 29 as approved by the owner on 29 Oct 2026.
   siteFormOptional: "(optional)",

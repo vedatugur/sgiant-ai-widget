@@ -205,9 +205,11 @@ for (const [w, h, mobile] of [[375, 812, true], [1280, 800, false]] as const)
             const root = document.querySelector(".${P}-page");
             const box = document.querySelector(".${P}-input").getBoundingClientRect();
             const send = document.querySelector(".${P}-send").getBoundingClientRect();
+            // A link inside a sentence (the form's privacy link, and since
+            // 3.8.0 the notice's) is WCAG's inline exception to the target size.
             const small = [...root.querySelectorAll("button, a")].filter((b) => {
               const r = b.getBoundingClientRect();
-              return r.width && r.height && !b.closest(".${P}-page-foot, .${P}-page-skip, .${P}-header, .${P}-site-form-privacy") && (r.height < 44 || r.width < 44);
+              return r.width && r.height && !b.closest(".${P}-page-foot, .${P}-page-skip, .${P}-header, .${P}-site-form-privacy, .${P}-saved-link") && (r.height < 44 || r.width < 44);
             }).map((b) => b.className + ":" + b.textContent);
             return {
               dark: root.classList.contains("${P}-page-dark"),

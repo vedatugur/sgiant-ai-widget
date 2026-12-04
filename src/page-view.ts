@@ -21,7 +21,7 @@
  * a plain element at the top of the body, sized to the screen (the page app
  * gives it 100dvh, with 100vh before it for older browsers).
  */
-import { createAiChatWidget, type AiChatWidgetHandle, type AiChatWidgetOptions } from "./widget";
+import { createAiChatWidget, privacyLink, type AiChatWidgetHandle, type AiChatWidgetOptions } from "./widget";
 import type { WidgetLabels } from "./labels";
 import { readSitePage, type SitePage, type SitePageContact } from "./site-page";
 import { pagePack } from "./page-labels";
@@ -156,6 +156,12 @@ export interface SitePageOptions {
    * given, in the page's language as the host chose it.
    */
   footLinks?: Array<{ label: string; onClick: () => void }>;
+  /**
+   * Where the notice under the question box links to, as "Privacy" (3.8.0):
+   * an https address or a path on the host's site ("/privacy"). Wins over
+   * the page's `privacyUrl`; without either, the notice has no link.
+   */
+  privacyHref?: string;
 }
 
 export interface SitePageHandle {
@@ -1168,6 +1174,12 @@ function build(
       endpoint: o.preview ? "about:blank" : `${api}/public/ai/chat`,
       extraBody: { siteKey: page.siteKey, language: page.language },
       siteChat: true,
+      // The notice under the box (3.8.0): the business by name, and its
+      // privacy notice (the host's own address first).
+      ...(page.name ? { businessName: page.name } : {}),
+      ...(privacyLink(o.privacyHref) ?? page.privacyUrl
+        ? { privacyHref: (privacyLink(o.privacyHref) ?? page.privacyUrl)! }
+        : {}),
       ...(o.preview ? { preview: true } : {}),
       container: main,
       ...(o.preview ? {} : { persistKey: siteChatKey(page.siteKey) }),

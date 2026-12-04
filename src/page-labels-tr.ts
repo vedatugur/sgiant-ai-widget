@@ -49,7 +49,9 @@ export const PAGE_PACK_TR: PageLanguagePack = {
   window: {
     ...visitorWords(WIDGET_LABELS_TR),
     askAnything: "Sorunuzu yazın…",
-    savedNotice: "Bu sohbet kaydedilir ve işletme tarafından okunabilir.",
+    savedNotice: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
+    savedNoticeNoName: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, işletme tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
+    savedNoticePrivacy: "Gizlilik",
   },
   booking: {
     cardTitle: "Tarihleriniz için odalar",

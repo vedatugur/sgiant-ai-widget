@@ -189,6 +189,8 @@ export const VISITOR_WINDOW_KEYS = [
   "unnamedAssistant",
   "previewNoWriting",
   "savedNotice",
+  "savedNoticeNoName",
+  "savedNoticePrivacy",
   "siteFormOptional",
   "siteFormPrefilled",
   "siteFormSend",
