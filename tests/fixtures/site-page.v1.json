@@ -73,11 +73,67 @@
       "name": "Transfer talebi"
     }
   ],
+  "offerings": [
+    {
+      "id": "6d2c8e1a-3b7f-4a95-8c04-1e9f2b7d5a63",
+      "name": "Deniz Odası",
+      "summary": "Balkonundan koya bakan ferah bir oda.",
+      "price": "Gecelik 90 EUR'dan",
+      "facts": [
+        {
+          "label": "Kişi",
+          "value": "En çok 3"
+        },
+        {
+          "label": "Alan",
+          "value": "28 m²"
+        }
+      ],
+      "photos": [
+        {
+          "p": "b3e7a910-5c2d-4f68-9e1a-7d4c2b8f6e05",
+          "v": "7c4e1a9b2d3f5e60",
+          "width": 1600,
+          "height": 1200,
+          "alt": "Koya bakan balkonlu bir oda"
+        },
+        {
+          "p": "c8f2d4a6-1e3b-4a7c-b905-2d6e8f1a3c74",
+          "v": "1a2b3c4d5e6f7a8b",
+          "width": 1600,
+          "height": 1067,
+          "alt": ""
+        }
+      ],
+      "action": {
+        "kind": "availability"
+      }
+    },
+    {
+      "id": "2f8a6c4e-9d1b-4e37-a6c2-5b0d8e3f1a92",
+      "name": "Havalimanı transferi",
+      "summary": "Havalimanından otele özel araçla.",
+      "price": "Araç başı 75 EUR",
+      "facts": [
+        {
+          "label": "Süre",
+          "value": "Yaklaşık 1,5 saat"
+        }
+      ],
+      "photos": [],
+      "action": {
+        "kind": "request",
+        "formId": "9a1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f40"
+      }
+    }
+  ],
+  "offeringImage": "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=item",
   "visitorPass": {
     "required": true
   },
   "indexable": true,
   "demo": false,
   "poweredBy": true,
-  "keepConversation": "tab"
+  "keepConversation": "tab",
+  "measurement": null
 }

@@ -8,7 +8,7 @@
  * NOTHING THE VISITOR TYPED IS IN AN EVENT: no question, no name, e-mail or
  * phone, no message, no chip's text, no free text of any kind. What is here
  * is counts, dates turned into numbers, ids the platform made and names the
- * business wrote (a room's, a form's). `SITE_PAGE_EVENT_KEYS` lists every key
+ * business wrote (a room's, a form's, an item's: 3.8.0). `SITE_PAGE_EVENT_KEYS` lists every key
  * each event may carry; a test walks every event the suite saw against it.
  */
 
@@ -72,6 +72,8 @@ export type SitePageEvent =
       formName: string;
       /** A form already open was filled again (a second room chosen). */
       refilled: boolean;
+      /** The item the request is about (3.8.0): opened from its card. */
+      offeringId?: string;
     }
   /** THE CONVERSION: the server answered 201 with the submission's id. */
   | {
@@ -87,12 +89,16 @@ export type SitePageEvent =
       /** The total a card showed for the room sent, if one did. */
       value?: string;
       currency?: string;
+      /** The item the request was about (3.8.0). */
+      offeringId?: string;
     }
   | {
       type: "form_refused";
       formId: string;
       formKind: SitePageFormKind;
       reason: SitePageFormRefusal;
+      /** The item the request was about (3.8.0). */
+      offeringId?: string;
     }
   | {
       type: "contact_click";
@@ -104,7 +110,33 @@ export type SitePageEvent =
   | { type: "language_switch"; from: string; to: string }
   /** A suggested question, or a "leave a request" chip, was pressed
    *  (index from 0 in its row). */
-  | { type: "suggestion_click"; chipKind: "suggestion" | "request"; chipIndex: number };
+  | { type: "suggestion_click"; chipKind: "suggestion" | "request"; chipIndex: number }
+  /** WHAT THE BUSINESS OFFERS (3.8.0). Items drawn live: the opening view's
+   *  strip (once a page load, when it is first seen) or a reply's card (one
+   *  item or a row); never a card drawn again from a kept conversation.
+   *  Names are the business's own, in the page's language. */
+  | {
+      type: "view_item_list";
+      itemIds: string[];
+      itemNames: string[];
+      placement: "opening" | "reply";
+    }
+  /** An item's detail was opened: from the opening strip, a reply's card,
+   *  or a room's photo on an availability card. */
+  | {
+      type: "view_item";
+      itemId: string;
+      itemName: string;
+      placement: "opening" | "reply" | "availability";
+    }
+  /** An item's own button was pressed: "check availability" or "leave a
+   *  request". */
+  | {
+      type: "item_action";
+      itemId: string;
+      itemName: string;
+      action: "availability" | "request";
+    };
 
 /** Every key each event may carry, `type` included. */
 export const SITE_PAGE_EVENT_KEYS: Readonly<Record<SitePageEvent["type"], readonly string[]>> = {
@@ -114,15 +146,18 @@ export const SITE_PAGE_EVENT_KEYS: Readonly<Record<SitePageEvent["type"], readon
     "anyAvailable", "roomsAvailable", "priceShown",
   ],
   select_item: ["type", "roomId", "roomName", "price", "currency"],
-  form_open: ["type", "formId", "formKind", "formName", "refilled"],
+  form_open: ["type", "formId", "formKind", "formName", "refilled", "offeringId"],
   form_sent: [
     "type", "submissionId", "formId", "formKind", "formName", "nights",
-    "adults", "children", "roomId", "value", "currency",
+    "adults", "children", "roomId", "value", "currency", "offeringId",
   ],
-  form_refused: ["type", "formId", "formKind", "reason"],
+  form_refused: ["type", "formId", "formKind", "reason", "offeringId"],
   contact_click: ["type", "method", "placement"],
   language_switch: ["type", "from", "to"],
   suggestion_click: ["type", "chipKind", "chipIndex"],
+  view_item_list: ["type", "itemIds", "itemNames", "placement"],
+  view_item: ["type", "itemId", "itemName", "placement"],
+  item_action: ["type", "itemId", "itemName", "action"],
 };
 
 /** A server's refusal code (or none, for a failure with no code) as a reason. */
@@ -182,7 +217,7 @@ export function hostExtras(
 /** The keys a form's submission carries of the window's own. */
 export const SUBMIT_KEYS: ReadonlySet<string> = new Set([
   "siteKey", "formId", "threadId", "answers", "consent", "consentText",
-  "website", "language", "visitorPass",
+  "website", "language", "visitorPass", "offeringId",
 ]);
 
 /** The keys a turn carries of the window's own. */

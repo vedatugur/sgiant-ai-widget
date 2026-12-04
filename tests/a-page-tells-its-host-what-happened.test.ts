@@ -17,7 +17,13 @@ import { serverReply } from "../examples/page-mock.mjs";
  * saw against the documented keys.
  */
 
-const V1 = readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8");
+/** The contract's page with what it offers (3.8.0), and without: the cases
+ *  below that count every event are about the rest, and use the second. */
+const V1_ITEMS = readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8");
+const V1 = JSON.stringify({ ...JSON.parse(V1_ITEMS), offerings: [] });
+const SEA = "6d2c8e1a-3b7f-4a95-8c04-1e9f2b7d5a63";
+const TRANSFER = "2f8a6c4e-9d1b-4e37-a6c2-5b0d8e3f1a92";
+const FORM_TRANSFER = "9a1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f40";
 const OFF = readFileSync(join(import.meta.dirname, "fixtures", "site-page.off.json"), "utf8");
 const P = "sgiant-aiw";
 const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
@@ -119,14 +125,15 @@ const mount = (page: Page, o: Opts = {}) =>
         const canned = (o.submits ?? [])[db.submits.length - 1] ?? { status: 201, body: { ok: true, id: o.submission, thanks: null } };
         return json(canned.body, canned.status);
       }
-      if (url.includes("/site-forms")) return json(forms);
+      if (url.includes("/site-forms"))
+        return json({ ...(forms as any), forms: [...(forms as any).forms, { id: o.transfer, name: "Transfer talebi", kind: "general", fields: [{ id: "email", type: "email", label: "E-posta", required: true, role: "email" }] }] });
       const turn = db.chats.length;
       db.chats.push(body);
       save();
       const said = (o.replies ?? [])[turn] ?? { say: "Tamam." };
       if (said.error)
         return new Response(JSON.stringify({ type: "error", code: said.error, message: "Şu an çok yoğunuz." }) + "\n");
-      const reply = (window as any).__serverReply(said.say, said.cards ?? []);
+      const reply = (window as any).__serverReply(said.say, said.cards ?? [], undefined, JSON.parse(o.page ?? v1).offerings ?? []);
       const frames = [
         { type: "thread", threadId: thread },
         { type: "text", d: reply.words },
@@ -171,7 +178,7 @@ const mount = (page: Page, o: Opts = {}) =>
         : {}),
     });
     return Boolean(w.__page);
-  }})(${JSON.stringify(V1)}, ${JSON.stringify({ ...o, submission: SUBMISSION })}, ${JSON.stringify(FORMS)}, ${JSON.stringify(CARD_BODY)}, ${JSON.stringify(THREAD)}); })()`);
+  }})(${JSON.stringify(V1)}, ${JSON.stringify({ ...o, submission: SUBMISSION, transfer: FORM_TRANSFER })}, ${JSON.stringify(FORMS)}, ${JSON.stringify(CARD_BODY)}, ${JSON.stringify(THREAD)}); })()`);
 
 const until = (page: Page, cond: string, ms = 6000) =>
   page.evaluate<boolean>(`(async () => {
@@ -502,6 +509,40 @@ test(
       await mount(page);
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-page-foot-btn").length`), 0);
       await collect(page);
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: what the business offers: the strip and a reply's card seen, an item's detail opened, its button pressed",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([1280, 800]);
+      await mount(page, { page: V1_ITEMS, replies: [{ say: 'Bakın. [[show-offerings:{"names":["Deniz Odası","Havalimanı transferi"]}]]' }] });
+      // The opening view's strip, seen once.
+      assert.deepEqual(await events(page), [
+        { type: "view_item_list", itemIds: [SEA, TRANSFER], itemNames: ["Deniz Odası", "Havalimanı transferi"], placement: "opening" },
+      ]);
+      await ask(page, TYPED[3]);
+      assert.ok(await until(page, `document.querySelector(".${P}-offer-host ul")`));
+      // A tile opens its detail; the detail's button opens the form about it.
+      await page.evaluate(`document.querySelectorAll(".${P}-offer-host .${P}-offer-tile")[1].click()`);
+      assert.ok(await until(page, `document.querySelector(".${P}-offer-sheet")`));
+      await page.evaluate(`document.querySelector(".${P}-offer-sheet .${P}-avail-primary").click()`);
+      assert.ok(await until(page, `document.querySelector(".${P}-site-form[data-offering] form")`));
+      await page.evaluate(`(() => { const f = document.querySelector(".${P}-site-form[data-offering]");
+        const e = f.querySelector("input[id$='-email']"); e.value = ${JSON.stringify(TYPED[1])}; e.dispatchEvent(new Event("input", { bubbles: true }));
+        f.querySelector(".${P}-site-form-consent input").checked = true; f.querySelector("button[type=submit]").click(); })()`);
+      assert.ok(await until(page, `window.__events.some((e) => e.type === "form_sent")`));
+      const ev = (await events(page)).slice(1);
+      await collect(page);
+      assert.deepEqual(ev.map((e) => e.type), ["chat_message", "view_item_list", "view_item", "item_action", "form_open", "form_sent"]);
+      assert.deepEqual(ev[1], { type: "view_item_list", itemIds: [SEA, TRANSFER], itemNames: ["Deniz Odası", "Havalimanı transferi"], placement: "reply" });
+      assert.deepEqual(ev[2], { type: "view_item", itemId: TRANSFER, itemName: "Havalimanı transferi", placement: "reply" });
+      assert.deepEqual(ev[3], { type: "item_action", itemId: TRANSFER, itemName: "Havalimanı transferi", action: "request" });
+      assert.deepEqual(ev[4], { type: "form_open", formId: FORM_TRANSFER, formKind: "general", formName: "Transfer talebi", refilled: false, offeringId: TRANSFER });
+      assert.deepEqual(ev[5], { type: "form_sent", submissionId: SUBMISSION, formId: FORM_TRANSFER, formKind: "general", formName: "Transfer talebi", offeringId: TRANSFER });
     }, BROWSER);
   }
 );

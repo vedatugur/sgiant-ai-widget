@@ -45,6 +45,7 @@ import { buildAges, buildStepper } from "./booking-fields";
 import { plural, type BookingWords } from "./page-words";
 import { readItem, writeItem } from "./storage";
 import type { SitePageEvent } from "./page-events";
+import { offeringPhotoSrc, offeringPhotoSrcset, PAGE_OFFER_THUMB_SIZES } from "./page-offers";
 
 export interface CardContext {
   api: string;
@@ -79,6 +80,15 @@ export interface CardContext {
   onLive?(card: AvailabilityCard): void;
   /** For the page's host (3.7.0): `check_availability` and `select_item`. */
   onEvent?(e: SitePageEvent): void;
+  /** Where the business's items' photos are (3.8.0): a room an item names
+   *  shows its photo. Null or absent: no photos. */
+  offeringImage?: string | null;
+  /** The name of an item the page still offers, else null (3.8.0). */
+  offeringName?(id: string): string | null;
+  /** Open an item's detail from a room's photo (3.8.0). */
+  openOffering?(id: string, opener: HTMLElement): void;
+  /** A room photo's accessible name: `{name}` is the item's. */
+  itemDetails?: string;
   now?(): Date;
 }
 
@@ -194,6 +204,23 @@ export function checkIntoHost(host: HTMLElement, ctx: CardContext, stay: StayQue
   return card.dispose;
 }
 
+/**
+ * THE PAGE'S OWN CHECK WITH NO STAY YET (3.8.0): an item's "check
+ * availability". A card headed with the item's name, its dates and guests
+ * to choose, drawn in a new host the caller placed; the check draws the
+ * answer in its place, as a visitor's own check, with the item's room
+ * first. Cancelled: `onCancel`, and the caller removes the host.
+ */
+export function askIntoHost(
+  host: HTMLElement,
+  ctx: CardContext,
+  o: { title: string; heading?: string; prefer?: string; timeZone?: string; onCancel(): void }
+): () => void {
+  const card = mountCard(host, ctx);
+  card.ask(o.title, o.prefer ?? null, o.timeZone ?? null, o.onCancel, o.heading);
+  return card.dispose;
+}
+
 function mountCard(host: HTMLElement, ctx: CardContext) {
   const w = ctx.words;
   const lang = ctx.lang;
@@ -206,6 +233,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   const ranges: DateRangeControl[] = [];
   /** The check this host shows now (what a new check replaces). */
   let shownId: string | null = null;
+  /** An item's room, drawn first among its kind (3.8.0). */
+  let prefer: string | null = null;
   let seq = 0;
   let titles = 0;
 
@@ -271,7 +300,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       const res = await fetch(
         `${ctx.api}/public/ai/availability/${encodeURIComponent(id)}?siteKey=${encodeURIComponent(
           ctx.siteKey
-        )}&threadId=${encodeURIComponent(thread)}`,
+        )}&threadId=${encodeURIComponent(thread)}&lang=${encodeURIComponent(lang)}`,
         { credentials: "omit", cache: "no-store" }
       );
       const body = res.ok ? await res.json().catch(() => null) : null;
@@ -358,6 +387,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           checkOut: stay.checkOut,
           adults: stay.adults,
           ...(stay.childrenAges.length ? { childrenAges: stay.childrenAges } : {}),
+          // The photos' alt texts in the visitor's language (3.8.0).
+          language: lang,
           ...(await ctx.passBody(fresh)),
         }),
       });
@@ -420,14 +451,23 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   };
 
   /** The dates and guests, to check again. */
-  const editor = (card: AvailabilityCard | null, tz: string | null, opener: HTMLButtonElement) => {
+  const editor = (
+    card: AvailabilityCard | null,
+    tz: string | null,
+    /** The button it opens under, hidden meanwhile; null: the card is the
+     *  editor alone (an item's check, 3.8.0), and Cancel is `onCancel`. */
+    opener: HTMLButtonElement | null,
+    onCancel?: () => void,
+    /** The editor's own heading, where "other dates" would be wrong. */
+    heading?: string
+  ) => {
     if (root.querySelector(`.${PREFIX}-avail-edit`)) return;
     const zone = card?.timeZone ?? tz ?? "Europe/Istanbul";
     const today = todayIn(zone, now());
     const form = n("form", "avail-edit");
     form.noValidate = true;
     const baseId = `${PREFIX}-ae${Math.random().toString(36).slice(2, 8)}`;
-    const h = n("h4", "avail-edit-h", w.editTitle);
+    const h = n("h4", "avail-edit-h", heading ?? w.editTitle);
     h.id = `${baseId}-h`;
     form.setAttribute("aria-labelledby", h.id);
     const stay = card?.stay;
@@ -502,8 +542,10 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       const at = ranges.indexOf(dr);
       if (at >= 0) ranges.splice(at, 1);
       dr.destroy();
-      opener.hidden = false;
-      opener.focus();
+      if (opener) {
+        opener.hidden = false;
+        opener.focus();
+      } else onCancel?.();
     };
     cancel.addEventListener("click", close);
     form.addEventListener("keydown", (e) => {
@@ -550,12 +592,65 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       );
     });
     // Under the card's buttons, which give it their place while it is open.
-    const actions = opener.closest(`.${PREFIX}-avail-actions`) ?? opener;
-    actions.after(form);
-    opener.hidden = true;
+    if (opener) {
+      const actions = opener.closest(`.${PREFIX}-avail-actions`) ?? opener;
+      actions.after(form);
+      opener.hidden = true;
+    } else root.append(form);
     dr.focus();
     ctx.scrollDown();
     form.scrollIntoView?.({ block: "nearest" });
+  };
+
+  /** An item's check: its name, and the dates and guests to choose. */
+  const ask = (title: string, room: string | null, tz: string | null, onCancel: () => void, heading?: string) => {
+    clear();
+    prefer = room;
+    root.removeAttribute("aria-busy");
+    root.setAttribute("data-state", "ask");
+    const head = n("div", "avail-head");
+    const t = n("h3", "avail-title", title);
+    t.id = `${PREFIX}-aa-${++titles}-${Math.random().toString(36).slice(2, 6)}`;
+    t.tabIndex = -1;
+    root.setAttribute("aria-labelledby", t.id);
+    head.append(t);
+    root.append(head);
+    editor(null, tz, null, onCancel, heading);
+  };
+
+  /** A room's photo (3.8.0): its item's detail when the page still offers
+   *  it, else the picture alone. `blank`: an empty box of the same size. */
+  const thumb = (r: CardRoom, blank: boolean): HTMLElement => {
+    const photo = r.offering?.photo ?? null;
+    const base = ctx.offeringImage ?? null;
+    if (!photo || !base || blank) {
+      const box = n("span", "avail-thumb avail-thumb-blank");
+      box.setAttribute("aria-hidden", "true");
+      return box;
+    }
+    const im = n("img");
+    im.src = offeringPhotoSrc(base, photo, 320);
+    im.srcset = offeringPhotoSrcset(base, photo);
+    im.sizes = PAGE_OFFER_THUMB_SIZES;
+    im.width = 72;
+    im.height = 54;
+    im.loading = "lazy";
+    im.decoding = "async";
+    const id = r.offering!.id;
+    const name = ctx.offeringName?.(id) ?? null;
+    if (!name || !ctx.openOffering) {
+      im.alt = photo.alt;
+      const box = n("span", "avail-thumb");
+      box.append(im);
+      return box;
+    }
+    im.alt = "";
+    const b = n("button", "avail-thumb");
+    b.type = "button";
+    b.setAttribute("aria-label", (ctx.itemDetails ?? "{name}").replace("{name}", name));
+    b.append(im);
+    b.addEventListener("click", () => ctx.openOffering!(id, b));
+    return b;
   };
 
   const draw = (card: AvailabilityCard, mode: "live" | "past", pendingDone = false) => {
@@ -656,10 +751,17 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       if (!card.anyAvailable) root.append(n("p", "avail-none", w.noneAvailable));
       const list = n("ul", "avail-rooms");
       // The rooms that can be asked for first; the server's order within.
+      // An item's own room first among its kind (3.8.0).
+      const first = (list: CardRoom[]) =>
+        prefer ? [...list.filter((r) => r.offering?.id === prefer), ...list.filter((r) => r.offering?.id !== prefer)] : list;
       const rooms = [
-        ...card.rooms.filter((r) => r.verdict === "available"),
-        ...card.rooms.filter((r) => r.verdict !== "available"),
+        ...first(card.rooms.filter((r) => r.verdict === "available")),
+        ...first(card.rooms.filter((r) => r.verdict !== "available")),
       ];
+      // PHOTOS ONLY WHERE THERE ARE SOME (3.8.0): a room with no photo gets
+      // an empty box only when another room on this card has one, so the
+      // names stay in line; a card with none is drawn as before.
+      const photos = Boolean(ctx.offeringImage) && rooms.some((r) => r.offering?.photo);
       for (const r of rooms) {
         const li = n("li", "avail-room");
         li.setAttribute("data-verdict", r.verdict);
@@ -691,6 +793,12 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           }
           li.append(bottom);
         }
+        if (photos) {
+          const body = n("div", "avail-room-body");
+          body.append(...li.childNodes);
+          li.classList.add(`${PREFIX}-avail-room-thumbed`);
+          li.append(thumb(r, !r.offering?.photo), body);
+        }
         list.append(li);
       }
       if (rooms.length) root.append(list);
@@ -710,6 +818,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   return {
     load: (id: string, replay: boolean) => void load(id, replay),
     check: (stay: StayQuery, replaces: string | null) => void check(stay, replaces),
+    ask,
     error,
     dispose: () => {
       alive = false;

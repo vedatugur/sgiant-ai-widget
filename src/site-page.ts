@@ -23,6 +23,8 @@
  * back to English until it has a words file of its own.
  */
 
+import { readOfferings, type Offering } from "./offering";
+
 /** One language the page offers, for the switcher. */
 export interface SitePageLanguageInfo {
   /** `tr`, `en`, `de`, `ru`, `zh`, or a language added later. */
@@ -99,6 +101,13 @@ export interface SitePage {
   contact: SitePageContact;
   privacyUrl: string | null;
   forms: SitePageForm[];
+  /** What the business offers (3.8.0): the enabled items in its order, in
+   *  the page's language. Empty when off, or from an api before them. */
+  offerings: Offering[];
+  /** Where the items' photos are (3.8.0): an address on the api, to which a
+   *  photo adds `&p=&w=&v=` (./page-offers `offeringPhotoSrc`). Null when
+   *  the answer had none, or it was not on the api's own server. */
+  offeringImage: string | null;
   visitorPass: { required: boolean };
   indexable: boolean;
   demo: boolean;
@@ -295,6 +304,8 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
     contact: readContact(body.contact),
     privacyUrl: webAddress(body.privacyUrl),
     forms,
+    offerings: off ? [] : readOfferings(body.offerings, new Set(forms.map((f) => f.id))),
+    offeringImage: off ? null : apiImage(body.offeringImage, apiBase),
     // Asked for unless the page says, with a real false, that it needs none:
     // a pass sent where it is not needed is ignored, a missing one refused.
     visitorPass: { required: pass.required !== false },

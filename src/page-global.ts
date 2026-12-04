@@ -15,3 +15,16 @@ export {
   pageSchemeKey,
   pageSchemeScript,
 } from "./page-hero";
+// What the business offers (3.8.0): the strip's numbers, class names,
+// `sizes`, photo addresses and CSS, for a host that draws it on its server.
+export {
+  PAGE_OFFERS,
+  PAGE_OFFERS_CLASS,
+  PAGE_OFFER_TILE_SIZES,
+  PAGE_OFFER_CARD_SIZES,
+  PAGE_OFFER_DETAIL_SIZES,
+  offeringPhotoSrc,
+  offeringPhotoSrcset,
+  offeringTileImg,
+  pageOffersCss,
+} from "./page-offers";

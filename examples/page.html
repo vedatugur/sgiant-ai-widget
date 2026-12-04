@@ -29,6 +29,8 @@
       // ?ssr   (a stand-in for a server's page first, its cover in the
       //         contract's box, handed over with adopt and swapped on ready)
       // ?wide  (a wide logo and no square symbol)
+      // ?items=N, ?nophotos (what the hotel offers, 3.8.0; "What do you
+      //         offer?" or an item's name in the box draws its card)
       // Asked in the box: "busy" (the server is busy), "limit" (the
       // visitor's daily limit, 3.6.2), "Are you full on 24–28 July?" (a card
       // with no room free and no booking request, 3.6.2), a question naming
@@ -74,6 +76,14 @@
         document.documentElement.dir = answer.dir;
         document.title = answer.title;
         if (qs.has("wide") && answer.logo) answer.logo.symbol = null;
+        // What the hotel offers (3.8.0): "?items=N" the first N, "?nophotos"
+        // none with a photo. Without a server, every photo is one drawing.
+        if (Array.isArray(answer.offerings)) {
+          if (qs.has("items")) answer.offerings = answer.offerings.slice(0, Number(qs.get("items")) || 0);
+          if (qs.has("nophotos")) for (const it of answer.offerings) it.photos = [];
+          if (!qs.has("server") && answer.offeringImage)
+            answer.offeringImage = new URL("./page-assets/item.svg?kind=item", location.href).href;
+        }
         if (qs.has("avail") && CANNED[answer.language])
           answer.suggestions = [...Object.values(CANNED[answer.language]), CANNED_TWO[answer.language]];
         if (qs.has("kept")) {

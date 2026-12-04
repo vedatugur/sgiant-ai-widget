@@ -15,6 +15,8 @@
  * `taxesIncluded: true`, or with an amount that is not a plain decimal, is
  * read as no price at all, never rounded or shown as a "from" price.
  */
+import { readCardOffering } from "./offering";
+import type { OfferingPhotoRef } from "./page-offers";
 import { fill, plural, type BookingWords } from "./page-words";
 
 export const AVAILABILITY_TAG = "availability";
@@ -47,6 +49,9 @@ export interface CardRoom {
   verdict: "available" | "not_available";
   reasons: CardReason[];
   price: CardPrice | null;
+  /** The business's item for this room (3.8.0), attached when the card is
+   *  read: its id and first photo. Null: no item names this room. */
+  offering: { id: string; photo: OfferingPhotoRef | null } | null;
 }
 
 export interface CardStay {
@@ -183,6 +188,7 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
           : [],
       // A price only beside a room that is available.
       price: r.verdict === "available" ? readPrice(r.price) : null,
+      offering: readCardOffering(r.offering),
     });
   }
   const priceState =

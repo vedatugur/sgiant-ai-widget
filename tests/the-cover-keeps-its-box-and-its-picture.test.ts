@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
 import { PAGE_COVER_SIZES, PAGE_HERO, pageCoverCss } from "../dist/page-hero.js";
+import { PAGE_OFFERS_CLASS } from "../dist/page-offers.js";
 
 /**
  * THE COVER'S BOX AND THE COVER ITSELF, FROM THE SERVER'S PAGE TO THE
@@ -80,7 +81,11 @@ const mountPage = (page: Page, o: { fixture?: string; adopt?: string; attr?: boo
       apiBase: "https://api.example",
       page: JSON.parse(${JSON.stringify(o.fixture ?? V1)}),
       ${o.adopt ? `adopt: { cover: document.querySelector(${JSON.stringify(o.adopt)}) },` : ""}
-      onReady: () => w.__ready++,
+      onReady: () => {
+        w.__ready++;
+        // A host that hides its own page here (the page app does).
+        if (w.__hide) document.getElementById("host").style.display = "none";
+      },
     });
     return Boolean(w.__page);
   })()`);
@@ -184,6 +189,123 @@ test(
       await page.evaluate(`window.__page.ready`);
       assert.equal(await page.evaluate(`window.__ready`), 1);
       assert.equal(await page.evaluate(`document.getElementById("theirs").parentElement.className`), "host-cover");
+    }, BROWSER);
+  }
+);
+
+// ── 3.8.0: WHAT THE BUSINESS OFFERS, THE SAME BOX ON BOTH PAGES ───────────
+
+/** Four items, two with a photo, two without, so the strip scrolls. */
+const ITEMS = (() => {
+  const v1 = JSON.parse(V1);
+  return [
+    ...v1.offerings,
+    { id: "a-3", name: "Kahvaltı", summary: "Her sabah, terasta, yedi buçuktan ona kadar; köyün kendi ürünleriyle.", price: null, facts: [], photos: [v1.offerings[0].photos[1]], action: null },
+    { id: "a-4", name: "Spa", summary: null, price: "Kişi başı 30 EUR", facts: [], photos: [], action: null },
+  ];
+})();
+const PAGE_WITH_ITEMS = JSON.stringify({ ...JSON.parse(V1), offerings: ITEMS });
+const FONT = `system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
+
+/**
+ * The host's strip, as the README says to write it: in its opening view's
+ * column (16px a side, 760px at most), with the contract's CSS in the
+ * host's own colours, and the tiles' pictures from `offeringTileImg`.
+ */
+const hostStrip = (page: Page) =>
+  page.evaluate<{ strip: number[]; tiles: number[][]; photos: number[] }>(`(() => {
+    const C = SgiantAiWidgetPage.PAGE_OFFERS_CLASS;
+    const items = ${JSON.stringify(ITEMS)};
+    const base = "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=item";
+    document.body.style.margin = "0";
+    const style = document.createElement("style");
+    style.textContent = "*{box-sizing:border-box} body{font:16px/1.5 " + ${JSON.stringify(FONT)} + "} .log{display:flex;flex-direction:column;gap:14px;padding:16px max(16px,calc((100% - 760px) / 2)) 20px} .after{display:flex;flex-direction:column;gap:18px}"
+      + SgiantAiWidgetPage.pageOffersCss(".host-page", { bg: "#fff", raised: "#f4f5f7", border: "#e3e5ea", text: "#16181d", muted: "#596070" });
+    const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const any = items.some((i) => i.photos.length);
+    const tile = (i) => '<li class="' + C.item + '"><button type="button" class="' + C.tile + '" disabled>'
+      + (any ? (i.photos[0] ? '<span class="' + C.photo + '">' + SgiantAiWidgetPage.offeringTileImg(base, i.photos[0]) + '</span>' : '<span class="' + C.photo + ' ' + C.noPhoto + '"></span>') : "")
+      + '<span class="' + C.name + '">' + esc(i.name) + '</span>'
+      + (i.summary ? '<span class="' + C.summary + '">' + esc(i.summary) + '</span>' : "")
+      + (i.price ? '<span class="' + C.price + '">' + esc(i.price) + '</span>' : "")
+      + '</button></li>';
+    const host = document.createElement("div");
+    host.id = "host";
+    host.className = "host-page";
+    host.innerHTML = '<div class="log"><div class="after"><section class="' + C.strip + '" aria-labelledby="h-o" data-sgiant-aiw-offers>'
+      + '<div class="' + C.head + '"><h2 class="' + C.heading + '" id="h-o">Sunduklarımız</h2><span class="' + C.count + '" aria-hidden="true">1 / ' + items.length + '</span></div>'
+      + '<div class="' + C.rail + '"><ul class="' + C.list + '" aria-labelledby="h-o">' + items.map(tile).join("") + '</ul></div></section></div></div>';
+    document.head.append(style);
+    document.body.append(host);
+    const s = host.querySelector("." + C.strip).getBoundingClientRect();
+    return {
+      strip: [s.x, s.width, s.height],
+      tiles: [...host.querySelectorAll("." + C.item)].map((e) => { const r = e.getBoundingClientRect(); return [r.x - s.x, r.y - s.y, r.width, r.height]; }),
+      photos: [...host.querySelectorAll("." + C.photo)].map((e) => e.getBoundingClientRect().height),
+    };
+  })()`);
+
+const ourStrip = (page: Page) =>
+  page.evaluate<{ strip: number[]; tiles: number[][]; photos: number[] }>(`(() => {
+    const C = SgiantAiWidgetPage.PAGE_OFFERS_CLASS;
+    const strip = document.querySelector(".${P}-page [data-sgiant-aiw-offers]");
+    const s = strip.getBoundingClientRect();
+    return {
+      strip: [s.x, s.width, s.height],
+      tiles: [...strip.querySelectorAll("." + C.item)].map((e) => { const r = e.getBoundingClientRect(); return [r.x - s.x, r.y - s.y, r.width, r.height]; }),
+      photos: [...strip.querySelectorAll("." + C.photo)].map((e) => e.getBoundingClientRect().height),
+    };
+  })()`);
+
+test("the strip's contract: its class names are the window's own", () => {
+  for (const v of Object.values(PAGE_OFFERS_CLASS)) assert.match(v, /^sgiant-aiw-offer/);
+});
+
+test(
+  "in a browser: the host's strip and the window's are the same box at every width from 320px",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    const sizes: Array<[number, number]> = [
+      [320, 640], [360, 740], [375, 812], [390, 844], [412, 823], [639, 800], [640, 800],
+      [700, 500], [792, 900], [1024, 768], [1280, 800], [1440, 900],
+    ];
+    await withBrowser(async (page) => {
+      for (const v of sizes) {
+        await page.open(v, { mobile: v[0] < 640 });
+        const host = await hostStrip(page);
+        await page.evaluate(`document.getElementById("host").remove()`);
+        await mountPage(page, { fixture: PAGE_WITH_ITEMS });
+        const ours = await ourStrip(page);
+        const at = v.join("x");
+        assert.equal(ours.tiles.length, 4, at);
+        const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.5, `${at}: ${what} ${a} (host) against ${b} (window)`);
+        host.strip.forEach((n, i) => near(n, ours.strip[i]!, ["x", "width", "height"][i]!));
+        host.tiles.forEach((t, i) => t.forEach((n, k) => near(n, ours.tiles[i]![k]!, `tile ${i} ${["x", "y", "width", "height"][k]}`)));
+        host.photos.forEach((n, i) => near(n, ours.photos[i]!, `photo ${i}`));
+      }
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: a strip the visitor scrolled on the server's page is as far along in the window's",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([390, 844], { mobile: true });
+      await hostStrip(page);
+      const theirs = await page.evaluate<number>(`(() => {
+        const ul = document.querySelector("#host .${PAGE_OFFERS_CLASS.list}");
+        ul.scrollLeft = 272;
+        return ul.scrollLeft;
+      })()`);
+      assert.ok(theirs > 100, String(theirs));
+      // The host hides its page in onReady, as the page app does.
+      await page.evaluate(`window.__hide = true`);
+      await mountPage(page, { fixture: PAGE_WITH_ITEMS });
+      await page.evaluate(`window.__page.ready`);
+      const mine = await page.evaluate<number>(`document.querySelector(".${P}-page [data-sgiant-aiw-offers] .${PAGE_OFFERS_CLASS.list}").scrollLeft`);
+      assert.ok(Math.abs(mine - theirs) < 1, `${mine} against ${theirs}`);
     }, BROWSER);
   }
 );

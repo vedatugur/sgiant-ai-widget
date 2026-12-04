@@ -27,14 +27,22 @@ import type { SitePageFormRefusal } from "./page-events";
  * nothing). `answers` stay in the page: only what it chooses leaves it.
  */
 export type PageFormEvent =
-  | { kind: "open"; def: SiteFormDef; refilled: boolean }
+  | { kind: "open"; def: SiteFormDef; refilled: boolean; offeringId?: string }
   | {
       kind: "sent";
       def: SiteFormDef;
       id: string | null;
       answers: Readonly<Record<string, unknown>>;
+      offeringId?: string;
     }
-  | { kind: "refused"; def: SiteFormDef; reason: SitePageFormRefusal };
+  | { kind: "refused"; def: SiteFormDef; reason: SitePageFormRefusal; offeringId?: string };
+
+/** The item a form is opened about (3.8.0): its id, sent with the form as
+ *  `offeringId`, and the line the form shows ("About: …"). */
+export interface FormAbout {
+  offeringId: string;
+  line: string;
+}
 
 /**
  * A business's form sent from a page, as the kept conversation holds it
@@ -96,7 +104,9 @@ export interface PageControls {
   openForm(
     formId: string,
     prefill: Record<string, unknown>,
-    roomId?: string
+    roomId?: string,
+    /** The item the request is about (3.8.0, an item's card). */
+    about?: FormAbout
   ): Promise<"opened" | "failed">;
 }
 

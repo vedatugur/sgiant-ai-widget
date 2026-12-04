@@ -60,7 +60,9 @@ test("a card is read field by field; nothing the contract does not name survives
   const c = readAvailabilityCard(rogue)!;
   assert.ok(c);
   assert.ok(!JSON.stringify(c).includes("97"), "no count reaches the page");
-  assert.deepEqual(Object.keys(c.rooms[0]!).sort(), ["id", "name", "price", "reasons", "verdict"]);
+  // 3.8.0: and the room's item, read when the card is read (none here).
+  assert.deepEqual(Object.keys(c.rooms[0]!).sort(), ["id", "name", "offering", "price", "reasons", "verdict"]);
+  assert.equal(c.rooms[0]!.offering, null);
   assert.deepEqual(c.rooms[1]!.reasons, [{ code: "sold_out" }]);
   // Not a card: no id, an unknown status, a stay that ends before it starts.
   assert.equal(readAvailabilityCard({ ...CARD, id: "" }), null);
@@ -264,6 +266,6 @@ test("every language has every booking word, each plural its language needs, and
     assert.match(readFileSync(join(src, f), "utf8"), /MACHINE-DRAFTED, NOT YET REVIEWED BY A NATIVE SPEAKER/);
 });
 
-test("the parts a page draws itself: the availability card, and only it", () => {
-  assert.deepEqual([...PAGE_PART_NAMES], ["availability"]);
+test("the parts a page draws itself: the availability card, and since 3.8.0 the card of items", () => {
+  assert.deepEqual([...PAGE_PART_NAMES], ["availability", "offering"]);
 });

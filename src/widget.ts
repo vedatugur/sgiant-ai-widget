@@ -126,7 +126,7 @@ import {
   type SiteChatOptions,
 } from "./site-chat";
 import { readSiteSettings, type SiteSettings } from "./site-chat";
-import { pageOf, type SentRecord } from "./page-hooks";
+import { pageOf, type FormAbout, type SentRecord } from "./page-hooks";
 import { refusalOfCode, submissionIdOf, type SitePageFormRefusal } from "./page-events";
 import {
   buildSiteForm,
@@ -5114,8 +5114,11 @@ export function createAiChatWidget(
   async function openSiteForm(
     spec: SiteFormDirective,
     /** From a page's card: the room the guest chose (a room type id). */
-    room?: { ref: string }
+    room?: { ref: string },
+    /** From an item's card (3.8.0): the item the request is about. */
+    about?: FormAbout
   ): Promise<"opened" | "failed"> {
+    const aboutId = about ? { offeringId: about.offeringId } : {};
     const sf = opts.siteForms;
     const from = threadId;
     // A VISITOR MAY SEND MORE THAN ONE REQUEST (3.6.4, the owner's rule):
@@ -5143,11 +5146,18 @@ export function createAiChatWidget(
     }
     // The same form already open and not sent (a second "Request this
     // room"): the new stay and room go into it, and what was typed stays.
+    // An item's request (3.8.0) refills only the form open about that
+    // same item: one about another item is another request.
     const openNow = openSiteForms.get(def.id);
-    if (page && openNow?.isConnected && prefillSiteForm(openNow, prefill)) {
+    if (
+      page &&
+      openNow?.isConnected &&
+      (openNow.getAttribute("data-offering") ?? "") === (about?.offeringId ?? "") &&
+      prefillSiteForm(openNow, prefill)
+    ) {
       openNow.scrollIntoView?.({ block: "nearest" });
       openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
-      page.onForm({ kind: "open", def, refilled: true });
+      page.onForm({ kind: "open", def, refilled: true, ...aboutId });
       return "opened";
     }
     // On an assistant page: the consent sentence in the page's language, and
@@ -5193,7 +5203,7 @@ export function createAiChatWidget(
         thanks: L("siteFormThanks"),
       },
       // The window's own check held the form back (3.7.0: the page says so).
-      onHeld: (why) => page?.onForm({ kind: "refused", def, reason: why }),
+      onHeld: (why) => page?.onForm({ kind: "refused", def, reason: why, ...aboutId }),
       send: async (s): Promise<SiteFormOutcome> => {
         const post = async (fresh: boolean) =>
           fetch(sf.submitUrl, {
@@ -5214,6 +5224,8 @@ export function createAiChatWidget(
               consentText: s.consentText,
               website: s.website,
               ...(consent.language ? { language: consent.language } : {}),
+              // The item the request is about (3.8.0): only from its card.
+              ...aboutId,
               ...(page ? await page.submitBody(fresh) : {}),
             }),
           });
@@ -5224,7 +5236,7 @@ export function createAiChatWidget(
           message?: string;
         };
         const refused = (reason: SitePageFormRefusal): void =>
-          page?.onForm({ kind: "refused", def, reason });
+          page?.onForm({ kind: "refused", def, reason, ...aboutId });
         let res: Response;
         let body: Said;
         try {
@@ -5283,6 +5295,7 @@ export function createAiChatWidget(
               // business has: the hidden field's 200 carries none.
               id: res.status === 201 ? submissionIdOf(body) : null,
               answers: s.answers,
+              ...aboutId,
             });
           return { ok: true, thanks: body.thanks ?? null };
         }
@@ -5309,11 +5322,20 @@ export function createAiChatWidget(
         input.focus();
       },
     });
+    // WHAT IT IS ABOUT (3.8.0): an item's request says so under its title.
+    if (about) {
+      node.setAttribute("data-offering", about.offeringId);
+      const line = el("p", `${PREFIX}-site-form-about`);
+      line.textContent = about.line;
+      const title = node.querySelector(`.${PREFIX}-form-title`);
+      if (title) title.after(line);
+      else node.prepend(line);
+    }
     openSiteForms.set(def.id, node);
     log.appendChild(node);
     scrollDown(true);
     if (page) {
-      page.onForm({ kind: "open", def, refilled: false });
+      page.onForm({ kind: "open", def, refilled: false, ...aboutId });
       // On a page the form takes the visitor's attention: its first field
       // with a mouse; its title on a touch screen, where a focused field
       // would open the keyboard over the form before it was read.
@@ -5996,10 +6018,11 @@ export function createAiChatWidget(
       scrollDown,
       threadId: () => threadId ?? null,
       syncBox: () => syncBusy(),
-      openForm: (formId, prefill, roomId) =>
+      openForm: (formId, prefill, roomId, about) =>
         openSiteForm(
           { id: formId, prefill: { ...prefill } },
-          roomId !== undefined ? { ref: roomId } : undefined
+          roomId !== undefined ? { ref: roomId } : undefined,
+          about
         ),
     });
   }

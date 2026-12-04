@@ -95,3 +95,40 @@ test("entrances keep their fade under reduced motion — softer, never zero", ()
     );
   }
 });
+
+test("what a business offers (3.8.0) keeps the page's floor: targets, hover, motion", async () => {
+  const { pageCss } = await import("../dist/page-styles.js");
+  const css: string = pageCss();
+  const P = "sgiant-aiw";
+  // Every control it adds is a thumb's size: the arrows, the close button.
+  for (const sel of ["offers-nav", "offer-close", "offer-gnav"])
+    assert.match(css, new RegExp(`\\.${P}-${sel}\\{[^}]*width:var\\(--pg-hit\\);height:var\\(--pg-hit\\)`), sel);
+  // A room's photo is a button bigger than 44px either way.
+  assert.match(css, new RegExp(`\\.${P}-avail-thumb\\{[^}]*width:72px;height:54px`));
+  // No transition of everything, and motion only of transform and opacity.
+  assert.ok(!/transition:\s*all/.test(css), "transition: all");
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/offer/.test(selector!)) continue;
+    for (const t of body!.matchAll(/transition:([^;]+)/g))
+      for (const part of t[1]!.split(","))
+        assert.ok(["transform", "opacity", "none"].includes(part.trim().split(/\s+/)[0]!), `${selector!.trim()}: ${part}`);
+  }
+  // A hover effect of the items only where there is a mouse.
+  const hoverBlock = css.match(/@media \(hover:hover\) and \(pointer:fine\)\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  for (const m of css.matchAll(new RegExp(`\\.${P}-offer[a-z-]*:hover`, "g")))
+    assert.ok(hoverBlock.includes(m[0]), `${m[0]} outside the hover media`);
+  // Under reduced motion each of its keyframes is softened, not removed.
+  const reduced = css.match(/@media \(prefers-reduced-motion: reduce\)\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  for (const m of css.matchAll(new RegExp(`@keyframes (${P}-offer-[a-z-]+)\\{from\\{([^}]*)\\}`, "g"))) {
+    if (!/transform/.test(m[2]!)) continue;
+    assert.match(reduced, new RegExp(`@keyframes ${m[1]}\\{from\\{opacity:0\\}`), `${m[1]} keeps moving under reduced motion`);
+  }
+  // Entrances start a little smaller, never from nothing.
+  assert.match(css, new RegExp(`@keyframes ${P}-offer-in\\{from\\{opacity:0;transform:scale\\(\\.97\\)\\}`));
+  // UI motion under 300ms: a fixed duration, or the base token cut to 0.8.
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/offer/.test(selector!)) continue;
+    for (const m of body!.matchAll(/(\d+)ms/g)) if (Number(m[1]) >= 300) assert.fail(`${selector}: ${m[0]}`);
+    assert.ok(!/var\(--duration-(base|slow)\)(?! \* \.8)/.test(body!), `${selector}: a full base duration`);
+  }
+});

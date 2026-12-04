@@ -52,11 +52,14 @@
   },
   "privacyUrl": "https://ornek-koy-otel.example/gizlilik",
   "forms": [],
+  "offerings": [],
+  "offeringImage": "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=item",
   "visitorPass": {
     "required": true
   },
   "indexable": false,
   "demo": false,
   "poweredBy": true,
-  "keepConversation": "tab"
+  "keepConversation": "tab",
+  "measurement": null
 }

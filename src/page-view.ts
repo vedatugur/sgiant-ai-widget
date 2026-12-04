@@ -35,7 +35,10 @@ import { PREFIX } from "./prefix";
 import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers } from "./availability";
-import { availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
+import { askIntoHost, availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
+import { OFFERING_TAG, type Offering } from "./offering";
+import { buildRow, offeringPart, openOfferDetail, type OfferContext } from "./offering-card";
+import { PAGE_OFFERS_CLASS } from "./page-offers";
 import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
 import { sentSiteForm, type SiteFormDef } from "./site-form";
 import { PAGE_COVER_SIZES, pageSchemeKey } from "./page-hero";
@@ -110,6 +113,14 @@ export interface SitePageOptions {
      * is read. A box already holding text (a kept draft) is left alone.
      */
     box?: HTMLTextAreaElement | HTMLInputElement | null;
+    /**
+     * The server-drawn page's "What we offer" strip (3.8.0), the element
+     * marked `data-sgiant-aiw-offers` (./page-offers has its markup). When
+     * the visitor scrolled it before this page took over, the page's own
+     * strip is scrolled as far at the hand-over (`ready`). Without it, the
+     * first element so marked outside this page is read.
+     */
+    offers?: HTMLElement | null;
   };
   /**
    * Called once, when the opening view is drawn with its cover decoded and
@@ -169,14 +180,16 @@ const PAGE_BG = { light: "#ffffff", dark: "#111317" } as const;
 
 /**
  * PARTS A PAGE DRAWS ITSELF (3.6.0): the availability card,
- * `[[availability:{"id":…}]]` (channel-calendar.yaml `stage_d`). A part
+ * `[[availability:{"id":…}]]` (channel-calendar.yaml `stage_d`), and since
+ * 3.8.0 the card of what the business offers, `[[offering:{"ids":[…]}]]`
+ * (site-page.yaml `offerings`), which the server places after a reply. A part
  * named here is drawn by its renderer whether or not the window's parts
  * dictionary knows it, live and again from a kept conversation; the column
  * gives it the full width. Its renderer needs the page (its api, its
  * visitor pass, its language), so each page builds its own; the names are
  * fixed here.
  */
-export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG];
+export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG, OFFERING_TAG];
 
 /** Codes of a refusal that is not "we are busy". */
 const NOT_BUSY = new Set([
@@ -728,6 +741,44 @@ function build(
     });
     const contacts = contactBlock(page.contact, w, undefined, false, reached("opening"));
 
+    // ── What the business offers (3.8.0) ──────────────────────────────────
+    const ow = pack.offers;
+    let actOn: OfferContext["act"] = () => {};
+    const offerCtx: OfferContext = {
+      offerings: () => page.offerings,
+      offeringImage: page.offeringImage,
+      words: ow,
+      root: () => (root.isConnected ? root : null),
+      emit,
+      act: (item, from) => actOn(item, from),
+      actionLabel: (item) =>
+        item.action?.kind === "availability"
+          ? ow.checkAvailability
+          : item.action?.kind === "request"
+            ? ow.leaveRequest
+            : null,
+    };
+    // The opening view's strip: every item, after the questions and before
+    // the requests and the contact links. The server's page draws the same
+    // box (./page-offers), so it neither moves nor changes at the hand-over:
+    // drawn without motion.
+    const strip = page.offerings.length
+      ? buildRow(page.offerings, offerCtx, { heading: true, placement: "opening", animate: false })
+      : null;
+    let stripSeen = false;
+    /** The strip was seen (3.8.0): once a page load, the first time the
+     *  opening view is on screen with it. */
+    const seeStrip = (): void => {
+      if (stripSeen || !strip || !strip.isConnected) return;
+      stripSeen = true;
+      emit({
+        type: "view_item_list",
+        itemIds: page.offerings.map((i) => i.id),
+        itemNames: page.offerings.map((i) => i.name),
+        placement: "opening",
+      });
+    };
+
     const placeOpening = (): void => {
       if (!controls) return;
       const { log, suggestionsEl } = controls;
@@ -738,6 +789,7 @@ function build(
         greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
       anchor.after(after);
       after.replaceChildren(suggestionsEl);
+      if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
       if (contacts) after.append(contacts);
       // The opening view is read from its top; a conversation kept from
@@ -790,9 +842,18 @@ function build(
             shownTotals.set(r.id, { total: r.price.total, currency: r.price.currency });
       },
       onEvent: emit,
+      // A room's photo (3.8.0): its item's, opening the item's detail.
+      offeringImage: page.offeringImage,
+      offeringName: (id) => page.offerings.find((i) => i.id === id)?.name ?? null,
+      openOffering: (id, opener) => {
+        const item = page.offerings.find((i) => i.id === id);
+        if (item) openOfferDetail(item, opener, offerCtx, "availability");
+      },
+      itemDetails: ow.itemDetails,
     };
     const parts: Record<string, (host: HTMLElement, spec: unknown) => (() => void) | void> = {
       [AVAILABILITY_TAG]: availabilityPart(cardCtx),
+      [OFFERING_TAG]: offeringPart(offerCtx),
     };
     /** A check the page runs itself, drawn as a new card under the form. */
     const checkStay = (stay: { checkIn: string; checkOut: string; adults: number; childrenAges: number[] }) => {
@@ -801,6 +862,68 @@ function build(
       controls.log.append(host);
       checkIntoHost(host, cardCtx, stay);
       controls.scrollDown(true);
+    };
+
+    /**
+     * AN ITEM'S BUTTON (3.8.0). "Check availability": the page's own stay
+     * check, its dates to choose, no model turn; the answer is drawn in the
+     * conversation as a visitor's own check. "Leave a request": the
+     * business's form, saying what it is about, and sent with the item's
+     * id. Both need a conversation (the api checks and takes a form only
+     * in one): before the first question there is none, and the visitor's
+     * wish is sent as a message instead, as a request chip does.
+     */
+    actOn = (item: Offering, from) => {
+      if (o.preview || !controls || !item.action) return;
+      const c = controls;
+      const action = item.action;
+      emit({ type: "item_action", itemId: item.id, itemName: item.name, action: action.kind });
+      if (!c.threadId()) {
+        from.closeDetail?.();
+        c.send(fill(action.kind === "availability" ? ow.askAvailability : ow.askRequest, { name: item.name }));
+        return;
+      }
+      const back = from.returnTo ?? from.button;
+      if (action.kind === "availability") {
+        from.closeDetail?.();
+        const host = node("div", "widget custom");
+        c.log.append(host);
+        let dispose: () => void = () => {};
+        dispose = askIntoHost(host, cardCtx, {
+          title: item.name,
+          heading: ow.stayTitle,
+          prefer: item.id,
+          timeZone: hotelZone,
+          onCancel: () => {
+            dispose();
+            host.remove();
+            if (back.isConnected) back.focus({ preventScroll: true });
+            else if (fine()) c.input.focus({ preventScroll: true });
+          },
+        });
+        c.scrollDown(true);
+        return;
+      }
+      from.button.disabled = true;
+      from.msg.hidden = true;
+      void c
+        .openForm(action.formId, {}, undefined, { offeringId: item.id, line: fill(ow.about, { name: item.name }) })
+        .then((out) => {
+          from.button.disabled = false;
+          if (out !== "opened") {
+            from.msg.textContent = pack.booking.formFailed;
+            from.msg.hidden = false;
+            return;
+          }
+          if (!from.closeDetail) return;
+          // The detail held the focus while the form opened: the form's
+          // title takes it once the detail is gone.
+          from.closeDetail();
+          const formEl = [...c.log.querySelectorAll<HTMLElement>(`.${PREFIX}-site-form[data-offering]`)]
+            .filter((f) => f.getAttribute("data-offering") === item.id)
+            .pop();
+          formEl?.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
+        });
     };
 
     // ── The box held shut: the visitor's daily limit (3.6.2) ─────────────
@@ -946,22 +1069,24 @@ function build(
       onForm(e) {
         const formKind: SitePageFormKind = e.def.kind === "booking_request" ? "booking_request" : "general";
         const form = { formId: e.def.id, formKind };
+        // The item a request is about (3.8.0), last, only when there is one.
+        const about = e.offeringId ? { offeringId: e.offeringId } : {};
         if (e.kind === "open") {
           setState("form");
-          emit({ type: "form_open", ...form, formName: e.def.name, refilled: e.refilled });
+          emit({ type: "form_open", ...form, formName: e.def.name, refilled: e.refilled, ...about });
           return;
         }
         if (e.kind === "refused") {
           // The same request again is thanked in the server's sentence, as
           // before; the other refusals leave the form open.
           if (e.reason === "already_sent") setState("submitted");
-          emit({ type: "form_refused", ...form, reason: e.reason });
+          emit({ type: "form_refused", ...form, reason: e.reason, ...about });
           return;
         }
         setState("submitted");
         // The hidden field's 200 has no id: nothing reached the business.
         if (!e.id) return;
-        emit({ type: "form_sent", submissionId: e.id, ...form, formName: e.def.name, ...sentFacts(e.def, e.answers) });
+        emit({ type: "form_sent", submissionId: e.id, ...form, formName: e.def.name, ...sentFacts(e.def, e.answers), ...about });
       },
       submitExtras: () => hostExtras(o.submitExtras, SUBMIT_KEYS),
       turnExtras: () => hostExtras(o.turnExtras, TURN_KEYS),
@@ -1029,6 +1154,7 @@ function build(
           const blank = c.panel.classList.contains(`${PREFIX}-blank`);
           root.classList.toggle(`${PREFIX}-page-blank`, blank);
           newBtn.hidden = blank || o.preview;
+          if (blank) seeStrip();
         };
         const watch = new MutationObserver(syncBlank);
         watch.observe(c.panel, { attributes: true, attributeFilter: ["class"] });
@@ -1235,6 +1361,24 @@ function build(
     };
   };
   const carryBox = (): void => readBox()();
+  // THE STRIP'S SCROLL IS NOT LOST EITHER (3.8.0): read before `onReady`
+  // (a host may hide its page there, and a hidden list says 0), given after.
+  const readOffers = (): (() => void) => {
+    if (o.preview) return () => {};
+    const L = `.${PAGE_OFFERS_CLASS.list}`;
+    const theirs =
+      o.adopt?.offers ??
+      [...(o.container.ownerDocument ?? document).querySelectorAll<HTMLElement>("[data-sgiant-aiw-offers]")].find(
+        (e) => !root.contains(e)
+      ) ??
+      null;
+    const from = theirs?.matches?.(L) ? theirs : (theirs?.querySelector<HTMLElement>(L) ?? null);
+    const left = from?.scrollLeft ?? 0;
+    return () => {
+      const mine = root.querySelector<HTMLElement>(`[data-sgiant-aiw-offers] ${L}`);
+      if (mine && left) mine.scrollLeft = left;
+    };
+  };
   // Now, too: the page's box took the focus as it was built (a mouse), so
   // what is typed from here on goes into it, and it must start with what
   // was typed before. At the hand-over, again, for a box that stayed empty.
@@ -1276,12 +1420,14 @@ function build(
         coverFig.append(taken.node);
       }
       const give = readBox();
+      const giveOffers = readOffers();
       try {
         o.onReady?.();
       } catch {
         /* a host's listener is not the page's problem */
       }
       give();
+      giveOffers();
       root.dispatchEvent(new CustomEvent(`${PREFIX}:ready`, { bubbles: true }));
       markReady();
     })

@@ -238,6 +238,44 @@ export type VisitorWindowLabels = Pick<
   (typeof VISITOR_WINDOW_KEYS)[number]
 >;
 
+/**
+ * WHAT A BUSINESS OFFERS (3.8.0): the opening view's strip, a reply's card,
+ * an item's detail. Plain words for any kind of business: nothing here
+ * says room, dish or hotel. `{name}` is an item's name, `{n}` and
+ * `{total}` numbers.
+ */
+export interface OfferWords {
+  /** The opening view's strip, and a row's name for a screen reader. */
+  title: string;
+  /** Which tile or photo of how many: "2 / 5". */
+  count: string;
+  prev: string;
+  next: string;
+  /** Opens an item's detail from its card. */
+  details: string;
+  /** A room photo on an availability card: opens its item's detail. */
+  itemDetails: string;
+  /** The detail's gallery, for a screen reader. */
+  photos: string;
+  /** Closes the detail. */
+  close: string;
+  /** An item's action: the page's own stay check. */
+  checkAvailability: string;
+  /** Over the dates and guests of an item's own check. */
+  stayTitle: string;
+  /** An item's action: the business's form about it. */
+  leaveRequest: string;
+  /** Under the form's title: what the request is about. */
+  about: string;
+  /** In a card's place when none of its items is offered any more. */
+  gone: string;
+  /** Sent as the visitor's own message when an item's action needs a
+   *  conversation and there is none yet (the opening view): the assistant
+   *  asks for the dates. */
+  askAvailability: string;
+  askRequest: string;
+}
+
 /** One language of the page: its code, its page words, its window words. */
 export interface PageLanguagePack {
   /** The code the page's answer uses: `tr`, `en`, `de`, `ru`, `zh`. */
@@ -246,6 +284,8 @@ export interface PageLanguagePack {
   window: VisitorWindowLabels;
   /** The availability card and the booking request (3.6.0). */
   booking: BookingWords;
+  /** What the business offers (3.8.0). */
+  offers: OfferWords;
 }
 
 /** `{token}` filled from `params`; a token with no value is left as it is. */

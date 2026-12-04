@@ -32,7 +32,7 @@ test("the example carries the very bytes the tests read", () => {
       readFileSync(join(import.meta.dirname, "..", "examples", "page-fixtures", f)),
       f
     );
-  assert.match(readFileSync(join(FIX, "README.md"), "utf8"), /508c5cc9/);
+  assert.match(readFileSync(join(FIX, "README.md"), "utf8"), /2017263f/);
 });
 
 test("the open page: every field the page draws", () => {

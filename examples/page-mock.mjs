@@ -81,12 +81,16 @@ const REPLY = {
     busy: "Şu anda çok yoğunuz, biraz sonra tekrar deneyin.",
     daily: "Bugün burada sorabileceğiniz soruların sınırına ulaştınız. Yarın yeniden yazabilir ya da bizimle doğrudan iletişime geçebilirsiniz.",
     pass: "Bağlantınızı doğrulayamadık. Sayfayı yenileyip tekrar deneyin.",
+    items: "Otelimizde sunduklarımızdan bazıları:",
+    oneItem: "İşte ayrıntıları:",
   },
   en: {
     plain:
       "Örnek Koy Otel has three kinds of rooms:\n\n- **Standard room**: garden view, for two\n- **Sea-view room**: with a balcony, for two\n- **Family room**: up to four people\n\nBreakfast is included in every room. Tell me your dates and we can look for the right room together.",
     form: "I can pass your request to the hotel. Fill in the form below; the hotel will get back to you soon.",
     busy: "We are very busy right now. Please try again in a little while.",
+    items: "Here are some of the things we offer:",
+    oneItem: "Here are the details:",
     daily: "You have reached today's limit of questions here. You can write again tomorrow, or contact us directly.",
     pass: "We could not verify your connection. Reload the page and try again.",
   },
@@ -140,6 +144,55 @@ const ROOMS = [
   { id: "3f2a9c1e-0b7d-4e55-9a61-7d2c8e4b1a03", night: { TRY: 5600, EUR: 162 }, max: 4 },
   { id: "3f2a9c1e-0b7d-4e55-9a61-7d2c8e4b1a04", night: { TRY: 7900, EUR: 229 }, max: 4 },
 ];
+
+/**
+ * WHAT THE DEMO HOTEL OFFERS (3.8.0), beyond the fixture's two: a family
+ * room and a boat trip, so the strip is a row that scrolls. Their photos,
+ * like the fixture's, are drawn by `itemPicture` (no photograph of any
+ * real place).
+ */
+const EXTRA_ITEMS = [
+  {
+    id: "7e1b3d5f-2a4c-4e6a-8b0d-1f3e5a7c9b21",
+    name: "Aile Odası",
+    summary: { tr: "Dört kişiye kadar, iki ayrı yatak alanıyla.", en: "Up to four people, with two separate sleeping areas.", de: "Bis zu vier Personen, mit zwei getrennten Schlafbereichen." },
+    price: { tr: "Gecelik 162 EUR'dan", en: "From 162 EUR a night", de: "Ab 162 EUR pro Nacht" },
+    facts: { tr: [["Kişi", "En çok 4"], ["Alan", "36 m²"], ["Yatak", "1 çift, 2 tek"], ["Manzara", "Bahçe"]], en: [["Guests", "Up to 4"], ["Size", "36 m²"], ["Beds", "1 double, 2 single"], ["View", "Garden"]], de: [["Personen", "Bis zu 4"], ["Größe", "36 m²"], ["Betten", "1 Doppel, 2 Einzel"], ["Aussicht", "Garten"]] },
+    photos: ["d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6", "e2f3a4b5-c6d7-4e8f-90a1-b2c3d4e5f6a7", "f3a4b5c6-d7e8-4f90-a1b2-c3d4e5f6a7b8"],
+    alt: { tr: "Geniş bir aile odası", en: "A large family room", de: "Ein großes Familienzimmer" },
+    action: { kind: "availability" },
+  },
+  {
+    id: "8f2c4e6a-3b5d-4f7b-9c1e-2a4c6e8a0c32",
+    name: "Koy turu",
+    summary: { tr: "Sabah kalkan teknemizle koylarda yarım gün. Öğle yemeği dahil.", en: "A half day around the bays on our morning boat. Lunch included.", de: "Ein halber Tag in den Buchten mit unserem Morgenboot. Mittagessen inklusive." },
+    price: { tr: "Kişi başı 40 EUR", en: "40 EUR per person", de: "40 EUR pro Person" },
+    facts: { tr: [["Süre", "4 saat"]], en: [["Length", "4 hours"]], de: [["Dauer", "4 Stunden"]] },
+    photos: ["a4b5c6d7-e8f9-4a0b-b1c2-d3e4f5a6b7c8"],
+    alt: { tr: "Koyda demirli bir tekne", en: "A boat at anchor in a bay", de: "Ein Boot vor Anker in einer Bucht" },
+    action: { kind: "request", formId: FORM_TRANSFER },
+  },
+];
+
+/**
+ * An item's photo, drawn (3.8.0): a solid ground and a few soft shapes in a
+ * colour of its own, the photo's id and width written in a corner. SVG,
+ * served where the platform serves its webp.
+ */
+export function itemPicture(p, w) {
+  let h = 0;
+  for (const ch of String(p)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const hue = h % 360;
+  const width = Number(w) || 640;
+  const height = Math.round((width * 3) / 4);
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 400 300">` +
+    `<rect width="400" height="300" fill="hsl(${hue} 45% 62%)"/>` +
+    `<circle cx="${80 + (h % 200)}" cy="90" r="46" fill="hsl(${(hue + 40) % 360} 70% 82%)"/>` +
+    `<path d="M0 230 Q 100 ${170 + (h % 40)} 200 220 T 400 210 V300 H0z" fill="hsl(${(hue + 180) % 360} 35% 40%)"/>` +
+    `<text x="12" y="288" font-family="system-ui,sans-serif" font-size="14" fill="#fff">${String(p).slice(0, 8)} · ${width}w</text></svg>`
+  );
+}
 
 /** The general consent (the transfer form's), by language. */
 const CONSENT = {
@@ -228,7 +281,23 @@ export const KEPT_CHECKS = { old: "6c1d0f3a-5e2b-4a7c-8d90-0a1b2c3d4e5f", gone: 
  * Written with nothing from around it, so a test can run this very function
  * in a page (`String(serverReply)`).
  */
-export function serverReply(modelText, cardIds = [], formWanted = undefined) {
+export function serverReply(modelText, cardIds = [], formWanted = undefined, offerings = []) {
+  // The model's request for the card of what the business offers (3.8.0):
+  // names, resolved by the server against the enabled items (letter case
+  // and spacing aside), at most four, unknown names dropped.
+  const wanted = [];
+  const ask = /\[\[\s*show-offerings\s*:\s*(\{[\s\S]*?\})\s*\](?:\s*\])+/i.exec(String(modelText));
+  if (ask) {
+    try {
+      const fold = (t) => String(t).normalize("NFKC").toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
+      for (const name of JSON.parse(ask[1]).names ?? []) {
+        const item = offerings.find((o) => fold(o.name) === fold(name));
+        if (item && !wanted.includes(item.id) && wanted.length < 4) wanted.push(item.id);
+      }
+    } catch {
+      /* not a request the server would take */
+    }
+  }
   const directive = /\[\[\s*([a-z][a-z0-9-]*)\s*(?::\s*(\{[\s\S]*?\})\s*)?\](?:\s*\])+/gi;
   let form = formWanted ?? null;
   const words = String(modelText)
@@ -247,6 +316,8 @@ export function serverReply(modelText, cardIds = [], formWanted = undefined) {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   const parts = cardIds.map((id) => `[[availability:${JSON.stringify({ id })}]]`);
+  // After the availability cards, before the form; none in a turn with cards.
+  if (wanted.length && !cardIds.length) parts.push(`[[offering:${JSON.stringify({ ids: wanted })}]]`);
   if (form) parts.push(`[[site-form:${JSON.stringify(form)}]]`);
   return { words, tail: parts.length ? `\n\n${parts.join("\n\n")}` : "" };
 }
@@ -365,6 +436,24 @@ export function createPageMock(o) {
     }
     // Each language's address, on this page, so the menu really switches.
     for (const l of p.languages) l.address = o.pageAddress(l.code);
+    // What the hotel offers (3.8.0): the fixture's items and two more, their
+    // photos on this server (examples/page.html: "?items=N", "?nophotos").
+    if (Array.isArray(p.offerings) && p.state === "open") {
+      const L = ["tr", "en", "de"].includes(lang) ? lang : "en";
+      p.offerings = [
+        ...p.offerings,
+        ...EXTRA_ITEMS.map((x) => ({
+          id: x.id,
+          name: x.name,
+          summary: x.summary[L],
+          price: x.price[L],
+          facts: x.facts[L].map(([label, value]) => ({ label, value })),
+          photos: x.photos.map((ph, i) => ({ p: ph, v: "1", width: 1600, height: 1200, alt: i === 0 ? x.alt[L] : "" })),
+          action: x.action,
+        })),
+      ];
+      p.offeringImage = `${new URL(o.assets).origin}/public/ai/site-page/image?slug=${p.slug}&kind=item`;
+    }
     return p;
   }
 
@@ -452,6 +541,19 @@ export function createPageMock(o) {
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }
+    // What the hotel offers (3.8.0): the model asks for the card by names,
+    // the server places it after the words.
+    const items = (await pageFor(lang, "v1")).offerings ?? [];
+    const one = items.find((i) => q.includes(i.name.toLocaleLowerCase("tr")));
+    if (/sunduk|neler var|what do you offer|offer|angebot|предлага|服务/.test(q) || one) {
+      const names = one ? [one.name] : items.slice(0, 3).map((i) => i.name);
+      const said = one ? (r.oneItem ?? REPLY.en.oneItem) : (r.items ?? REPLY.en.items);
+      const reply = serverReply(`${said}\n\n[[show-offerings:${JSON.stringify({ names })}]]`, [], undefined, items);
+      for (const w of words(reply.words, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      if (reply.tail) frames.push({ type: "assistant_delta", text: reply.tail });
+      frames.push({ type: "done", messageId: crypto.randomUUID() });
+      return stream(frames);
+    }
     const wantsForm = /talep|request|anfrage|заявк|请求|oda ayır|book|reserv|бронир|预订/.test(q);
     let text = /long|uzun|ulaşım|get here/.test(q) ? LONG : wantsForm ? r.form : r.plain;
     if (wantsForm) {
@@ -516,12 +618,21 @@ export function createPageMock(o) {
     const priced = !(kind === "pending" && gets < 2);
     const price = (r) =>
       priced ? { total: (r.night[currency] * nights).toFixed(2), currency, nights, taxesIncluded: true, asOf } : null;
+    // The rooms an item names carry its first photo (3.8.0): the sea room
+    // is the fixture's "Deniz Odası", the family room the demo's own.
+    const ROOM_ITEMS = {
+      1: { id: "6d2c8e1a-3b7f-4a95-8c04-1e9f2b7d5a63", p: "b3e7a910-5c2d-4f68-9e1a-7d4c2b8f6e05", v: "7c4e1a9b2d3f5e60" },
+      2: { id: EXTRA_ITEMS[0].id, p: EXTRA_ITEMS[0].photos[0], v: "1" },
+    };
     const room = (i, reasons) => ({
       id: ROOMS[i].id,
       name: w.rooms[i],
       verdict: reasons.length ? "not_available" : "available",
       reasons,
       price: reasons.length ? null : price(ROOMS[i]),
+      ...(ROOM_ITEMS[i]
+        ? { offering: { id: ROOM_ITEMS[i].id, photo: { p: ROOM_ITEMS[i].p, v: ROOM_ITEMS[i].v, width: 1600, height: 1200, alt: "" } } }
+        : {}),
     });
     const fits = (i) => (guests > ROOMS[i].max ? [{ code: "too_many_guests", max: ROOMS[i].max }] : []);
     let rooms;
@@ -605,6 +716,10 @@ export function createPageMock(o) {
       passes.add(pass);
       return json({ pass, expiresAt: new Date(Date.now() + 1_800_000).toISOString() });
     }
+    if (path === "/public/ai/site-page/image" && url.searchParams.get("kind") === "item")
+      return new Response(itemPicture(url.searchParams.get("p") ?? "", url.searchParams.get("w")), {
+        headers: { "content-type": "image/svg+xml", "cache-control": "max-age=31536000, immutable" },
+      });
     if (path === "/public/ai/chat") return chat(await request.json());
     if (path === "/public/ai/site-forms") return json(forms(url.searchParams.get("lang") ?? "tr"));
     if (path === "/public/ai/site-forms/submit") {

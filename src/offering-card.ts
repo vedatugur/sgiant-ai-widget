@@ -1,0 +1,497 @@
+/**
+ * WHAT A BUSINESS OFFERS, DRAWN (3.8.0).
+ *
+ * Three views of the page's items (./offering), for any kind of business:
+ *
+ *  - the ROW: tiles side by side that snap as they scroll, the next one
+ *    peeking, each tile ONE button that opens the item's detail. The
+ *    opening view's strip ("What we offer", every item) and a reply's card
+ *    of two to four items are this row. Its boxes are the contract's
+ *    (./page-offers), so the server's copy of the strip is the same box.
+ *  - the CARD: one item under a reply, whole: its photo, name, summary, up
+ *    to three facts, its price in its own words, and its button.
+ *  - the DETAIL: the page's dialog, a sheet on a phone and a column above:
+ *    a gallery that snaps (the browser's own scrolling, no gesture code),
+ *    every fact, the price and the button.
+ *
+ * Every colour, radius and duration is the page's own (./page-styles). A
+ * card drawn again from a kept conversation (`data-replay` on its host)
+ * reads the page's CURRENT items: what is gone is not drawn, and the host
+ * is not told it was seen.
+ */
+import { PREFIX } from "./prefix";
+import {
+  offeringPhotoSrc,
+  offeringPhotoSrcset,
+  PAGE_OFFER_CARD_SIZES,
+  PAGE_OFFER_DETAIL_SIZES,
+  PAGE_OFFER_TILE_SIZES,
+  PAGE_OFFERS_CLASS as C,
+  type OfferingPhotoRef,
+} from "./page-offers";
+import { itemsOfCard, type Offering } from "./offering";
+import { fill, type OfferWords } from "./page-words";
+import type { SitePageEvent } from "./page-events";
+
+export type OfferPlacement = "opening" | "reply" | "availability";
+
+/** What a view needs from its page. */
+export interface OfferContext {
+  /** The page's items now (a kept card reads them at draw time). */
+  offerings(): readonly Offering[];
+  /** Where their photos are; null: none are drawn. */
+  offeringImage: string | null;
+  words: OfferWords;
+  /** Where the detail is drawn over everything: the page's root. */
+  root(): HTMLElement | null;
+  emit(e: SitePageEvent): void;
+  /**
+   * An item's button was pressed (its card's or its detail's). `msg` is
+   * where to say why it led nowhere; `closeDetail`, from the detail.
+   */
+  act(
+    item: Offering,
+    from: {
+      button: HTMLButtonElement;
+      msg: HTMLElement;
+      closeDetail?: () => void;
+      /** Where the focus goes back to when what it opened is cancelled. */
+      returnTo?: HTMLElement;
+    }
+  ): void;
+  /** The words of an item's button, or null when it has none. */
+  actionLabel(item: Offering): string | null;
+}
+
+const ICON = {
+  chevron:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  close:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+} as const;
+
+function n<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls.split(" ").map((c) => (c.startsWith(PREFIX) ? c : `${PREFIX}-${c}`)).join(" ");
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+const uid = (p: string) => `${PREFIX}-${p}-${Math.random().toString(36).slice(2, 8)}`;
+
+const reduced = (): boolean =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+/** A photo at a box's width: lazy, async, every honest width, real alt. */
+export function photoImg(base: string, photo: OfferingPhotoRef, sizes: string, eager = false): HTMLImageElement {
+  const im = n("img");
+  im.src = offeringPhotoSrc(base, photo, photo.width && photo.width < 640 ? 320 : 640);
+  im.srcset = offeringPhotoSrcset(base, photo);
+  im.sizes = sizes;
+  if (photo.width && photo.height) {
+    im.width = photo.width;
+    im.height = photo.height;
+  }
+  im.alt = photo.alt;
+  if (!eager) im.loading = "lazy";
+  im.decoding = "async";
+  return im;
+}
+
+/** Which photo box a set of items draws: each its photo, an empty box for
+ *  the ones without when another has one, no box when none has. */
+function photoMode(items: readonly Offering[], base: string | null): boolean {
+  return Boolean(base) && items.some((i) => i.photos.length > 0);
+}
+
+/**
+ * One tile: ONE button with the item's first photo, its name, its summary
+ * (two lines at most) and its price. The same markup the server writes.
+ */
+function tile(item: Offering, ctx: OfferContext, photos: boolean, open: (item: Offering, opener: HTMLElement) => void, index: number): HTMLLIElement {
+  const li = n("li", C.item);
+  const b = n("button", C.tile);
+  b.type = "button";
+  b.setAttribute("data-offering", item.id);
+  b.style.setProperty("--i", String(index));
+  if (photos) {
+    const box = n("span", C.photo);
+    const first = item.photos[0];
+    if (first && ctx.offeringImage) box.append(photoImg(ctx.offeringImage, first, PAGE_OFFER_TILE_SIZES));
+    else box.classList.add(C.noPhoto);
+    b.append(box);
+  }
+  b.append(n("span", C.name, item.name));
+  if (item.summary) b.append(n("span", C.summary, item.summary));
+  if (item.price) b.append(n("span", C.price, item.price));
+  b.addEventListener("click", () => open(item, b));
+  li.append(b);
+  return li;
+}
+
+/**
+ * THE ROW: a list that snaps, its count ("1 / 3") and, for a mouse, two
+ * arrows. `heading`: the opening view's strip, with its title; otherwise a
+ * reply's row, named for a screen reader.
+ */
+export function buildRow(
+  items: readonly Offering[],
+  ctx: OfferContext,
+  o: { heading: boolean; placement: "opening" | "reply"; animate: boolean }
+): HTMLElement {
+  const w = ctx.words;
+  const strip = n(o.heading ? "section" : "div", C.strip);
+  if (o.animate) strip.classList.add(`${PREFIX}-offers-in`);
+  const head = n("div", C.head);
+  const list = n("ul", C.list);
+  if (o.heading) {
+    const h = n("h2", C.heading, w.title);
+    h.id = uid("oh");
+    strip.setAttribute("aria-labelledby", h.id);
+    list.setAttribute("aria-labelledby", h.id);
+    head.append(h);
+    strip.setAttribute("data-sgiant-aiw-offers", "");
+  } else list.setAttribute("aria-label", w.title);
+  const count = items.length > 1 ? n("span", C.count, fill(w.count, { n: 1, total: items.length })) : null;
+  if (count) {
+    count.setAttribute("aria-hidden", "true");
+    head.append(count);
+  }
+  if (head.childElementCount) strip.append(head);
+  const photos = photoMode(items, ctx.offeringImage);
+  const open = (item: Offering, opener: HTMLElement) => openOfferDetail(item, opener, ctx, o.placement);
+  items.forEach((item, i) => list.append(tile(item, ctx, photos, open, i)));
+  const rail = n("div", C.rail);
+  rail.append(list);
+  // For a mouse only (CSS: pointer fine): a touch screen swipes, a keyboard
+  // tabs from tile to tile and the browser brings each into view.
+  const nav = (dir: -1 | 1) => {
+    const b = n("button", `${C.nav} ${PREFIX}-offers-${dir < 0 ? "prev" : "next"}`);
+    b.type = "button";
+    b.tabIndex = -1;
+    b.innerHTML = ICON.chevron;
+    b.setAttribute("aria-label", dir < 0 ? w.prev : w.next);
+    b.addEventListener("click", () => {
+      const step = (list.querySelector<HTMLElement>(`.${C.item}`)?.offsetWidth ?? 260) + 12;
+      const rtl = getComputedStyle(list).direction === "rtl";
+      list.scrollBy({ left: dir * step * (rtl ? -1 : 1), behavior: reduced() ? "auto" : "smooth" });
+    });
+    return b;
+  };
+  const prev = nav(-1);
+  const next = nav(1);
+  if (items.length > 1) rail.append(prev, next);
+  const sync = () => {
+    const max = list.scrollWidth - list.clientWidth;
+    const at = Math.abs(list.scrollLeft);
+    prev.hidden = at <= 2;
+    next.hidden = at >= max - 2;
+    if (count) {
+      const first = list.querySelector<HTMLElement>(`.${C.item}`);
+      const step = (first?.offsetWidth ?? 1) + 12;
+      const i = at >= max - 2 && max > 2 ? items.length : Math.min(items.length, Math.round(at / step) + 1);
+      count.textContent = fill(w.count, { n: i, total: items.length });
+    }
+  };
+  let frame = 0;
+  list.addEventListener(
+    "scroll",
+    () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        sync();
+      });
+    },
+    { passive: true }
+  );
+  prev.hidden = true;
+  // Its sizes are known once it is in the document.
+  requestAnimationFrame(sync);
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => sync()).observe(list);
+  strip.append(rail);
+  return strip;
+}
+
+/** One item, whole, under a reply. */
+export function buildCard(item: Offering, ctx: OfferContext, animate: boolean): HTMLElement {
+  const w = ctx.words;
+  const card = n("article", "offer-card");
+  if (animate) card.classList.add(`${PREFIX}-offers-in`);
+  const nameId = uid("on");
+  card.setAttribute("aria-labelledby", nameId);
+  card.setAttribute("data-offering", item.id);
+  const more = item.photos.length > 1 || item.facts.length > 3;
+  let detailBtn: HTMLButtonElement | null = null;
+  const open = () => openOfferDetail(item, detailBtn ?? card, ctx, "reply");
+  const first = item.photos[0];
+  if (first && ctx.offeringImage) {
+    const box = n("div", "offer-card-photo");
+    box.append(photoImg(ctx.offeringImage, first, PAGE_OFFER_CARD_SIZES));
+    // A pointer's shortcut to the detail; the keyboard's is the button.
+    if (more) {
+      box.classList.add(`${PREFIX}-offer-card-more`);
+      box.addEventListener("click", open);
+    }
+    card.append(box);
+  }
+  const body = n("div", "offer-card-body");
+  const h = n("h3", "offer-card-name", item.name);
+  h.id = nameId;
+  body.append(h);
+  if (item.summary) body.append(n("p", "offer-card-summary", item.summary));
+  if (item.facts.length) body.append(factList(item.facts.slice(0, 3)));
+  if (item.price) body.append(n("p", "offer-card-price", item.price));
+  const row = n("div", "offer-actions");
+  const msg = n("p", "offer-msg");
+  msg.setAttribute("role", "alert");
+  msg.hidden = true;
+  const label = ctx.actionLabel(item);
+  if (label) {
+    const b = n("button", "avail-btn avail-primary", label);
+    b.type = "button";
+    b.setAttribute("aria-describedby", nameId);
+    b.addEventListener("click", () => ctx.act(item, { button: b, msg }));
+    row.append(b);
+  }
+  if (more) {
+    detailBtn = n("button", "avail-btn", w.details);
+    detailBtn.type = "button";
+    detailBtn.setAttribute("aria-describedby", nameId);
+    detailBtn.addEventListener("click", open);
+    row.append(detailBtn);
+  }
+  if (row.childElementCount) body.append(row, msg);
+  card.append(body);
+  return card;
+}
+
+function factList(facts: ReadonlyArray<{ label: string; value: string }>): HTMLElement {
+  const dl = n("dl", "offer-facts");
+  for (const f of facts) {
+    const d = n("div", "offer-fact");
+    d.append(n("dt", undefined, f.label), n("dd", undefined, f.value));
+    dl.append(d);
+  }
+  return dl;
+}
+
+/**
+ * The page's renderer for `[[offering:{"ids":[…]}]]`. A host the window
+ * marked `data-replay` is a card from a kept conversation: drawn from the
+ * page's items now, without motion and without telling the host.
+ */
+export function offeringPart(ctx: OfferContext) {
+  return (host: HTMLElement, spec: unknown): void => {
+    const replay = host.hasAttribute("data-replay");
+    host.classList.add(`${PREFIX}-offer-host`);
+    const items = itemsOfCard(spec, ctx.offerings());
+    if (!items.length) {
+      host.append(n("p", "offer-gone", ctx.words.gone));
+      return;
+    }
+    host.append(
+      items.length === 1
+        ? buildCard(items[0]!, ctx, !replay)
+        : buildRow(items, ctx, { heading: false, placement: "reply", animate: !replay })
+    );
+    if (!replay)
+      ctx.emit({
+        type: "view_item_list",
+        itemIds: items.map((i) => i.id),
+        itemNames: items.map((i) => i.name),
+        placement: "reply",
+      });
+  };
+}
+
+/** The detail open now, closed before another opens. */
+let openNow: { close(back: boolean): void } | null = null;
+
+/**
+ * THE DETAIL: the page's dialog (a sheet on a phone, a column above), with
+ * the focus kept in it and given back to `opener` when it closes. Escape,
+ * the close button and a press outside it close it.
+ */
+export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferContext, placement: OfferPlacement): void {
+  const root = ctx.root();
+  if (!root) return;
+  openNow?.close(false);
+  const w = ctx.words;
+  const scrim = n("div", "page-scrim offer-scrim");
+  const box = n("div", "page-dialog offer-sheet");
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  const nameId = uid("od");
+  box.setAttribute("aria-labelledby", nameId);
+  box.setAttribute("data-offering", item.id);
+
+  const bar = n("div", "offer-bar");
+  const x = n("button", "offer-close");
+  x.type = "button";
+  x.innerHTML = ICON.close;
+  x.setAttribute("aria-label", w.close);
+  bar.append(x);
+  box.append(bar);
+
+  const photos = ctx.offeringImage ? item.photos : [];
+  if (photos.length) box.append(buildGallery(photos, ctx.offeringImage!, w));
+  else box.classList.add(`${PREFIX}-offer-sheet-plain`);
+  const body = n("div", "offer-detail");
+  const h = n("h2", "offer-detail-name", item.name);
+  h.id = nameId;
+  h.tabIndex = -1;
+  body.append(h);
+  if (item.summary) body.append(n("p", "offer-detail-summary", item.summary));
+  if (item.facts.length) body.append(factList(item.facts));
+  if (item.price) body.append(n("p", "offer-card-price", item.price));
+  const msg = n("p", "offer-msg");
+  msg.setAttribute("role", "alert");
+  msg.hidden = true;
+  const label = ctx.actionLabel(item);
+  if (label) {
+    const row = n("div", "offer-actions");
+    const b = n("button", "avail-btn avail-primary", label);
+    b.type = "button";
+    b.addEventListener("click", () => ctx.act(item, { button: b, msg, closeDetail: () => close(false), returnTo: opener }));
+    row.append(b);
+    body.append(row, msg);
+  }
+  box.append(body);
+  scrim.append(box);
+  root.append(scrim);
+
+  const focusables = (): HTMLElement[] =>
+    [...box.querySelectorAll<HTMLElement>("button,[href],[tabindex]:not([tabindex='-1'])")].filter(
+      (e) => e.tabIndex >= 0 && !e.hasAttribute("disabled") && !e.hidden && e.getClientRects().length > 0
+    );
+  let closed = false;
+  const close = (back: boolean): void => {
+    if (closed) return;
+    closed = true;
+    if (openNow === handle) openNow = null;
+    scrim.remove();
+    document.removeEventListener("focusin", keepIn, true);
+    if (back && opener.isConnected) opener.focus({ preventScroll: true });
+  };
+  const handle = { close };
+  openNow = handle;
+  // The focus stays in the dialog: Tab goes round it, and a focus that
+  // leaves (a screen reader's own move) is brought back.
+  const keepIn = (e: FocusEvent): void => {
+    if (!closed && e.target instanceof Node && !box.contains(e.target)) h.focus({ preventScroll: true });
+  };
+  document.addEventListener("focusin", keepIn, true);
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const list = focusables();
+    if (!list.length) return;
+    const first = list[0]!;
+    const last = list[list.length - 1]!;
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === h || !box.contains(at))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (at === last || !box.contains(at))) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+  x.addEventListener("click", () => close(true));
+  scrim.addEventListener("click", (e) => {
+    if (e.target === scrim) close(true);
+  });
+  h.focus({ preventScroll: true });
+  ctx.emit({ type: "view_item", itemId: item.id, itemName: item.name, placement });
+}
+
+/**
+ * THE GALLERY: the browser's own scrolling, snapped a photo at a time, every
+ * box 4:3. Left and Right (mirrored right to left), Home and End move it;
+ * a polite line says which photo of how many.
+ */
+function buildGallery(photos: readonly OfferingPhotoRef[], base: string, w: OfferWords): HTMLElement {
+  const wrap = n("div", "offer-gallery");
+  const stage = n("div", "offer-stage");
+  const list = n("ul", "offer-slides");
+  photos.forEach((p, i) => {
+    const li = n("li", "offer-slide");
+    li.append(photoImg(base, p, PAGE_OFFER_DETAIL_SIZES, i === 0));
+    list.append(li);
+  });
+  stage.append(list);
+  wrap.append(stage);
+  if (photos.length < 2) return wrap;
+  list.tabIndex = 0;
+  list.setAttribute("role", "group");
+  list.setAttribute("aria-label", w.photos);
+  const live = n("p", "offer-gcount");
+  live.setAttribute("aria-live", "polite");
+  live.textContent = fill(w.count, { n: 1, total: photos.length });
+  const at = (): number => Math.round(Math.abs(list.scrollLeft) / Math.max(1, list.clientWidth));
+  const go = (i: number): void => {
+    const k = Math.max(0, Math.min(photos.length - 1, i));
+    const slide = list.children[k] as HTMLElement | undefined;
+    const rtl = getComputedStyle(list).direction === "rtl";
+    const left = (rtl ? -1 : 1) * k * list.clientWidth;
+    if (slide) list.scrollTo({ left, behavior: reduced() ? "auto" : "smooth" });
+    // Said at once for a key or an arrow, not when the glide ends.
+    show(k);
+  };
+  let shown = 0;
+  let prev: HTMLButtonElement | null = null;
+  let next: HTMLButtonElement | null = null;
+  const ends = (i: number): void => {
+    if (prev) prev.hidden = i <= 0;
+    if (next) next.hidden = i >= photos.length - 1;
+  };
+  const show = (i: number): void => {
+    ends(i);
+    if (i === shown) return;
+    shown = i;
+    live.textContent = fill(w.count, { n: i + 1, total: photos.length });
+  };
+  const say = (): void => show(Math.min(photos.length - 1, at()));
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  list.addEventListener(
+    "scroll",
+    () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(say, 90);
+    },
+    { passive: true }
+  );
+  list.addEventListener("keydown", (e) => {
+    const rtl = getComputedStyle(list).direction === "rtl";
+    const k = e.key;
+    let to: number | null = null;
+    if (k === "ArrowRight") to = shown + (rtl ? -1 : 1);
+    else if (k === "ArrowLeft") to = shown + (rtl ? 1 : -1);
+    else if (k === "Home") to = 0;
+    else if (k === "End") to = photos.length - 1;
+    if (to === null) return;
+    e.preventDefault();
+    go(to);
+  });
+  const nav = (dir: -1 | 1) => {
+    const b = n("button", `offer-gnav offer-g${dir < 0 ? "prev" : "next"}`);
+    b.type = "button";
+    b.tabIndex = -1;
+    b.innerHTML = ICON.chevron;
+    b.setAttribute("aria-label", dir < 0 ? w.prev : w.next);
+    b.addEventListener("click", () => go(shown + dir));
+    return b;
+  };
+  prev = nav(-1);
+  next = nav(1);
+  ends(0);
+  stage.append(prev, next);
+  wrap.append(live);
+  return wrap;
+}

@@ -1,5 +1,7 @@
 import { PREFIX } from "./prefix";
 import { PAGE_HERO } from "./page-hero";
+import { PAGE_OFFERS, PAGE_OFFERS_CLASS, pageOffersCss } from "./page-offers";
+import { motionCssVars } from "./limits";
 
 /**
  * THE STYLESHEET OF A BUSINESS'S ASSISTANT PAGE (sgiant-platform#725).
@@ -26,9 +28,22 @@ export function pageCss(): string {
   const chat = `${pg} .${P}-panel.${P}-pagechat`;
   // The cover's box (./page-hero): the same numbers a host's server draws with.
   const H = PAGE_HERO;
+  // What the business offers (./page-offers): the strip's box, the same CSS
+  // a host's server page draws its copy with, in the page's own tokens.
+  const O = PAGE_OFFERS;
+  const OC = PAGE_OFFERS_CLASS;
+  const offers = pageOffersCss(pg, {
+    bg: "var(--pg-bg)",
+    raised: "var(--pg-raised)",
+    border: "var(--pg-border)",
+    text: "var(--pg-text)",
+    muted: "var(--pg-muted)",
+  });
   return `
 ${pg}{--pg-bg:#ffffff;--pg-text:#16181d;--pg-muted:#596070;--pg-border:#e3e5ea;--pg-raised:#f4f5f7;--pg-col:${H.column}px;--pg-hit:44px;--pg-ink:var(--pg-ink-light,#4a3fd1);--pg-accent:#6d28d9;--pg-on-accent:#ffffff;--pg-ok-bg:#e6f5ec;--pg-ok-ink:#17703a;--pg-warn-bg:#fff7e6;--pg-warn-border:#f3d19c;--pg-warn-ink:#9a5b00;--pg-err:#b23b18;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--pg-bg);color:var(--pg-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;text-size-adjust:100%;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top)}
 ${pg}{color-scheme:light}
+/* The motion tokens, for what the page draws outside the chat (a dialog). */
+${pg}{${motionCssVars().replace(/\n/g, "")}}
 ${pg}.${P}-page-dark{color-scheme:dark;--pg-bg:#111317;--pg-text:#eceef2;--pg-muted:#a4aab6;--pg-border:#2a2e36;--pg-raised:#1b1e24;--pg-ink:var(--pg-ink-dark,#b9a8ff);--pg-ok-bg:#132a1d;--pg-ok-ink:#7ad7a0;--pg-warn-bg:#2a2112;--pg-warn-border:#5c4517;--pg-warn-ink:#f5c46b;--pg-err:#ff9b7a}
 ${pg} *,${pg} *::before,${pg} *::after{box-sizing:border-box}
 ${pg} :focus-visible{outline:2px solid var(--pg-ink);outline-offset:2px}
@@ -344,8 +359,104 @@ ${pg} .${P}-br-sent-h{font-size:13px;font-weight:650;color:var(--pg-muted)}
 ${pg} .${P}-br-sent-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:15px}
 ${pg} .${P}-br-next{margin:0;padding-block:10px;padding-inline:12px;border-radius:12px;background:var(--pg-raised);font-size:14px}
 
+/* A ROOM'S PHOTO (3.8.0): its item's, at the row's inline start; an empty
+   box of the same size beside a room with none, only on a card that has some. */
+${pg} .${P}-avail-room-thumbed{flex-direction:row;align-items:flex-start;gap:12px}
+${pg} .${P}-avail-room-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
+/* An item's own check (3.8.0): the card is its editor, without a box in a box. */
+${pg} .${P}-avail[data-state="ask"] .${P}-avail-edit{margin:0;padding:16px;border:0;border-radius:0;background:transparent}
+${pg} .${P}-avail-thumb{flex:0 0 72px;display:block;width:72px;height:54px;margin:0;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--pg-raised);color:inherit;font:inherit}
+${pg} button.${P}-avail-thumb{cursor:pointer}
+${pg} .${P}-avail-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+
+/* WHAT THE BUSINESS OFFERS (3.8.0). The row's boxes are the contract's
+   (./page-offers); what follows is the page's own: the mouse's arrows,
+   hover, press and entrance, the one-item card and the detail. */
+${offers}
+${pg} .${OC.nav}{display:none;position:absolute;top:50%;z-index:1;width:var(--pg-hit);height:var(--pg-hit);margin-top:calc(var(--pg-hit) / -2);align-items:center;justify-content:center;padding:0;border:1px solid var(--pg-border);border-radius:50%;background:var(--pg-bg);color:var(--pg-text);box-shadow:0 2px 10px rgba(0,0,0,.14);cursor:pointer}
+${pg} .${OC.nav} svg{width:20px;height:20px}
+${pg} .${P}-offers-prev{inset-inline-start:-8px}
+${pg} .${P}-offers-next{inset-inline-end:-8px}
+${pg} .${P}-offers-next svg,${pg}[dir=rtl] .${P}-offers-prev svg{transform:scaleX(-1)}
+${pg}[dir=rtl] .${P}-offers-next svg{transform:none}
+@media (pointer:fine){
+  ${pg} .${OC.nav}{display:inline-flex}
+  ${pg} .${OC.nav}[hidden]{display:none}
+}
+${pg} .${OC.tile}{transition:transform 120ms var(--ease-out)}
+${pg} .${OC.tile}:active{transform:scale(.98)}
+${pg} .${OC.photo} img{transition:transform calc(var(--duration-base) * .8) var(--ease-out)}
+@media (hover:hover) and (pointer:fine){
+  ${pg} .${OC.tile}:hover{border-color:var(--pg-ink)}
+  ${pg} .${OC.tile}:hover .${OC.photo} img{transform:scale(1.03)}
+}
+/* A card or a row arriving under a reply: from a little smaller, its tiles
+   one after another. Never the opening strip, which the server drew. */
+@keyframes ${P}-offer-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes ${P}-offer-fade{from{opacity:0}to{opacity:1}}
+${pg} .${P}-offers-in .${OC.tile},${pg} .${P}-offer-card.${P}-offers-in{animation:${P}-offer-in calc(var(--duration-base) * .8) var(--ease-out) both;animation-delay:calc(var(--i, 0) * 50ms)}
+${chat} .${P}-offer-host{padding:0;border:0;background:transparent;animation:none}
+${pg} .${P}-offer-card{display:flex;flex-direction:column;width:100%;max-width:${O.card}px;border:1px solid var(--pg-border);border-radius:18px;background:var(--pg-bg);color:var(--pg-text);overflow:hidden}
+${pg} .${P}-offer-card-photo{aspect-ratio:${O.ratio};background:var(--pg-raised);overflow:hidden}
+${pg} .${P}-offer-card-photo img{display:block;width:100%;height:100%;object-fit:cover}
+${pg} .${P}-offer-card-more{cursor:pointer}
+${pg} .${P}-offer-card-body{display:flex;flex-direction:column;gap:8px;padding-block:14px 16px;padding-inline:16px}
+${pg} .${P}-offer-card-name{margin:0;font-size:18px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+${pg} .${P}-offer-card-summary{margin:0;font-size:15px;line-height:1.5;color:var(--pg-muted)}
+${pg} .${P}-offer-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0;font-size:14px;line-height:1.45}
+${pg} .${P}-offer-fact{display:contents}
+${pg} .${P}-offer-facts dt{color:var(--pg-muted)}
+${pg} .${P}-offer-facts dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+${pg} .${P}-offer-card-price{margin:0;font-size:16px;font-weight:650;line-height:1.4}
+${pg} .${P}-offer-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+${pg} .${P}-offer-msg{margin:0;font-size:14px;color:var(--pg-err)}
+${pg} .${P}-offer-msg[hidden]{display:none}
+${pg} .${P}-offer-gone{margin:0;padding-block:12px;padding-inline:14px;border:1px dashed var(--pg-border);border-radius:14px;color:var(--pg-muted);font-size:15px}
+/* An item's request says what it is about, under its title. */
+${chat} .${P}-site-form-about{margin:0;font-size:14px;font-weight:600;color:var(--pg-text)}
+
+/* THE DETAIL: the page's dialog, a column of ${O.sheet}px; on a phone, the whole screen. */
+${pg} .${P}-offer-scrim{animation:${P}-offer-fade var(--duration-fast) var(--ease-out)}
+${pg} .${P}-page-dialog.${P}-offer-sheet{position:relative;display:flex;flex-direction:column;max-width:${O.sheet}px;max-height:calc(100% - 32px);padding:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;animation:${P}-offer-in calc(var(--duration-base) * .8) var(--ease-out)}
+${pg} .${P}-offer-bar{position:sticky;top:0;z-index:2;height:0}
+${pg} .${P}-offer-close{position:absolute;top:10px;inset-inline-end:10px;display:inline-flex;align-items:center;justify-content:center;width:var(--pg-hit);height:var(--pg-hit);padding:0;border:1px solid var(--pg-border);border-radius:50%;background:var(--pg-bg);color:var(--pg-text);box-shadow:0 2px 10px rgba(0,0,0,.14);cursor:pointer}
+${pg} .${P}-offer-close svg{width:20px;height:20px}
+${pg} .${P}-offer-gallery{flex:0 0 auto}
+${pg} .${P}-offer-stage{position:relative}
+${pg} .${P}-offer-slides{display:flex;margin:0;padding:0;list-style:none;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+${pg} .${P}-offer-slides::-webkit-scrollbar{display:none}
+${pg} .${P}-offer-slides:focus-visible{outline-offset:-2px}
+${pg} .${P}-offer-slide{flex:0 0 100%;aspect-ratio:${O.ratio};margin:0;scroll-snap-align:start;scroll-snap-stop:always;background:var(--pg-raised);overflow:hidden}
+${pg} .${P}-offer-slide img{display:block;width:100%;height:100%;object-fit:cover}
+${pg} .${P}-offer-gnav{display:none;position:absolute;top:50%;width:var(--pg-hit);height:var(--pg-hit);margin-top:calc(var(--pg-hit) / -2);align-items:center;justify-content:center;padding:0;border:1px solid var(--pg-border);border-radius:50%;background:var(--pg-bg);color:var(--pg-text);box-shadow:0 2px 10px rgba(0,0,0,.14);cursor:pointer}
+${pg} .${P}-offer-gnav svg{width:20px;height:20px}
+${pg} .${P}-offer-gprev{inset-inline-start:10px}
+${pg} .${P}-offer-gnext{inset-inline-end:10px}
+${pg} .${P}-offer-gnext svg,${pg}[dir=rtl] .${P}-offer-gprev svg{transform:scaleX(-1)}
+${pg}[dir=rtl] .${P}-offer-gnext svg{transform:none}
+@media (pointer:fine){
+  ${pg} .${P}-offer-gnav{display:inline-flex}
+  ${pg} .${P}-offer-gnav[hidden]{display:none}
+}
+${pg} .${P}-offer-sheet .${P}-offer-gcount{margin:0;padding-block:8px 0;padding-inline:20px;font-size:13px;font-weight:600;color:var(--pg-muted);text-align:center;font-variant-numeric:tabular-nums}
+${pg} .${P}-offer-detail{display:flex;flex-direction:column;gap:10px;padding-block:16px 20px;padding-inline:20px}
+/* The confirm dialog's own paragraph and heading rules are not the detail's. */
+${pg} .${P}-offer-sheet :is(p,h2){margin:0;color:var(--pg-text)}
+${pg} .${P}-offer-sheet-plain .${P}-offer-detail{padding-block-start:64px}
+${pg} .${P}-offer-sheet .${P}-offer-detail-name{margin:0;font-size:22px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+${pg} .${P}-offer-detail-name:focus{outline:none}
+${pg}[data-nav="keys"] .${P}-offer-detail-name:focus-visible{outline:2px solid var(--pg-ink)}
+${pg} .${P}-offer-sheet .${P}-offer-detail-summary{font-size:16px;line-height:1.55}
+${pg} .${P}-offer-sheet .${P}-offer-msg{font-size:14px;color:var(--pg-err)}
+${pg} .${P}-offer-detail .${P}-offer-facts{font-size:15px}
+
 @media (max-width:639px){
   ${pg} .${P}-avail-room-bottom .${P}-avail-btn{flex:1 1 100%}
+}
+@media (max-width:${O.phoneMax}px){
+  ${pg} .${P}-offer-scrim{padding:0;align-items:stretch}
+  ${pg} .${P}-page-dialog.${P}-offer-sheet{max-width:none;max-height:none;height:100%;border-radius:0}
+  ${pg} .${P}-offer-detail{padding-block-end:max(20px,env(safe-area-inset-bottom))}
 }
 @media (max-width:${H.phoneMax}px){
   ${pg} .${P}-page-cover{margin-inline:-${H.gutter}px;margin-top:-${H.gutter}px;width:calc(100% + ${2 * H.gutter}px);max-height:none;border-radius:0;aspect-ratio:${H.phoneRatio}}
@@ -359,6 +470,14 @@ ${pg} .${P}-br-next{margin:0;padding-block:10px;padding-inline:12px;border-radiu
   ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:40px}
 }
 @media (prefers-reduced-motion: reduce){
+  /* What the business offers (3.8.0): softer, not still. Tiles and cards
+     fade in where they would grow, a press dims where it would shrink,
+     and a photo does not zoom under the mouse. */
+  @keyframes ${P}-offer-in{from{opacity:0}to{opacity:1}}
+  ${pg} .${OC.tile}{transition:opacity 120ms var(--ease-out)}
+  ${pg} .${OC.tile}:active{transform:none;opacity:.85}
+  ${pg} .${OC.photo} img{transition:none}
+  ${pg} .${OC.tile}:hover .${OC.photo} img{transform:none}
   ${pg} .${P}-page-brand{transition:none}
   ${pg} .${P}-avail-spin{animation-duration:2.4s}
   ${chat} .${P}-turnline-t{animation:none;color:var(--pg-muted);background:none}

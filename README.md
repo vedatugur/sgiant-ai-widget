@@ -616,12 +616,15 @@ const page = createSitePage({
   | `chat_message` | a visitor's message accepted for sending in this page load (not one restored from a kept conversation) | `index` (from 1; 1 is the chat's start) |
   | `check_availability` | a live availability card drawn with an answer (`status: "checked"`); never a kept card drawn again, a past one, or one that could not check | `origin` (`assistant`: from a reply; `visitor`: the page's own "other dates" or "check again"), `leadTimeDays` (whole days from the hotel's today to check-in), `nights`, `adults`, `children`, `anyAvailable`, `roomsAvailable`, `priceShown` |
   | `select_item` | a room's request button on a card pressed | `roomId`, `roomName`, and `price`, `currency` when the card showed a total for that room |
-  | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card) |
-  | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room |
-  | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error` |
+  | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card), `offeringId` (3.8.0: opened from an item's card) |
+  | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room; `offeringId` (3.8.0) |
+  | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error`; `offeringId` (3.8.0) |
   | `contact_click` | a contact link followed | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`), `placement` (`opening`, `error`, `closed`) |
   | `language_switch` | a language in the menu chosen, before the browser leaves | `from`, `to` |
   | `suggestion_click` | a suggested question or a "leave a request" chip pressed | `chipKind` (`suggestion` or `request`), `chipIndex` (from 0) |
+  | `view_item_list` | 3.8.0: items drawn live: the opening view's strip (once a page load, the first time the opening view is on screen with it) or a reply's card (one item or a row); never a card drawn again from a kept conversation | `itemIds`, `itemNames` (the business's own names), `placement` (`opening` or `reply`) |
+  | `view_item` | 3.8.0: an item's detail opened | `itemId`, `itemName`, `placement` (`opening`, `reply`, or `availability`: a room's photo on a card) |
+  | `item_action` | 3.8.0: an item's own button pressed | `itemId`, `itemName`, `action` (`availability` or `request`) |
 
   The field no person sees is answered 200 with no id: nothing is emitted.
 - **The host's own fields** (3.7.0): `submitExtras: () => object` is read
@@ -701,6 +704,51 @@ const page = createSitePage({
 The example is `examples/page.html`; `npm run page:mock` serves it against
 a stand-in for the platform (`scripts/page-mock-server.mjs`). With `?ssr` it
 draws a stand-in for a server's page first and hands it over, as below.
+
+### What a business offers (3.8.0)
+
+The page's answer may carry `offerings` (the enabled items, in the
+business's order and the page's language) and `offeringImage` (where their
+photos are; platform 2017263f). A business of any kind: a room, a dish, a
+policy, a service. The page draws them three ways:
+
+- **The opening view's strip** ("What we offer"; tr "Sunduklarımız"), after
+  the suggested questions and before the request chips and the contact
+  block: every item as a tile in a row that snaps as it scrolls, the next
+  tile peeking (`min(260px, 78%)` wide), a "1 / 4" count, and for a mouse
+  two arrows. Each tile is one button that opens the item's detail. It
+  goes with the rest of the opening view once the visitor asks.
+- **A card under a reply**, placed by the server as
+  `[[offering:{"ids":[…]}]]` (the model's own `[[show-offerings:…]]` is
+  never drawn): one item as a whole card (a 4:3 photo, the name, the
+  summary, up to three facts, the price in the business's words, its
+  button), two to four as a row of tiles. A card drawn again from a kept
+  conversation reads the page's items as they are now; an item no longer
+  offered is skipped, and when none is left the card says "No longer
+  offered." in its place.
+- **The detail**: the page's dialog (the whole screen under 640px, a
+  560px column above): a gallery that snaps (Left and Right, mirrored right
+  to left, Home and End; a polite "2 / 5"), every fact, the price, and the
+  item's button. Escape closes it and gives the focus back.
+
+An item's button: "Check availability" (a hotel's room type) opens the
+page's own stay check with the item's name over it, its dates and guests
+to choose, and no model turn; the answer is drawn in the conversation as a
+visitor's own check. "Leave a request" opens the business's form with a
+line "About: <name>" under its title, and its submit carries `offeringId`.
+Both need a conversation, because the api checks and takes a form only in
+one: before the first question, the button sends the visitor's wish as a
+message instead ("I would like to check availability for <name>."), as a
+request chip does.
+
+An availability card whose rooms carry `offering.photo` shows a 72x54
+photo at the start of each such row (an empty box beside the rooms
+without, only when another room has one); pressing it opens the item's
+detail. The card is read with `&lang=` and the page's own check sends
+`language`, so the photos' alt texts are in the page's language.
+
+A host that draws the opening view on its server draws the same strip;
+see "Upgrading to 3.8.0".
 
 ### Handing over a server-drawn page (3.6.1)
 
@@ -1000,6 +1048,90 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.8.0
+
+From 3.7.0. Nothing is removed and nothing a host does today changes; a
+page whose answer has no `offerings` (an older api) is drawn exactly as
+before. Everything below is new.
+
+- **What a business offers** (see "What a business offers (3.8.0)"): the
+  opening view's strip, a reply's card, the detail, a room's photo on an
+  availability card, and an item's own buttons. `SitePage` gains
+  `offerings: Offering[]` and `offeringImage: string | null`.
+- **New events** (`SitePageEvent`, `SITE_PAGE_EVENT_KEYS`):
+
+  ```ts
+  | { type: "view_item_list"; itemIds: string[]; itemNames: string[]; placement: "opening" | "reply" }
+  | { type: "view_item"; itemId: string; itemName: string; placement: "opening" | "reply" | "availability" }
+  | { type: "item_action"; itemId: string; itemName: string; action: "availability" | "request" }
+  ```
+
+  `form_open`, `form_sent` and `form_refused` gain `offeringId?: string`
+  (the item a request was opened from). Item names are the business's own
+  words; nothing the visitor typed is in any event.
+- **A form's submission** may carry `offeringId`; it is one of the
+  window's own keys, never taken from `submitExtras`.
+- **New page words** (`PageLanguagePack.offers`, all five languages):
+  `title`, `count`, `prev`, `next`, `details`, `itemDetails`, `photos`,
+  `close`, `checkAvailability`, `stayTitle`, `leaveRequest`, `about`,
+  `gone`, `askAvailability`, `askRequest`.
+
+**The host's part: the strip on the server's page.** So the strip is in
+the server's HTML (search engines read it) and nothing moves at the
+hand-over, a page app draws it in its opening view, after the suggested
+questions and before the request chips and the contact block, in the same
+column as the window's (16px a side, 760px at most), with:
+
+- **CSS**: `pageOffersCss(scope, tokens)` from `sgiant-ai-widget` (also on
+  `SgiantAiWidgetPage`), `scope` an element the strip is inside, `tokens`
+  the host's own colours as CSS values: `{ bg, raised, border, text,
+  muted }`; the page app's are `{ bg: "var(--bg)", raised:
+  "var(--surface)", border: "var(--line)", text: "var(--text)", muted:
+  "var(--muted)" }`. The window's own sheet is written with the same call,
+  and a browser test compares the two boxes at every width from 320px.
+- **Markup** (the class names are `PAGE_OFFERS_CLASS`; `X` an id of the
+  host's, `N` the number of items; the count only from two items):
+
+  ```html
+  <section class="sgiant-aiw-offers" aria-labelledby="X" data-sgiant-aiw-offers>
+    <div class="sgiant-aiw-offers-head">
+      <h2 class="sgiant-aiw-offers-h" id="X">Sunduklarımız</h2>
+      <span class="sgiant-aiw-offers-count" aria-hidden="true">1 / N</span>
+    </div>
+    <div class="sgiant-aiw-offers-rail">
+      <ul class="sgiant-aiw-offers-list" aria-labelledby="X">
+        <li class="sgiant-aiw-offers-item">
+          <button type="button" class="sgiant-aiw-offer-tile" disabled>
+            <span class="sgiant-aiw-offer-photo"><!-- offeringTileImg(offeringImage, item.photos[0]) --></span>
+            <span class="sgiant-aiw-offer-name">Deniz Odası</span>
+            <span class="sgiant-aiw-offer-summary">…</span>
+            <span class="sgiant-aiw-offer-price">Gecelik 90 EUR'dan</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+  </section>
+  ```
+
+  The heading is the page's language's `offers.title` (tr "Sunduklarımız",
+  en "What we offer", de "Unser Angebot", ru "Что мы предлагаем", zh
+  "我们的服务"). The photo span: `offeringTileImg(offeringImage, photo)`
+  writes the `<img>` (`src` the 640 picture, `srcset` every made width
+  not wider than the original, `sizes` `PAGE_OFFER_TILE_SIZES`, the
+  original's `width` and `height`, the photo's `alt`, `loading="lazy"`,
+  `decoding="async"`); an item with no photo, when another has one, gets
+  the span empty with the extra class `sgiant-aiw-offer-nophoto`; when no
+  item has a photo, no photo span at all. A summary or price the item does
+  not have is not written. Every text as the answer gives it.
+- **The scroll at the hand-over**: if the visitor scrolled the server's
+  strip, the window's is scrolled as far at `ready`. It finds the server's
+  strip by `data-sgiant-aiw-offers` outside the page, or by a new
+  `adopt: { offers }` option (the `<section>` or its list).
+- Also exported for a host: `PAGE_OFFERS` (the numbers),
+  `PAGE_OFFER_CARD_SIZES`, `PAGE_OFFER_DETAIL_SIZES`, `offeringPhotoSrc`,
+  `offeringPhotoSrcset`, and the types `Offering`, `OfferingAction`,
+  `OfferingPhotoRef`, `PageOffersTokens`.
 
 ## Upgrading to 3.7.0
 
