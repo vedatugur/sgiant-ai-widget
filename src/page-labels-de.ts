@@ -24,6 +24,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     switchToLight: "Zum hellen Modus wechseln",
     switchToDark: "Zum dunklen Modus wechseln",
     oneMoment: "Einen Moment …",
+    suggestions: "Vorgeschlagene Fragen",
     leaveRequest: "Anfrage senden: {form}",
     contactTitle: "Kontakt",
     contactCall: "Anrufen",

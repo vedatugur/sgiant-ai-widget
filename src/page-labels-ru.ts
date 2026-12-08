@@ -26,6 +26,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     switchToLight: "Включить светлую тему",
     switchToDark: "Включить тёмную тему",
     oneMoment: "Секунду…",
+    suggestions: "Примеры вопросов",
     leaveRequest: "Оставить заявку: {form}",
     contactTitle: "Контакты",
     contactCall: "Позвонить",

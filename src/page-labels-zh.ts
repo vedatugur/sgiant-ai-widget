@@ -24,6 +24,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     switchToLight: "切换到浅色模式",
     switchToDark: "切换到深色模式",
     oneMoment: "请稍候…",
+    suggestions: "推荐问题",
     leaveRequest: "提交请求：{form}",
     contactTitle: "联系方式",
     contactCall: "致电",

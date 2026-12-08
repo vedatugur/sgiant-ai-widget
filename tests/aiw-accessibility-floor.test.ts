@@ -114,7 +114,8 @@ test("what a business offers (3.8.0) keeps the page's floor: targets, hover, mot
         assert.ok(["transform", "opacity", "none"].includes(part.trim().split(/\s+/)[0]!), `${selector!.trim()}: ${part}`);
   }
   // A hover effect of the items only where there is a mouse.
-  const hoverBlock = css.match(/@media \(hover:hover\) and \(pointer:fine\)\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  // (Every such block: since 3.9.0 the suggested questions have their own.)
+  const hoverBlock = [...css.matchAll(/@media \(hover:hover\) and \(pointer:fine\)\{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
   for (const m of css.matchAll(new RegExp(`\\.${P}-offer[a-z-]*:hover`, "g")))
     assert.ok(hoverBlock.includes(m[0]), `${m[0]} outside the hover media`);
   // Under reduced motion each of its keyframes is softened, not removed.

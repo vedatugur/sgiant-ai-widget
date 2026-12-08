@@ -480,9 +480,12 @@ export function createTurnStream(ctx: TurnStreamContext) {
     // Take + clear any staged attachments for THIS turn.
     const atts = held ? held.atts : uploads.takeStaged();
     uploads.renderStaged();
-    // The conversation is starting — page shortcuts give way to the thread.
-    suggestionsEl.style.display = "none";
-    suggestionsEl.innerHTML = "";
+    // The conversation is starting — page shortcuts give way to the thread,
+    // unless the host keeps them (an assistant page: `keepSuggestions`).
+    if (opts.keepSuggestions !== true) {
+      suggestionsEl.style.display = "none";
+      suggestionsEl.innerHTML = "";
+    }
     // Busy, so Send is off, or it is Stop (see syncBusy).
     syncBusy();
     setRole("talk"); // each turn starts as the conversational copilot

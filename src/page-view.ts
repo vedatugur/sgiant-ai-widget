@@ -795,12 +795,27 @@ function build(
         greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
       anchor.after(after);
       after.replaceChildren(suggestionsEl);
+      suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
       if (contacts) after.append(contacts);
       // The opening view is read from its top; a conversation kept from
       // before, from its last line.
       log.scrollTop = controls.hasUserMessage() ? log.scrollHeight : 0;
+    };
+
+    /** THE SUGGESTED QUESTIONS STAY (3.9.0). On the opening view they sit
+     *  under the greeting; once a question is asked they move to one row
+     *  just above the box, which scrolls sideways rather than wrapping, and
+     *  go back under the greeting with a new conversation (`placeOpening`).
+     *  Above the offline and held notes, so those stay next to the box. */
+    const dockChips = (): void => {
+      if (!controls) return;
+      const { suggestionsEl, form } = controls;
+      if (suggestionsEl.classList.contains(`${PREFIX}-suggestions-dock`)) return;
+      const below = offline.parentElement === form.parentElement ? offline : form;
+      below.before(suggestionsEl);
+      suggestionsEl.classList.add(`${PREFIX}-suggestions-dock`);
     };
 
     // ── The availability card and the booking request (3.6.0) ────────────
@@ -1148,6 +1163,8 @@ function build(
           const chipIndex = [...c.suggestionsEl.querySelectorAll(`:scope > .${PREFIX}-suggestion`)].indexOf(chip);
           emit({ type: "suggestion_click", chipKind: "suggestion", chipIndex });
         };
+        c.suggestionsEl.setAttribute("role", "group");
+        c.suggestionsEl.setAttribute("aria-label", w.suggestions);
         c.suggestionsEl.addEventListener("click", onChip, true);
         cleanups.push(() => c.suggestionsEl.removeEventListener("click", onChip, true));
         paintScheme();
@@ -1161,6 +1178,9 @@ function build(
           root.classList.toggle(`${PREFIX}-page-blank`, blank);
           newBtn.hidden = blank || o.preview;
           if (blank) seeStrip();
+          // Asked: the questions go above the box. A new conversation puts
+          // them back under the greeting itself (`onLogReset`).
+          else dockChips();
         };
         const watch = new MutationObserver(syncBlank);
         watch.observe(c.panel, { attributes: true, attributeFilter: ["class"] });
@@ -1196,7 +1216,7 @@ function build(
       accent,
       locale: page.language,
       ...(page.suggestions.length
-        ? { getSuggestions: () => page.suggestions }
+        ? { getSuggestions: () => page.suggestions, keepSuggestions: true }
         : {}),
       ...(page.logo?.symbol ? { avatarUrl: page.logo.symbol } : {}),
       labels: { ...pack.window, ...(o.labels ?? {}) },

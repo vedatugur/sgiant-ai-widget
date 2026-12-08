@@ -634,6 +634,15 @@ export interface AiChatWidgetOptions {
    * follow the user around the app. Return [] (or omit) to show none.
    */
   getSuggestions?: () => string[] | Promise<string[]>;
+  /**
+   * The suggested questions stay after the first question (an assistant
+   * page sets it; the app's windows do not). They are still drawn once a
+   * conversation has started: a question already asked is marked
+   * (`aria-pressed="true"`) and can be asked again, and every chip is off
+   * while an answer is coming, as Send is. Where they sit is the host's
+   * business (the page moves the row above the box).
+   */
+  keepSuggestions?: boolean;
   accent?: string;
   /**
    * Theme token overrides. The widget's entire stylesheet reads from
@@ -1459,6 +1468,7 @@ export function createAiChatWidget(
     const held = page !== null && !opts.preview && page.locked?.() === true;
     sendBtn.disabled = canStop ? false : busy || opts.preview === true || held;
     if (page && !opts.preview) input.disabled = held;
+    syncKeptChips(held);
     syncBlank();
     paintTurnLine();
     shell?.pendingChanged(pendingThreads);
@@ -4499,10 +4509,39 @@ export function createAiChatWidget(
   // Page-aware shortcut chips — rendered only while the conversation is empty
   // (no user turn yet). The host returns suggestions for the current path, so
   // the chips change as the user moves around the app. A click sends the chip.
+  //
+  // KEPT (`keepSuggestions`, an assistant page): drawn whatever the
+  // conversation holds, never emptied by a click or a send. A chip whose
+  // question was already asked says so (`aria-pressed`, the page draws a
+  // check mark), and every chip is off while an answer is coming.
   let suggestToken = 0;
+  const keepChips = opts.keepSuggestions === true;
+  /** The questions this conversation has asked, as typed or pressed. */
+  function askedQuestions(): Set<string> {
+    return new Set(
+      history.filter((m) => m.role === "user").map((m) => m.content.trim())
+    );
+  }
+  function markAsked(chip: HTMLButtonElement, asked: boolean): void {
+    chip.setAttribute("aria-pressed", asked ? "true" : "false");
+  }
+  /** Kept chips follow the box: off while an answer is coming or the box is
+   *  held shut, and marked when their question is in the conversation.
+   *  Never moves focus. */
+  function syncKeptChips(held: boolean): void {
+    if (!keepChips) return;
+    const asked = askedQuestions();
+    for (const chip of suggestionsEl.querySelectorAll<HTMLButtonElement>(
+      `:scope > .${PREFIX}-suggestion`
+    )) {
+      // Not off in a preview: pressing one there sends nothing anyway.
+      chip.disabled = busy || held;
+      if (asked.has((chip.textContent ?? "").trim())) markAsked(chip, true);
+    }
+  }
   async function renderSuggestions(): Promise<void> {
     const empty = !busy && !history.some((m) => m.role === "user");
-    if (!opts.getSuggestions || !empty) {
+    if (!opts.getSuggestions || (!empty && !keepChips)) {
       suggestionsEl.style.display = "none";
       suggestionsEl.innerHTML = "";
       return;
@@ -4519,23 +4558,35 @@ export function createAiChatWidget(
     const stillEmpty = !busy && !history.some((m) => m.role === "user");
     items = items.filter((s) => s && s.trim()).slice(0, 4);
     suggestionsEl.innerHTML = "";
-    if (!items.length || !stillEmpty) {
+    if (!items.length || (!stillEmpty && !keepChips)) {
       suggestionsEl.style.display = "none";
       return;
     }
+    const asked = keepChips ? askedQuestions() : null;
     for (const text of items) {
       const chip = el("button", `${PREFIX}-suggestion`) as HTMLButtonElement;
       chip.type = "button";
       chip.textContent = text;
+      if (asked) {
+        markAsked(chip, asked.has(text.trim()));
+        // The row above the box cuts a long question short: whole on hover.
+        chip.title = text;
+      }
       chip.addEventListener("click", () => {
         if (page && !page.maySend()) return;
-        suggestionsEl.style.display = "none";
-        suggestionsEl.innerHTML = "";
+        if (keepChips) {
+          if (busy) return;
+          markAsked(chip, true);
+        } else {
+          suggestionsEl.style.display = "none";
+          suggestionsEl.innerHTML = "";
+        }
         void send(text);
       });
       suggestionsEl.appendChild(chip);
     }
     suggestionsEl.style.display = "flex";
+    if (keepChips) syncKeptChips(page !== null && !opts.preview && page.locked?.() === true);
     scrollDown(true);
   }
 

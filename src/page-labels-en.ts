@@ -21,6 +21,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     switchToLight: "Switch to light mode",
     switchToDark: "Switch to dark mode",
     oneMoment: "One moment…",
+    suggestions: "Suggested questions",
     leaveRequest: "Leave a request: {form}",
     contactTitle: "Contact",
     contactCall: "Call",

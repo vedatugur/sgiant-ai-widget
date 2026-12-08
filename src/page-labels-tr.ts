@@ -19,6 +19,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     switchToLight: "Açık temaya geç",
     switchToDark: "Koyu temaya geç",
     oneMoment: "Bir saniye…",
+    suggestions: "Önerilen sorular",
     leaveRequest: "Talep bırak: {form}",
     contactTitle: "İletişim",
     contactCall: "Ara",

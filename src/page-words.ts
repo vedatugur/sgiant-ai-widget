@@ -23,6 +23,9 @@ export interface PageWords {
   switchToDark: string;
   /** Under the conversation while the visitor pass is not ready yet. */
   oneMoment: string;
+  /** The suggested questions' row, for a screen reader (3.9.0: the row
+   *  stays above the box once a question is asked). */
+  suggestions: string;
   /** A chip that asks for a business's form by its name. */
   leaveRequest: string;
   contactTitle: string;
