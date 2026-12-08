@@ -28,3 +28,6 @@ export {
   offeringTileImg,
   pageOffersCss,
 } from "./page-offers";
+// The glass look (3.10.0, the default), for a host that draws the page on
+// its server: the same backdrop, bar, questions, box and ink.
+export { pageGlassShellCss, pageGlassInk } from "./page-glass";

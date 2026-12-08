@@ -2,10 +2,11 @@ import { PREFIX } from "./prefix";
 import { contrastRatio, mixSrgb, relativeLuminance } from "./contrast";
 
 /**
- * THE GLASS LOOK OF AN ASSISTANT PAGE (prototype, `createSitePage({ look:
- * "glass" })`). The plain look is the default and is not touched: every rule
- * here is scoped to one root class, `-page-glass`, and lives in its own
- * stylesheet, injected only when a page asks for this look.
+ * THE GLASS LOOK OF AN ASSISTANT PAGE, every page's look since 3.10.0
+ * (`createSitePage` with no `look`, or any value but `"plain"`). The plain
+ * look (`look: "plain"`) is not touched: every rule here is scoped to one
+ * root class, `-page-glass`, and lives in its own stylesheet, injected only
+ * for a glass page; the plain sheet is byte for byte what it was.
  *
  * WHAT IT IS. A calm ambient backdrop drawn from the business's own accent
  * (two very soft washes on the root, which never scrolls), a frosted top bar
@@ -26,10 +27,13 @@ import { contrastRatio, mixSrgb, relativeLuminance } from "./contrast";
  * accent's ink (links, rings, a question's check mark) is chosen against the
  * most tinted point of the wash, not the bare background: `glassInk`.
  *
- * WARNING, as in page-styles.ts: the CSS is a template literal. No backtick
- * in any comment inside it.
+ * SHIPPED WITHOUT COMMENTS. The sheet is written as short template strings
+ * with the explanations in TypeScript comments beside them (`pageGlassCss`),
+ * so the bundle carries the rules and not the prose.
  */
 
+/** `"glass"`, the default since 3.10.0, or `"plain"`, the page as it was
+ *  drawn before. Anything else is the default. */
 export type PageLook = "plain" | "glass";
 
 /** The page's own tokens, as page-styles.ts declares them (a test compares). */
@@ -161,7 +165,112 @@ export function glassContrast(
 
 const pct = (n: number): string => `${Math.round(n * 100)}%`;
 
-/** The glass look's own rules. Nothing here applies without `-page-glass`. */
+/** A frosted surface, prefixed for Safari. */
+const frost = (px: number, sat: number): string =>
+  `-webkit-backdrop-filter:blur(${px}px) saturate(${sat});backdrop-filter:blur(${px}px) saturate(${sat})`;
+
+/** The colours a glass surface is mixed from, as CSS values: the window's
+ *  own custom properties, or a host's (`pageGlassShellCss`). */
+export interface GlassColours {
+  /** The page's background. */
+  bg: string;
+  /** The raised surface (a question's fill). */
+  raised: string;
+  /** The words. */
+  text: string;
+  /** The business's accent (Send's fill, the washes). */
+  accent: string;
+  /** The accent as ink (links, rings): `pageGlassInk`'s colour. */
+  ink: string;
+}
+
+/**
+ * THE GLASS TOKENS, one scheme: every tint the glass draws, as custom
+ * properties. Written once and used twice, by the window's sheet and by a
+ * host's server-drawn page, so the two are one set of colours by
+ * construction (and a browser test compares them, the-page-glass.test.ts).
+ * The muted words are a literal mix of the page's own two greys (see
+ * `GLASS.muted`), written to `mutedVar`.
+ */
+function glassTokens(k: Scheme, c: GlassColours, mutedVar: string): string {
+  const T = GLASS_TOKENS[k];
+  const light = k === "light";
+  return [
+    `${mutedVar}:color-mix(in srgb,${T.muted} ${pct(GLASS.muted)},${T.text})`,
+    `--pg-glass-bar:color-mix(in srgb,${c.bg} ${pct(GLASS.bar[k])},transparent)`,
+    `--pg-glass-field:color-mix(in srgb,${c.bg} ${pct(GLASS.field[k])},transparent)`,
+    `--pg-glass-chip:color-mix(in srgb,${c.raised} ${pct(GLASS.chip[k])},transparent)`,
+    `--pg-glass-knob:color-mix(in srgb,${c.bg} ${pct(GLASS.knob[k])},transparent)`,
+    `--pg-glass-edge:color-mix(in srgb,${c.text} ${light ? 10 : 12}%,transparent)`,
+    light
+      ? `--pg-glass-hi:color-mix(in srgb,${c.bg} 85%,transparent)`
+      : `--pg-glass-hi:color-mix(in srgb,${c.text} 7%,transparent)`,
+    `--pg-glass-shadow:${light ? "0 10px 28px -16px rgba(0,0,0,.28)" : "0 12px 32px -16px rgba(0,0,0,.7)"}`,
+    `--pg-wash-a:color-mix(in srgb,${c.accent} ${pct(GLASS.wash[k][0])},transparent)`,
+    `--pg-wash-b:color-mix(in srgb,${c.accent} ${pct(GLASS.wash[k][1])},transparent)`,
+  ].join(";");
+}
+
+/** The backdrop: two soft washes of the accent, on the element the size of
+ *  the screen (it does not scroll). One from the start-top corner, one from
+ *  behind the box. */
+const WASH = (bg: string): string =>
+  `background-color:${bg};background-image:radial-gradient(120% 75% at 0% 0%,var(--pg-wash-a),transparent 70%),radial-gradient(110% 65% at 100% 100%,var(--pg-wash-b),transparent 70%)`;
+/** The bar, frosted. */
+const BAR = `background:var(--pg-glass-bar);${frost(GLASS.blur.bar, 1.6)};border-bottom-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi)`;
+/** The cover, on a wide screen: floating a little on its own light. */
+const COVER_WIDE = (accent: string): string =>
+  `box-shadow:0 18px 44px -24px color-mix(in srgb,${accent} 55%,transparent),0 0 0 1px var(--pg-glass-edge)`;
+/** The bottom of the scrolling conversation fades into the box's area. */
+const FADE = "-webkit-mask-image:linear-gradient(to top,transparent,black 22px);mask-image:linear-gradient(to top,transparent,black 22px)";
+/** A question, a request chip, a way to reach: a light glass tint. */
+const CHIP = "background:var(--pg-glass-chip);border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi)";
+const REQUEST = (ink: string): string =>
+  `background:var(--pg-glass-chip);border-color:color-mix(in srgb,${ink} 45%,transparent);box-shadow:inset 0 1px 0 var(--pg-glass-hi)`;
+const LINK = "background:var(--pg-glass-chip);border-color:var(--pg-glass-edge)";
+/** The box: the most opaque of the tints, with a soft shadow. */
+const BOX = "background:var(--pg-glass-field);border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi),var(--pg-glass-shadow)";
+const SEND = (accent: string): string =>
+  `box-shadow:0 8px 20px -12px color-mix(in srgb,${accent} 80%,transparent)`;
+/** A browser without backdrop-filter: the bar is the page's own colour. */
+const NO_FROST = "@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)))";
+
+/**
+ * The glass look's own rules. Nothing here applies without `-page-glass`.
+ *
+ * Shipped without comments: each block is explained here, in the order the
+ * sheet writes them.
+ *  1. The tokens (`glassTokens`), light and dark, and the bar's solid
+ *     fallback without backdrop-filter.
+ *  2. The backdrop (`WASH`) on the root; the conversation's own surfaces are
+ *     see-through over it.
+ *  3. The bar, frosted, and the conversation scrolls under it: the middle is
+ *     pulled up by the bar's height and the log padded by as much, so at
+ *     rest everything sits where the plain look puts it (the cover with it).
+ *     A focus ring in the bar or on a knob is the text's colour: the ink
+ *     cannot promise 3:1 over whatever passes under them; the text can.
+ *  4. The language menu: solid (it opens inside the frosted bar), arriving
+ *     from a little above.
+ *  5. The cover on a wide screen; the questions, the request chips, the ways
+ *     to reach and the box in a light tint. No blur: what is behind them is
+ *     the still backdrop. Presses scale; hover lifts only under a mouse.
+ *  6. Send: a press, and a fade into and out of its busy state.
+ *  7. Messages rise as they arrive: once, when the line is added (a stream
+ *     only grows it, the animation never restarts mid-answer). Those drawn
+ *     with the page over a server-drawn page or in a preview are marked
+ *     still (-msg-still, page-view.ts) and do not. The docked
+ *     questions FADE in: a target that moves while it enters can measure a
+ *     fraction of a pixel under 44px.
+ *  8. Dialogs: a frosted veil behind them, the dialog itself solid; round
+ *     buttons over a photo frosted.
+ *  9. The first load (-page-enter, removed after GLASS_ENTER_MS): the bar,
+ *     the cover settling, the mark, the name, the words, the greeting, then
+ *     the questions and the rest, fading. Fill "backwards" only, so once
+ *     played no transform is left on anything. The questions fade without
+ *     rising, for the same reason as the dock's.
+ * 10. Less motion: the same moments, opacity only and shorter; a press dims
+ *     where it would shrink; hover stands still.
+ */
 export function pageGlassCss(): string {
   const P = PREFIX;
   const pg = `.${P}-page`;
@@ -171,120 +280,180 @@ export function pageGlassCss(): string {
   const E = `${G}.${P}-page-enter`;
   const EC = `${E} .${P}-panel.${P}-pagechat`;
   const enter = GLASS_EASE.enter;
-  const blur = (px: number, sat: number): string =>
-    `-webkit-backdrop-filter:blur(${px}px) saturate(${sat});backdrop-filter:blur(${px}px) saturate(${sat})`;
-  const L = "light";
-  const K = "dark";
-  const T = GLASS_TOKENS;
-  const muted = (k: Scheme): string =>
-    `--pg-muted:color-mix(in srgb,${T[k].muted} ${pct(GLASS.muted)},${T[k].text})`;
-  return `
-/* THE TOKENS. Tints of the page's own colours; the shares are GLASS's. */
-${G}{${muted(L)};--pg-top-h:57px;--gl-step:50ms;--gl-dur:460ms;--pg-glass-bar:color-mix(in srgb,var(--pg-bg) ${pct(GLASS.bar[L])},transparent);--pg-glass-field:color-mix(in srgb,var(--pg-bg) ${pct(GLASS.field[L])},transparent);--pg-glass-chip:color-mix(in srgb,var(--pg-raised) ${pct(GLASS.chip[L])},transparent);--pg-glass-knob:color-mix(in srgb,var(--pg-bg) ${pct(GLASS.knob[L])},transparent);--pg-glass-edge:color-mix(in srgb,var(--pg-text) 10%,transparent);--pg-glass-hi:color-mix(in srgb,var(--pg-bg) 85%,transparent);--pg-glass-shadow:0 10px 28px -16px rgba(0,0,0,.28);--pg-wash-a:color-mix(in srgb,var(--pg-accent) ${pct(GLASS.wash[L][0])},transparent);--pg-wash-b:color-mix(in srgb,var(--pg-accent) ${pct(GLASS.wash[L][1])},transparent)}
-${D}{${muted(K)};--pg-glass-bar:color-mix(in srgb,var(--pg-bg) ${pct(GLASS.bar[K])},transparent);--pg-glass-field:color-mix(in srgb,var(--pg-bg) ${pct(GLASS.field[K])},transparent);--pg-glass-chip:color-mix(in srgb,var(--pg-raised) ${pct(GLASS.chip[K])},transparent);--pg-glass-knob:color-mix(in srgb,var(--pg-bg) ${pct(GLASS.knob[K])},transparent);--pg-glass-edge:color-mix(in srgb,var(--pg-text) 12%,transparent);--pg-glass-hi:color-mix(in srgb,var(--pg-text) 7%,transparent);--pg-glass-shadow:0 12px 32px -16px rgba(0,0,0,.7);--pg-wash-a:color-mix(in srgb,var(--pg-accent) ${pct(GLASS.wash[K][0])},transparent);--pg-wash-b:color-mix(in srgb,var(--pg-accent) ${pct(GLASS.wash[K][1])},transparent)}
-/* A browser without backdrop-filter: the glass is the page's own colour. */
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  ${G},${D}{--pg-glass-bar:var(--pg-bg);--pg-glass-knob:var(--pg-bg)}
+  const own: GlassColours = { bg: "var(--pg-bg)", raised: "var(--pg-raised)", text: "var(--pg-text)", accent: "var(--pg-accent)", ink: "var(--pg-ink)" };
+  const lines: string[] = [
+    // 1
+    `${G}{${glassTokens("light", own, "--pg-muted")};--pg-top-h:57px;--gl-step:50ms;--gl-dur:460ms}`,
+    `${D}{${glassTokens("dark", own, "--pg-muted")}}`,
+    `${NO_FROST}{${G},${D}{--pg-glass-bar:var(--pg-bg);--pg-glass-knob:var(--pg-bg)}}`,
+    // 2
+    `${G}{${WASH("var(--pg-bg)")}}`,
+    `${chat},${chat} .${P}-chatcol,${chat} .${P}-log{background:transparent}`,
+    // 3
+    `${G} .${P}-page-top{${BAR}}`,
+    `${G} .${P}-page-main{margin-top:calc(var(--pg-top-h) * -1)}`,
+    `${chat} .${P}-log{padding-block:calc(16px + var(--pg-top-h)) 28px;scroll-padding-block:calc(16px + var(--pg-top-h)) 28px;${FADE}}`,
+    `${G} .${P}-page-top :focus-visible,${G} .${P}-offer-close:focus-visible,${G} .${P}-offer-gnav:focus-visible{outline-color:var(--pg-text)}`,
+    `${G} .${P}-page-closed{padding-block-start:calc(32px + var(--pg-top-h))}`,
+    `${G} .${P}-page-brand{transition:opacity 220ms ${enter}}`,
+    // 4
+    `${G} .${P}-page-menu{border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi),0 16px 40px -12px rgba(0,0,0,.28);transform-origin:top right;transition:opacity 160ms ${enter},transform 160ms ${enter}}`,
+    `${G}[dir=rtl] .${P}-page-menu{transform-origin:top left}`,
+    `@starting-style{${G} .${P}-page-menu{opacity:0;transform:translateY(-4px) scale(.98)}}`,
+    // 5
+    `@media (min-width:640px){${G} .${P}-page-cover{${COVER_WIDE("var(--pg-accent)")}}}`,
+    `${chat} .${P}-suggestion,${G} .${P}-page-chip{${CHIP};transition:transform 120ms ${enter}}`,
+    `${chat} .${P}-suggestion[aria-pressed="true"]{background:transparent;box-shadow:none}`,
+    `${G} .${P}-page-chip-req{border-color:color-mix(in srgb,${own.ink} 45%,transparent)}`,
+    `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active{transform:scale(.97)}`,
+    `${G} .${P}-page-link{${LINK};transition:transform 120ms ${enter}}`,
+    `${G} .${P}-page-link:active{transform:scale(.97)}`,
+    `@media (hover:hover) and (pointer:fine){` +
+      `${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{border-color:var(--pg-ink)}` +
+      `${chat} .${P}-suggestion:not(:disabled):hover,${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{transform:translateY(-1px)}` +
+      `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active{transform:scale(.97)}}`,
+    `${chat} .${P}-input{${BOX}}`,
+    `${chat} .${P}-input::placeholder{color:var(--pg-muted)}`,
+    `${chat} .${P}-input:focus{border-color:var(--pg-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pg-ink) 16%,transparent),var(--pg-glass-shadow)}`,
+    // 6
+    `${chat} .${P}-form-row .${P}-send{${SEND("var(--pg-accent)")};transition:transform 120ms ${enter},opacity 160ms ${enter}}`,
+    `${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:scale(.97)}`,
+    `${chat} .${P}-msg.${P}-user{box-shadow:0 8px 22px -14px color-mix(in srgb,var(--pg-accent) 70%,transparent)}`,
+    // 7
+    `@keyframes ${P}-gl-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}`,
+    `@keyframes ${P}-gl-fade{from{opacity:0}to{opacity:1}}`,
+    `@keyframes ${P}-gl-settle{from{transform:scale(1.04)}to{transform:none}}`,
+    `${chat} .${P}-msg{animation:${P}-gl-rise 240ms ${enter}}`,
+    `${chat} .${P}-msg.${P}-msg-still{animation:none}`,
+    `${chat} .${P}-suggestions.${P}-suggestions-dock{animation:${P}-gl-fade 220ms ${enter}}`,
+    // 8
+    `${G} .${P}-page-scrim{${frost(GLASS.blur.scrim, 1.2)};animation:${P}-offer-fade var(--duration-fast) ${enter}}`,
+    `${G} .${P}-page-dialog{box-shadow:0 0 0 1px var(--pg-glass-edge),0 24px 64px -16px rgba(0,0,0,.4)}`,
+    `${G} .${P}-page-dialog:not(.${P}-offer-sheet){animation:${P}-offer-in 240ms ${enter}}`,
+    `${G} .${P}-offer-close,${G} .${P}-offer-gnav{background:var(--pg-glass-knob);border-color:var(--pg-glass-edge);${frost(GLASS.blur.knob, 1.4)}}`,
+    // 9
+    `${E} .${P}-page-top{animation:${P}-gl-fade var(--gl-dur) ${enter} backwards}`,
+    `${E} .${P}-page-cover img{animation:${P}-gl-settle calc(var(--gl-dur) * 2) ${enter} backwards}`,
+    `${E} .${P}-page-mark{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 2) backwards}`,
+    `${E} .${P}-page-big{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 3) backwards}`,
+    `${E} .${P}-page-desc{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 4) backwards}`,
+    `${E} .${P}-page-demo{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 5) backwards}`,
+    `${EC}.${P}-blank .${P}-msg.${P}-assistant{animation-duration:var(--gl-dur);animation-delay:calc(var(--gl-step) * 5);animation-fill-mode:backwards}`,
+    `${E} .${P}-page-after .${P}-suggestion{animation:${P}-gl-fade var(--gl-dur) ${enter} calc(var(--gl-step) * 6) backwards}`,
+    ...[2, 3, 4, 5, 6].map(
+      (n) => `${E} .${P}-page-after .${P}-suggestion:nth-child(${n}){animation-delay:calc(var(--gl-step) * ${6 + (n - 1) * 0.7})}`
+    ),
+    `${E} .${P}-page-after > :not(.${P}-suggestions){animation:${P}-gl-fade var(--gl-dur) ${enter} calc(var(--gl-step) * 9) backwards}`,
+    // 10
+    `@media (prefers-reduced-motion: reduce){` +
+      `${G}{--gl-step:25ms;--gl-dur:200ms}` +
+      `@keyframes ${P}-gl-rise{from{opacity:0}to{opacity:1}}` +
+      `@keyframes ${P}-gl-settle{from{opacity:.85}to{opacity:1}}` +
+      `${chat} .${P}-msg{animation-duration:160ms}` +
+      `${G} .${P}-page-brand{transition:opacity 120ms ${enter}}` +
+      `${G} .${P}-page-menu{transition:opacity 120ms ${enter}}` +
+      `@starting-style{${G} .${P}-page-menu{opacity:0;transform:none}}` +
+      `${chat} .${P}-suggestion,${G} .${P}-page-chip,${G} .${P}-page-link,${chat} .${P}-form-row .${P}-send{transition:opacity 120ms ${enter}}` +
+      `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active,${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:none;opacity:.85}}`,
+    `@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion: reduce){` +
+      `${chat} .${P}-suggestion:not(:disabled):hover,${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{transform:none}` +
+      `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active{transform:none;opacity:.85}}`,
+  ];
+  return lines.join("\n");
 }
 
-/* THE BACKDROP: two soft washes of the accent on the root, which does not
-   scroll, one from the start-top corner, one from behind the box. The
-   conversation's own surfaces are see-through over it. */
-${G}{background-color:var(--pg-bg);background-image:radial-gradient(120% 75% at 0% 0%,var(--pg-wash-a),transparent 70%),radial-gradient(110% 65% at 100% 100%,var(--pg-wash-b),transparent 70%)}
-${chat},${chat} .${P}-chatcol,${chat} .${P}-log{background:transparent}
-
-/* THE BAR, FROSTED, and the conversation scrolls under it: the middle is
-   pulled up by the bar's height and the log padded by as much, so at rest
-   everything sits where the plain look puts it (the cover's box with it). */
-${G} .${P}-page-top{background:var(--pg-glass-bar);${blur(GLASS.blur.bar, 1.6)};border-bottom-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi)}
-${G} .${P}-page-main{margin-top:calc(var(--pg-top-h) * -1)}
-${chat} .${P}-log{padding-block:calc(16px + var(--pg-top-h)) 28px;scroll-padding-block:calc(16px + var(--pg-top-h)) 28px;-webkit-mask-image:linear-gradient(to top,transparent,black 22px);mask-image:linear-gradient(to top,transparent,black 22px)}
-/* A ring on glass is the text's colour: the ink cannot promise 3:1 over
-   whatever passes under the bar or a knob; the text can. */
-${G} .${P}-page-top :focus-visible,${G} .${P}-offer-close:focus-visible,${G} .${P}-offer-gnav:focus-visible{outline-color:var(--pg-text)}
-${G} .${P}-page-closed{padding-block-start:calc(32px + var(--pg-top-h))}
-${G} .${P}-page-brand{transition:opacity 220ms ${enter}}
-/* The language menu: solid (it opens inside the frosted bar, whose glass it
-   could not see through), arriving from a little above. */
-${G} .${P}-page-menu{border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi),0 16px 40px -12px rgba(0,0,0,.28);transform-origin:top right;transition:opacity 160ms ${enter},transform 160ms ${enter}}
-${G}[dir=rtl] .${P}-page-menu{transform-origin:top left}
-@starting-style{${G} .${P}-page-menu{opacity:0;transform:translateY(-4px) scale(.98)}}
-
-/* THE OPENING VIEW: the cover floats a little on its own light. */
-@media (min-width:640px){
-  ${G} .${P}-page-cover{box-shadow:0 18px 44px -24px color-mix(in srgb,var(--pg-accent) 55%,transparent),0 0 0 1px var(--pg-glass-edge)}
+/**
+ * WHAT A HOST'S SERVER-DRAWN PAGE NEEDS TO LOOK LIKE GLASS (3.10.0).
+ *
+ * The page app draws the opening view on its server and the window takes it
+ * over (`adopt`, `onReady`). The window is glass by default, so a server
+ * page drawn plain would flip from white to the wash at the hand-over. This
+ * gives the host the same backdrop, bar, cover light, questions, box and
+ * Send, from the same tokens the window's sheet is written from
+ * (`glassTokens`), for the host's own markup and colours.
+ *
+ * Every selector is the host's own and is used as given (a selector list is
+ * fine). `root` is the element the size of the screen that holds the bar
+ * and the conversation, the size of the window's container (the backdrop is
+ * drawn on it and must have the same box). `dark` / `autoDark`: the host's
+ * selectors for an ANCESTOR of `root` under which the page is dark, always /
+ * when the device prefers dark. `colours`: the host's own values (custom
+ * properties are fine), for the light scheme and swapped by the host's own
+ * dark rules. `mutedVar`: the custom property the host's muted words read;
+ * it is set on `root` to the glass's firmer muted grey.
+ *
+ * Inline it AFTER the host's own CSS (and after `pageCoverCss` /
+ * `pageOffersCss`): it overrides the host's background, border colour and
+ * shadow of the parts it names, nothing else. No layout property is set, and
+ * nothing moves. And the host's link and ring colour must be
+ * `pageGlassInk(accent, scheme)`, the window's ink on glass.
+ *
+ * Pure strings: no DOM, so the page app can call it on its server.
+ */
+export interface PageGlassShell {
+  /** The element the size of the screen holding the bar and the page. */
+  root: string;
+  /** The 56px bar with its 1px line (border-bottom). */
+  bar: string;
+  /** The cover's box (the selector given to `pageCoverCss`). */
+  cover?: string;
+  /** The element that scrolls the opening view, under the bar and above
+   *  the box: its bottom 22px fade, as the window's log does. */
+  scroller?: string;
+  /** A suggested question. */
+  question?: string;
+  /** A request chip (an outlined one, whose border is the ink's). */
+  request?: string;
+  /** A way to reach the business (a phone, an e-mail, a map link). */
+  contact?: string;
+  /** The question box (the textarea). */
+  box?: string;
+  /** The Send button. */
+  send?: string;
+  /** Ancestor selectors under which the page is dark. */
+  dark: string;
+  /** Ancestor selectors under which the page is dark when the device
+   *  prefers dark (inside `@media (prefers-color-scheme:dark)`). */
+  autoDark?: string;
+  colours: GlassColours;
+  /** The custom property the host's muted words read, e.g. `--muted`. */
+  mutedVar: string;
 }
 
-/* THE QUESTIONS AND THE BOX: a light glass tint over the wash, a hairline,
-   a soft shadow. No blur: what is behind them is the still backdrop. */
-${chat} .${P}-suggestion,${G} .${P}-page-chip{background:var(--pg-glass-chip);border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi);transition:transform 120ms ${enter}}
-${chat} .${P}-suggestion[aria-pressed="true"]{background:transparent;box-shadow:none}
-${G} .${P}-page-chip-req{border-color:color-mix(in srgb,var(--pg-ink) 45%,transparent)}
-${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active{transform:scale(.97)}
-${G} .${P}-page-link{background:var(--pg-glass-chip);border-color:var(--pg-glass-edge);transition:transform 120ms ${enter}}
-${G} .${P}-page-link:active{transform:scale(.97)}
-@media (hover:hover) and (pointer:fine){
-  ${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{border-color:var(--pg-ink)}
-  ${chat} .${P}-suggestion:not(:disabled):hover,${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{transform:translateY(-1px)}
-  ${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active{transform:scale(.97)}
+export function pageGlassShellCss(o: PageGlassShell): string {
+  const r = o.root;
+  const c = o.colours;
+  const under = (anc: string): string => `:is(${anc}) :is(${r})`;
+  const out: string[] = [
+    `${r}{${glassTokens("light", c, o.mutedVar)};${WASH(c.bg)}}`,
+    `${under(o.dark)}{${glassTokens("dark", c, o.mutedVar)}}`,
+  ];
+  if (o.autoDark)
+    out.push(`@media (prefers-color-scheme:dark){${under(o.autoDark)}{${glassTokens("dark", c, o.mutedVar)}}}`);
+  out.push(
+    `:is(${r}) :is(${o.bar}){${BAR}}`,
+    // After the bar, at its specificity, in either scheme.
+    `${NO_FROST}{:is(${r}) :is(${o.bar}){background:${c.bg}}}`
+  );
+  if (o.question) out.push(`:is(${r}) :is(${o.question}){${CHIP}}`);
+  if (o.box) out.push(`:is(${r}) :is(${o.box}){${BOX}}`);
+  if (o.send) out.push(`:is(${r}) :is(${o.send}){${SEND(c.accent)}}`);
+  // After the questions: a request chip that also matches `question` keeps
+  // its ink border, as the window's does.
+  if (o.request) out.push(`:is(${r}) :is(${o.request}){${REQUEST(c.ink)}}`);
+  if (o.contact) out.push(`:is(${r}) :is(${o.contact}){${LINK}}`);
+  if (o.scroller) out.push(`:is(${r}) :is(${o.scroller}){${FADE}}`);
+  if (o.cover) out.push(`@media (min-width:640px){:is(${r}) :is(${o.cover}){${COVER_WIDE(c.accent)}}}`);
+  return out.join("\n");
 }
-${chat} .${P}-input{background:var(--pg-glass-field);border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi),var(--pg-glass-shadow)}
-${chat} .${P}-input::placeholder{color:var(--pg-muted)}
-${chat} .${P}-input:focus{border-color:var(--pg-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pg-ink) 16%,transparent),var(--pg-glass-shadow)}
-/* Send: a press, and a quiet fade into and out of its busy (disabled) state. */
-${chat} .${P}-form-row .${P}-send{box-shadow:0 8px 20px -12px color-mix(in srgb,var(--pg-accent) 80%,transparent);transition:transform 120ms ${enter},opacity 160ms ${enter}}
-${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:scale(.97)}
-${chat} .${P}-msg.${P}-user{box-shadow:0 8px 22px -14px color-mix(in srgb,var(--pg-accent) 70%,transparent)}
 
-/* MESSAGES RISE as they arrive: once, when the line is added (a stream
-   only grows it; the animation never restarts mid-answer). */
-@keyframes ${P}-gl-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes ${P}-gl-fade{from{opacity:0}to{opacity:1}}
-@keyframes ${P}-gl-settle{from{transform:scale(1.04)}to{transform:none}}
-${chat} .${P}-msg{animation:${P}-gl-rise 240ms ${enter}}
-${chat} .${P}-suggestions.${P}-suggestions-dock{animation-duration:220ms;animation-timing-function:${enter}}
-
-/* DIALOGS: a frosted veil behind them; the dialog itself stays solid. */
-${G} .${P}-page-scrim{${blur(GLASS.blur.scrim, 1.2)};animation:${P}-offer-fade var(--duration-fast) ${enter}}
-${G} .${P}-page-dialog{box-shadow:0 0 0 1px var(--pg-glass-edge),0 24px 64px -16px rgba(0,0,0,.4)}
-${G} .${P}-page-dialog:not(.${P}-offer-sheet){animation:${P}-offer-in 240ms ${enter}}
-/* Round buttons over a photo: frosted, so they read on any picture. */
-${G} .${P}-offer-close,${G} .${P}-offer-gnav{background:var(--pg-glass-knob);border-color:var(--pg-glass-edge);${blur(GLASS.blur.knob, 1.4)}}
-
-/* THE FIRST LOAD (-page-enter, a few hundred ms, then removed): the bar,
-   the cover settling, the mark, the name, the words, the greeting, the
-   questions, one after another. Fill "backwards" only: once played, no
-   transform is left on anything. */
-${E} .${P}-page-top{animation:${P}-gl-fade var(--gl-dur) ${enter} backwards}
-${E} .${P}-page-cover img{animation:${P}-gl-settle calc(var(--gl-dur) * 2) ${enter} backwards}
-${E} .${P}-page-mark{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 2) backwards}
-${E} .${P}-page-big{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 3) backwards}
-${E} .${P}-page-desc{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 4) backwards}
-${E} .${P}-page-demo{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 5) backwards}
-${EC}.${P}-blank .${P}-msg.${P}-assistant{animation-duration:var(--gl-dur);animation-delay:calc(var(--gl-step) * 5);animation-fill-mode:backwards}
-${E} .${P}-page-after .${P}-suggestion{animation:${P}-gl-rise var(--gl-dur) ${enter} calc(var(--gl-step) * 6) backwards}
-${[2, 3, 4, 5, 6].map((n) => `${E} .${P}-page-after .${P}-suggestion:nth-child(${n}){animation-delay:calc(var(--gl-step) * ${6 + (n - 1) * 0.7})}`).join("\n")}
-${E} .${P}-page-after > :not(.${P}-suggestions){animation:${P}-gl-fade var(--gl-dur) ${enter} calc(var(--gl-step) * 9) backwards}
-
-/* LESS MOTION: the same moments, opacity only and shorter; a press dims
-   where it would shrink. */
-@media (prefers-reduced-motion: reduce){
-  ${G}{--gl-step:25ms;--gl-dur:200ms}
-  @keyframes ${P}-gl-rise{from{opacity:0}to{opacity:1}}
-  @keyframes ${P}-gl-settle{from{opacity:.85}to{opacity:1}}
-  ${chat} .${P}-msg{animation-duration:160ms}
-  ${G} .${P}-page-brand{transition:opacity 120ms ${enter}}
-  ${G} .${P}-page-menu{transition:opacity 120ms ${enter}}
-  @starting-style{${G} .${P}-page-menu{opacity:0;transform:none}}
-  ${chat} .${P}-suggestion,${G} .${P}-page-chip,${G} .${P}-page-link,${chat} .${P}-form-row .${P}-send{transition:opacity 120ms ${enter}}
-  ${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active,${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:none;opacity:.85}
-}
-/* (Its hover, which lifts only under a mouse, stands still there too.) */
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion: reduce){
-  ${chat} .${P}-suggestion:not(:disabled):hover,${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{transform:none}
-  ${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active{transform:none;opacity:.85}
-}
-`;
+/**
+ * The accent as ink (links, focus rings, a request chip's words) on a glass
+ * page, for a host drawing the page on its server: what the window itself
+ * uses, so the two agree. Null for a colour that is not `#rrggbb`.
+ */
+export function pageGlassInk(accent: string, scheme: "light" | "dark"): string | null {
+  return glassInk(accent, scheme);
 }
 
 let injected = false;

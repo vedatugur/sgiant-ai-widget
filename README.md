@@ -593,15 +593,16 @@ const page = createSitePage({
   and `onReady` (see "Handing over a server-drawn page"). Null, with nothing
   drawn, when the answer is not a page this version can draw (another
   version, a former address answered with `moved`, no site key).
-- **A look** (prototype): `look: "plain" | "glass"`, also in
-  `createSitePagePreview`. `"plain"` (the default) is the page as before,
-  byte for byte. `"glass"`: a soft backdrop drawn from the business's
-  accent, a frosted top bar the conversation scrolls under, the box and the
-  questions in a light glass tint, a frosted veil behind dialogs, and a
-  short staggered entrance on the first load (not when `adopt` hands over a
-  server-drawn page, which is already on screen). One root class,
+- **A look** (3.10.0): `look: "glass" | "plain"`, also in
+  `createSitePagePreview`. **Glass is the default** (no `look`, or any value
+  but `"plain"`): a soft backdrop drawn from the business's accent, a
+  frosted top bar the conversation scrolls under, the box and the questions
+  in a light glass tint, a frosted veil behind dialogs, messages rising as
+  they arrive, and a short staggered entrance on the first load (not over a
+  server-drawn page: see "Handing over a server-drawn page"). `"plain"` is
+  the page every version before 3.10.0 drew, byte for byte. One root class,
   `-page-glass`, in its own stylesheet; a browser without `backdrop-filter`
-  gets solid surfaces; less motion gets fades. Every word on glass clears
+  gets a solid bar; less motion gets fades. Every word on glass clears
   4.5:1 for any accent (the ink is chosen against the tinted surfaces).
 - The handle: `state`, `ready` (3.6.1, a promise), `newConversation()`
   (clears without asking), `setScheme("light" | "dark" | "auto")`,
@@ -834,6 +835,65 @@ const handle = createSitePage({
 });
 ```
 
+**4. Draw it in glass** (3.10.0), unless you pass `look: "plain"`: the
+page is glass by default, and a server page drawn plain would flip from
+white to the wash at the hand-over. `pageGlassShellCss(shell)` gives your
+markup the window's backdrop, bar, cover light, questions, box and Send,
+written from the same tokens as the window's own sheet; pure, so call it on
+the server. Inline it **after** your own CSS and after `pageCoverCss` and
+`pageOffersCss` (it overrides the background, border colour and shadow of
+the parts it names, and sets no layout property). Every selector is yours:
+
+| key | the element | what it gets |
+| --- | --- | --- |
+| `root` | the element the size of the screen holding the bar and the page (the size of the window's container: the backdrop is drawn on it) | the two washes on the page's background; the glass tokens; your muted words' variable (`mutedVar`) set to the glass's firmer grey |
+| `bar` | the 56px bar with its 1px bottom line | frosted (blur 20px), its line and a top highlight; solid without `backdrop-filter` |
+| `cover` | the cover's box (`pageCoverCss`'s selector) | from 640px, a soft shadow in the accent and a hairline |
+| `scroller` | what scrolls the opening view, between the bar and the box | its bottom 22px fade |
+| `question` / `request` / `contact` | a suggested question / a request chip / a way to reach | the glass tint, a hairline (a request chip keeps its ink border) |
+| `box` / `send` | the question box (textarea) / Send | the box's tint, hairline and shadow / Send's shadow |
+| `dark`, `autoDark` | selectors for an ANCESTOR of `root` under which the page is dark always / when the device prefers dark | the dark tokens |
+
+`colours` are your own values for the page's background, raised surface,
+words, accent and ink (custom properties are fine; they are resolved on
+`root`). **Your link and ring colour must be `pageGlassInk(accent,
+scheme)`**, the window's ink on glass (it is chosen against the tinted
+surfaces, so it is sometimes a step darker or lighter than an ink chosen
+against the bare background). The page app's own call:
+
+```tsx
+import { pageGlassInk, pageGlassShellCss } from "sgiant-ai-widget";
+
+// pageTheme(): linkLight / linkDark from the window's glass ink.
+const linkLight = pageGlassInk(accent, "light") ?? accent;
+const linkDark = pageGlassInk(accent, "dark") ?? accent;
+
+// css.ts, after BASE_CSS, pageOffersCss(...) and pageCoverCss(".cover"):
+pageGlassShellCss({
+  root: ".ssr-page",
+  bar: ".bar",
+  cover: ".cover",
+  scroller: ".chat",
+  question: ".chip",
+  request: ".chip-req",
+  contact: ".contacts a",
+  box: ".ask textarea",
+  send: ".send",
+  dark: ".scheme-dark,.scheme-auto[data-sgiant-aiw-scheme=dark]",
+  autoDark: ".scheme-auto:not([data-sgiant-aiw-scheme=light])",
+  colours: { bg: "var(--bg)", raised: "var(--surface)", text: "var(--text)", accent: "var(--accent)", ink: "var(--link)" },
+  mutedVar: "--muted",
+});
+```
+
+Nothing of a handed-over page arrives a second time: when `adopt` is given
+at all (with a cover or without one), or the window takes a marked cover
+or box, the glass entrance does not play and the greeting does not rise;
+what the window adds later (a reply, the questions' row above the box)
+does. A browser test draws a stand-in of this markup, hands it over, and
+compares every part's colours, edges and shadows with the window's, light
+and dark, on a phone and wide.
+
 **The opening view's mark**, for a server that draws it too (3.6.2): the
 business's square symbol in a 72x72 box (64x64 up to 639px wide), 18px
 corners, a 3px border in the page's background. A logo with no symbol is
@@ -1058,6 +1118,29 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.10.0
+
+- **The default look changed: every assistant page is glass.**
+  `createSitePage` and `createSitePagePreview` with no `look` draw the glass
+  look (a soft backdrop from the business's accent, a frosted bar, glass
+  questions and box, calm motion). Every function is the same; only the look
+  changed. Any `look` value but `"plain"` is glass too.
+- **`look: "plain"` restores the old page**, byte for byte (its stylesheet
+  is unchanged and a test holds its hash).
+- **A host that draws the page on its server must draw it in glass**, or
+  the hand-over flips from white to the wash. Add, in this order: your CSS,
+  `pageOffersCss(...)`, `pageCoverCss(...)`, then `pageGlassShellCss({...})`
+  with your selectors; and take your link colours from
+  `pageGlassInk(accent, "light" | "dark")`. See "Handing over a
+  server-drawn page", step 4, for the call the page app makes. A host that
+  passes `look: "plain"` changes nothing.
+- The glass entrance no longer plays over a server-drawn page that has no
+  cover (`adopt` given without one); the questions enter by fading, never
+  moving, so a target never measures under 44px while it enters.
+- New exports: `pageGlassShellCss`, `pageGlassInk`, the types
+  `PageGlassShell`, `PageGlassColours` (and both functions on
+  `window.SgiantAiWidgetPage`).
 
 ## Upgrading to 3.9.1
 

@@ -14,8 +14,16 @@ export {
   type SitePageHandle,
   type SitePageState,
 } from "./page-view";
-// The page's look (prototype): "plain", the default, or "glass".
-export type { PageLook } from "./page-glass";
+// The page's look (3.10.0): "glass", the default, or "plain". A host that
+// draws the page on its server draws it in glass with the shell's CSS and
+// the window's ink (README, "Upgrading to 3.10.0").
+export {
+  pageGlassShellCss,
+  pageGlassInk,
+  type PageLook,
+  type PageGlassShell,
+  type GlassColours as PageGlassColours,
+} from "./page-glass";
 // What the page tells its host, for measurement (3.7.0): a closed union, and
 // every key each event may carry.
 export {

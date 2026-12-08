@@ -29,8 +29,8 @@
       // ?ssr   (a stand-in for a server's page first, its cover in the
       //         contract's box, handed over with adopt and swapped on ready)
       // ?wide  (a wide logo and no square symbol)
-      // ?look=glass (the glass look, a prototype)  ?color=e11d48 (another
-      //         accent, without the #)  ?nocover  ?nologo
+      // ?look=plain (the look before 3.10.0; glass is the default)
+      // ?color=e11d48 (another accent, without the #)  ?nocover  ?nologo
       // ?items=N, ?nophotos (what the hotel offers, 3.8.0; "What do you
       //         offer?" or an item's name in the box draws its card)
       // Asked in the box: "busy" (the server is busy), "limit" (the
@@ -134,10 +134,29 @@
         let ssr = null;
         if (qs.has("ssr") && answer.state === "open" && answer.cover) {
           const css = document.createElement("style");
+          const accent = answer.color || "#6d28d9";
           css.textContent =
             ".ssr{position:fixed;inset:0;z-index:1;background:#fff;font:16px system-ui,sans-serif}" +
             ".ssr-bar{height:57px;border-bottom:1px solid #e3e5ea;display:flex;align-items:center;padding:0 16px;font-weight:650}" +
-            SgiantAiWidgetPage.pageCoverCss(".ssr-cover");
+            SgiantAiWidgetPage.pageCoverCss(".ssr-cover") +
+            // In glass (the default) the stand-in is drawn in glass too, as
+            // a host's server page is (README, "Upgrading to 3.10.0").
+            (qs.get("look") === "plain"
+              ? ""
+              : SgiantAiWidgetPage.pageGlassShellCss({
+                  root: ".ssr",
+                  bar: ".ssr-bar",
+                  cover: ".ssr-cover",
+                  dark: ".ssr-never-dark",
+                  colours: {
+                    bg: "#ffffff",
+                    raised: "#f4f5f7",
+                    text: "#16181d",
+                    accent,
+                    ink: SgiantAiWidgetPage.pageGlassInk(accent, "light") || accent,
+                  },
+                  mutedVar: "--ssr-muted",
+                }));
           document.head.append(css);
           ssr = document.createElement("div");
           ssr.className = "ssr";
@@ -160,7 +179,7 @@
           apiBase: api,
           page: answer,
           initialText: qs.get("q") || undefined,
-          ...(qs.get("look") === "glass" ? { look: "glass" } : {}),
+          ...(qs.get("look") ? { look: qs.get("look") } : {}),
           poweredByHref: "https://github.com/vedatugur/sgiant-ai-widget",
           onState: (s) => (document.body.dataset.state = s),
           ...(ssr ? { adopt: { cover: ssr.querySelector("img") } } : {}),

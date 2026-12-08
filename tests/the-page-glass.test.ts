@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pageCss } from "../dist/page-styles.js";
@@ -11,14 +12,16 @@ import {
   glassContrast,
   glassInk,
   pageGlassCss,
+  pageGlassShellCss,
 } from "../dist/page-glass.js";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
 
 /**
- * THE GLASS LOOK (a prototype, `createSitePage({ look: "glass" })`).
+ * THE GLASS LOOK, every page's look since 3.10.0 (`createSitePage` with no
+ * `look`; `look: "plain"` keeps the look before it).
  *
- * The plain look is every existing page and must not move: no glass rule
- * reaches it, and its own sheet has no glass in it. The glass look keeps the
+ * The plain look must not move: no glass rule reaches it, its own sheet has
+ * no glass in it, and that sheet is byte for byte what 3.9.1 shipped. The glass look keeps the
  * house's motion law (transform and opacity only, the two curves, under
  * 300 ms but for the first-load entrance, a gentler reduced-motion variant
  * for every moment), the page's own colours (tints, never a new one), and
@@ -59,10 +62,24 @@ function rules(css: string): Array<{ at: string; sel: string; body: string }> {
 }
 
 const all = rules(glass);
+
+test("the glass sheet ships without comments (its explanations are in the TypeScript beside it)", () => {
+  assert.doesNotMatch(glass, /\/\*/);
+  // Nor does the built bundle carry them.
+  const bundle = readFileSync(PAGE_BUNDLE, "utf8");
+  assert.doesNotMatch(bundle, /THE BAR, FROSTED|MESSAGES RISE as they arrive/);
+});
 const REDUCE = "@media (prefers-reduced-motion: reduce)";
 
 test("the plain look is untouched: its sheet has no glass, and no glass rule reaches a plain page", () => {
   const plain = pageCss();
+  // Byte for byte the sheet 3.9.1 shipped (55233 characters): a change to
+  // the plain page is a change to every `look: "plain"` page, made on
+  // purpose, with this hash moved in the same commit.
+  assert.equal(
+    createHash("sha256").update(plain).digest("hex"),
+    "247f9244da4a4b70c0f0910022852bc78f537105126d012b6dbc3d1cefa3b97b"
+  );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
   // fallbacks aside).
@@ -153,7 +170,8 @@ test("glass surfaces: blur in a few places only, prefixed, with a solid fallback
   const places = blurred.flatMap((r) => r.sel.split(","));
   assert.ok(places.length <= 4, places.join(" | "));
   assert.ok(!places.some((s) => /-log\b|-msg\b|-chatcol\b|-panel\b/.test(s)), "not the scrolling log");
-  assert.ok(!/(animation|transition):[^;]*backdrop/.test(glass), "no animated blur");
+  // Within one declaration: [^;}] stops at the end of the rule too.
+  assert.ok(!/(animation|transition):[^;}]*backdrop/.test(glass), "no animated blur");
   assert.match(glass, /@supports not \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/);
 });
 
@@ -198,6 +216,27 @@ test("glass contrast: every word clears its floor on every glass surface, light 
   assert.deepEqual(fails, []);
   // The shares the numbers came from are the ones the sheet writes.
   assert.match(glass, new RegExp(`--pg-glass-bar:color-mix\\(in srgb,var\\(--pg-bg\\) ${Math.round(GLASS.bar.light * 100)}%`));
+});
+
+test("the host's glass (pageGlassShellCss): colours, edges, shadows, a mask and the bar's blur only; nothing laid out, nothing moving", () => {
+  const css = pageGlassShellCss({
+    root: ".r", bar: ".b", cover: ".c", scroller: ".s", question: ".q", request: ".rq", contact: ".ct", box: ".x", send: ".sd",
+    dark: ".d", autoDark: ".ad",
+    colours: { bg: "var(--bg)", raised: "var(--surface)", text: "var(--text)", accent: "var(--accent)", ink: "var(--link)" },
+    mutedVar: "--muted",
+  });
+  assert.doesNotMatch(css, /\/\*/);
+  const props = new Set(
+    rules(css).flatMap((r) => r.body.split(";").map((d) => d.split(":")[0]!.trim())).filter((p) => p && !p.startsWith("--"))
+  );
+  assert.deepEqual(
+    [...props].sort(),
+    ["-webkit-backdrop-filter", "-webkit-mask-image", "backdrop-filter", "background", "background-color", "background-image", "border-bottom-color", "border-color", "box-shadow", "mask-image"]
+  );
+  assert.doesNotMatch(css, /animation|transition|transform/);
+  // The same tokens as the window's sheet, from the same shares.
+  assert.match(css, new RegExp(`--pg-glass-bar:color-mix\\(in srgb,var\\(--bg\\) ${Math.round(GLASS.bar.light * 100)}%`));
+  assert.match(css, /@media \(prefers-color-scheme:dark\)\{:is\(\.ad\) :is\(\.r\)\{--muted:/);
 });
 
 /* ─── In a browser ──────────────────────────────────────────────────────── */
@@ -245,18 +284,18 @@ const until = (page: Page, cond: string, ms = 6000) =>
   })()`);
 
 test(
-  "in a browser: a plain page has no glass; a glass page has its class, its sheet, and its entrance only once",
+  "in a browser: a page with no look is glass, with its class, its sheet and its entrance only once; plain asked by name has none",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
       await page.open([390, 844], { mobile: true });
-      await mount(page);
+      await mount(page, { look: "plain" });
       assert.deepEqual(
         await page.evaluate(`[document.querySelectorAll(".${P}-page-glass, .${P}-page-enter").length, document.querySelectorAll("style[data-sgiant-aiw-page-glass]").length]`),
         [0, 0]
       );
       await page.open([390, 844], { mobile: true });
-      await mount(page, { look: "glass" });
+      await mount(page);
       assert.deepEqual(
         await page.evaluate(`[document.querySelector(".${P}-page").classList.contains("${P}-page-glass"), document.querySelector(".${P}-page").classList.contains("${P}-page-enter"), document.querySelectorAll("style[data-sgiant-aiw-page-glass]").length]`),
         [true, true, 1]
@@ -266,10 +305,10 @@ test(
       // page (but the skip link, parked above the screen until focused).
       const moved = await page.evaluate<string[]>(`[...document.querySelectorAll(".${P}-page *:not(.${P}-page-skip)")].filter((e) => getComputedStyle(e).transform !== "none" && e.offsetParent !== null).map((e) => e.className.toString())`);
       assert.deepEqual(moved, []);
-      // Something unknown is the plain look.
+      // Something unknown is the default: glass.
       await page.open([390, 844], { mobile: true });
       await mount(page, { look: "frosty" });
-      assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-page-glass").length`), 0);
+      assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-page-glass").length`), 1);
     }, BROWSER);
   }
 );
@@ -338,10 +377,6 @@ test(
         return out;
       })()`);
       assert.deepEqual(trapped, []);
-      // The keyboard's hold: the root fixed to the visual viewport's box.
-      const held = await page.evaluate<number[]>(`(() => { const r = document.querySelector(".${P}-page"); r.classList.add("${P}-page-kb"); r.style.top = "120px"; r.style.height = "400px"; const b = r.getBoundingClientRect(); const box = document.querySelector(".${P}-form").getBoundingClientRect(); const out = [b.top, b.height, getComputedStyle(document.querySelector(".${P}-page-cover") || document.body).display === "none" ? 1 : 0, Math.round(box.bottom) <= 520 ? 1 : 0]; r.classList.remove("${P}-page-kb"); r.style.top = ""; r.style.height = ""; return out; })()`);
-      assert.deepEqual(held.slice(0, 2), [120, 400]);
-      assert.equal(held[3], 1, "the box is inside the held page");
     }, BROWSER);
   }
 );
@@ -430,6 +465,232 @@ test(
       assert.deepEqual(moving, []);
       const fades = await page.evaluate<number>(`document.getAnimations().filter((a) => a.animationName && a.effect.getKeyframes().some((k) => k.opacity !== undefined)).length`);
       assert.ok(fades >= 4, "the entrance is still there, as fades");
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser, glass: the phone's keyboard holds the page: the root fixed to what is left, the box inside it, the cover gone, the bar clear of the box",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([375, 812], { mobile: true });
+      // A stand-in visual viewport: what iOS reports while its keyboard is up.
+      await page.evaluate(`(() => {
+        const vv = new EventTarget();
+        vv.height = 812; vv.offsetTop = 0; vv.width = 375; vv.scale = 1;
+        Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+        window.__vv = vv;
+      })()`);
+      await mount(page);
+      await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+      assert.ok(await page.evaluate(`document.querySelector(".${P}-page").classList.contains("${P}-page-glass")`));
+      for (const [height, top] of [[420, 0], [420, 300]] as const) {
+        const r = await page.evaluate<any>(`(async () => {
+          document.querySelector(".${P}-input").focus();
+          __vv.height = ${height}; __vv.offsetTop = ${top}; __vv.dispatchEvent(new Event("resize"));
+          await new Promise((r) => setTimeout(r, 300));
+          const root = document.querySelector(".${P}-page");
+          const rr = root.getBoundingClientRect();
+          const bar = document.querySelector(".${P}-page-top").getBoundingClientRect();
+          const box = document.querySelector(".${P}-input").getBoundingClientRect();
+          const send = document.querySelector(".${P}-send").getBoundingClientRect();
+          const cover = document.querySelector(".${P}-page-cover");
+          return {
+            kb: root.classList.contains("${P}-page-kb"),
+            position: getComputedStyle(root).position,
+            root: [Math.round(rr.top), Math.round(rr.height)],
+            boxIn: box.top >= rr.top && box.bottom <= rr.bottom + 0.5 && send.bottom <= rr.bottom + 0.5,
+            barClear: bar.bottom <= box.top,
+            cover: cover ? getComputedStyle(cover).display : "none",
+            focused: document.activeElement === document.querySelector(".${P}-input"),
+          };
+        })()`);
+        assert.deepEqual(r, { kb: true, position: "fixed", root: [top, height], boxIn: true, barClear: true, cover: "none", focused: true }, JSON.stringify(r));
+      }
+      // The keyboard goes: the page is the screen's again, the cover back.
+      const down = await page.evaluate<any>(`(async () => {
+        __vv.height = 812; __vv.offsetTop = 0; __vv.dispatchEvent(new Event("resize"));
+        await new Promise((r) => setTimeout(r, 300));
+        const root = document.querySelector(".${P}-page");
+        return { kb: root.classList.contains("${P}-page-kb"), position: getComputedStyle(root).position, cover: getComputedStyle(document.querySelector(".${P}-page-cover")).display };
+      })()`);
+      assert.equal(down.kb, false);
+      assert.notEqual(down.position, "fixed");
+      assert.notEqual(down.cover, "none");
+    }, BROWSER);
+  }
+);
+
+/* ─── A host's server-drawn page, handed over ─────────────────────────── */
+
+/**
+ * A stand-in for the page app's server page (sgiant-frontends page-shell):
+ * its markup, its colour variables on <html>, its scheme classes, its link
+ * colour from `pageGlassInk`, then `pageCoverCss` and `pageGlassShellCss`
+ * after its own CSS, as the README says.
+ */
+const hostPage = (page: Page, accent: string) =>
+  page.evaluate(`(() => {
+    const G = SgiantAiWidgetPage;
+    const accent = ${JSON.stringify(accent)};
+    const DARK = ".scheme-dark,.scheme-auto[data-sgiant-aiw-scheme=dark]";
+    const AUTO_DARK = ".scheme-auto:not([data-sgiant-aiw-scheme=light])";
+    document.documentElement.className = "scheme-auto";
+    document.documentElement.style.cssText = "--accent:" + accent + ";--link-light:" + G.pageGlassInk(accent, "light") + ";--link-dark:" + G.pageGlassInk(accent, "dark");
+    const vars = (k) => k === "light"
+      ? "--bg:#ffffff;--surface:#f4f5f7;--line:#e3e5ea;--text:#16181d;--muted:#596070;--link:var(--link-light)"
+      : "--bg:#111317;--surface:#1b1e24;--line:#2a2e36;--text:#eceef2;--muted:#a4aab6;--link:var(--link-dark)";
+    const own =
+      ":root{" + vars("light") + "}" + DARK + "{" + vars("dark") + "}" +
+      "@media (prefers-color-scheme:dark){" + AUTO_DARK + "{" + vars("dark") + "}}" +
+      "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}" +
+      ".ssr-page{display:flex;flex-direction:column;height:100vh;overflow:hidden}" +
+      ".bar{flex:0 0 auto;min-height:56px;border-bottom:1px solid var(--line);background:var(--bg)}" +
+      ".chat{flex:1 1 auto;min-height:0;overflow-y:auto}.cover{background:var(--surface)}" +
+      ".desc{color:var(--muted)}" +
+      ".chip{min-height:44px;border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--text)}" +
+      ".chip-req{border-color:color-mix(in srgb,var(--link) 45%,transparent);color:var(--link);background:transparent}" +
+      ".contacts a{border:1px solid var(--line);color:var(--text)}" +
+      ".ask textarea{border:1px solid var(--line);background:var(--surface);color:var(--text)}" +
+      ".send{border:0;background:var(--accent);color:#fff}" +
+      ".widget{display:none}.widget-on .ssr-page{display:none}.widget-on .widget{display:block;height:100vh}";
+    const style = document.createElement("style");
+    style.textContent = own + G.pageCoverCss(".cover") + G.pageGlassShellCss({
+      root: ".ssr-page", bar: ".bar", cover: ".cover", scroller: ".chat",
+      question: ".chip", request: ".chip-req", contact: ".contacts a",
+      box: ".ask textarea", send: ".send",
+      dark: DARK, autoDark: AUTO_DARK,
+      colours: { bg: "var(--bg)", raised: "var(--surface)", text: "var(--text)", accent: "var(--accent)", ink: "var(--link)" },
+      mutedVar: "--muted",
+    });
+    document.head.append(style);
+    document.body.innerHTML =
+      '<div id="aiw-root" class="widget"></div>' +
+      '<div class="ssr-page"><header class="bar"></header><main class="chat">' +
+      '<div class="cover"><img alt="" width="1600" height="900" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%221600%22 height=%22900%22%3E%3Crect width=%221600%22 height=%22900%22 fill=%22%233d8fa3%22/%3E%3C/svg%3E"></div>' +
+      '<div class="log"><p class="desc">Words</p><ul class="chips"><li><button class="chip" disabled>Q</button></li></ul>' +
+      '<div class="chips"><button class="chip chip-req" disabled>R</button></div><ul class="contacts"><li><a href="tel:1">P</a></li></ul></div></main>' +
+      '<form class="ask"><textarea data-sgiant-aiw-box></textarea><button class="send" disabled>Send</button></form></div>';
+  })()`);
+
+/** The colours, edges and shadows of each part, server's and window's. */
+const PARTS = `(() => {
+  const pick = (sel, props) => { const e = document.querySelector(sel); if (!e) return null; const s = getComputedStyle(e); return props.map((p) => s.getPropertyValue(p)); };
+  const BG = ["background-color", "background-image"];
+  const EDGE = ["background-color", "border-top-color", "box-shadow"];
+  const on = document.body.classList.contains("widget-on");
+  const P = "${P}";
+  return on ? {
+    root: pick("." + P + "-page", BG),
+    bar: pick("." + P + "-page-top", ["background-color", "backdrop-filter", "border-bottom-color", "box-shadow"]),
+    cover: pick("." + P + "-page-cover", ["box-shadow"]),
+    scroller: pick("." + P + "-log", ["mask-image"]),
+    desc: pick("." + P + "-page-desc", ["color"]),
+    question: pick("." + P + "-page-after ." + P + "-suggestion", EDGE),
+    request: pick("." + P + "-page-chip-req", [...EDGE, "color"]),
+    contact: pick("." + P + "-page-link", ["background-color", "border-top-color"]),
+    box: pick("." + P + "-input", EDGE),
+    send: pick("." + P + "-send", ["box-shadow"]),
+  } : {
+    root: pick(".ssr-page", BG),
+    bar: pick(".bar", ["background-color", "backdrop-filter", "border-bottom-color", "box-shadow"]),
+    cover: pick(".cover", ["box-shadow"]),
+    scroller: pick(".chat", ["mask-image"]),
+    desc: pick(".desc", ["color"]),
+    question: pick(".chip:not(.chip-req)", EDGE),
+    request: pick(".chip-req", [...EDGE, "color"]),
+    contact: pick(".contacts a", ["background-color", "border-top-color"]),
+    box: pick(".ask textarea", EDGE),
+    send: pick(".send", ["box-shadow"]),
+  };
+})()`;
+
+for (const [w, h, mobile, scheme, accent] of [
+  [390, 844, true, "light", "#1f6f5c"],
+  [390, 844, true, "dark", "#e11d48"],
+  [1280, 800, false, "light", "#f6c36b"],
+  [1280, 800, false, "dark", "#1f6f5c"],
+] as const)
+  test(
+    `in a browser, glass at ${w}px ${scheme} (${accent}): the server-drawn page (pageGlassShellCss) and the window that adopts it draw the same colours, edges and shadows, and nothing arrives twice`,
+    { skip: SKIP_WITHOUT_CHROME },
+    async () => {
+      await withBrowser(async (page) => {
+        await page.open([w, h], { mobile });
+        await page.scheme(scheme);
+        await hostPage(page, accent);
+        const server = await page.evaluate<Record<string, string[]>>(PARTS);
+        await page.evaluate(`(() => {
+          ${"window.fetch = async () => new Response(\"{}\", { status: 503 });"}
+          const page = { ...JSON.parse(${JSON.stringify(V1)}), color: ${JSON.stringify(accent)} };
+          window.__ready = false;
+          window.__page = SgiantAiWidgetPage.createSitePage({
+            container: document.getElementById("aiw-root"),
+            apiBase: "https://api.example",
+            page,
+            adopt: { cover: document.querySelector(".ssr-page .cover img"), box: document.querySelector("[data-sgiant-aiw-box]") },
+            onReady: () => { document.body.classList.add("widget-on"); window.__ready = true; },
+          });
+        })()`);
+        assert.ok(await until(page, `window.__ready === true`), "handed over");
+        // Nothing of a handed-over page arrives a second time.
+        assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-page-enter").length`), 0, "no entrance over a server-drawn page");
+        assert.equal(await page.evaluate(`document.getAnimations().filter((a) => a.playState === "running" && /gl-/.test(a.animationName || "")).length`), 0);
+        const window_ = await page.evaluate<Record<string, string[]>>(PARTS);
+        assert.ok(window_.question && window_.request && window_.contact && window_.box, JSON.stringify(window_));
+        for (const part of Object.keys(server)) {
+          if (part === "cover" && w < 640) continue;
+          assert.deepEqual(window_[part], server[part], `${part}: the window ${JSON.stringify(window_[part])} against the server ${JSON.stringify(server[part])}`);
+        }
+      }, BROWSER);
+    }
+  );
+
+test(
+  "in a browser, glass: a host that hands over a page with no cover still gets no entrance (adopt given, or a marked box)",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([390, 844], { mobile: true });
+      await mount(page, { patch: { cover: null } });
+      assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-page-enter").length`), 1, "a page of its own enters");
+      for (const how of ["adopt", "marked"]) {
+        await page.open([390, 844], { mobile: true });
+        const n = await page.evaluate<number>(`(() => {
+          window.fetch = async () => new Response("{}", { status: 503 });
+          const page = { ...JSON.parse(${JSON.stringify(V1)}), cover: null };
+          if (${JSON.stringify(how)} === "marked") document.body.insertAdjacentHTML("beforeend", "<textarea data-sgiant-aiw-box></textarea>");
+          const box = document.createElement("div");
+          box.style.cssText = "height:100vh";
+          document.body.append(box);
+          SgiantAiWidgetPage.createSitePage({ container: box, apiBase: "https://api.example", page, ...(${JSON.stringify(how)} === "adopt" ? { adopt: {} } : {}) });
+          return document.querySelectorAll(".${P}-page-enter").length;
+        })()`);
+        assert.equal(n, 0, how);
+      }
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser, glass: no question measures under 44 px while it enters (they fade, they do not move)",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([390, 844], { mobile: true });
+      await mount(page);
+      const seen: number[] = [];
+      for (let i = 0; i < 14; i++) {
+        const r = await page.evaluate<number[]>(`[...document.querySelectorAll(".${P}-page-after .${P}-suggestion, .${P}-page-chip, .${P}-page-link")].map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.height, r.width); })`);
+        seen.push(...r);
+        await new Promise((r) => setTimeout(r, 70));
+      }
+      assert.ok(seen.length > 0);
+      assert.deepEqual(seen.filter((n) => n < 44), []);
+      // They fade: their entrance moves nothing.
+      const keyframes = glass.match(/-page-after \.sgiant-aiw-suggestion\{animation:sgiant-aiw-gl-(\w+)/);
+      assert.equal(keyframes?.[1], "fade");
     }, BROWSER);
   }
 );

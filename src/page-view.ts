@@ -165,13 +165,15 @@ export interface SitePageOptions {
    */
   privacyHref?: string;
   /**
-   * How the page looks (prototype). `"plain"`, the default, is the page as it
-   * has always been drawn. `"glass"`: a soft backdrop drawn from the
-   * business's accent, a frosted top bar the conversation scrolls under, the
-   * box and the questions in a light glass tint, and a short entrance on the
-   * first load (none when the host hands over a server-drawn cover with
-   * `adopt`: that page is already on screen). One root class,
-   * `-page-glass`, scopes all of it; every function is the plain look's.
+   * How the page looks (3.10.0). `"glass"`, the default (also for any value
+   * but `"plain"`): a soft backdrop drawn from the business's accent, a
+   * frosted top bar the conversation scrolls under, the box and the
+   * questions in a light glass tint, and a short entrance on the first load
+   * (none when a host hands over a server-drawn page: see `adopt`).
+   * `"plain"`: the page as every version before 3.10.0 drew it, byte for
+   * byte. One root class, `-page-glass`, scopes the glass; every function
+   * is the same in both. A host that draws the page on its server first
+   * draws it in glass too: `pageGlassShellCss`.
    */
   look?: PageLook;
 }
@@ -397,7 +399,9 @@ function build(
 ): Built {
   injectStyles();
   injectPageStyles();
-  const glass = o.look === "glass";
+  // Glass unless the host asked for the plain look by name: an unknown value
+  // (a typo, a newer look this version does not know) is the default.
+  const glass = o.look !== "plain";
   if (glass) injectPageGlassStyles();
   const api = o.apiBase.replace(/\/+$/, "");
   const pack = pagePack(page.language);
@@ -646,10 +650,19 @@ function build(
         )
       : null;
   // THE GLASS LOOK'S ENTRANCE, on the first load only, and never over a
-  // page the host's server already drew (what is on screen does not arrive
-  // a second time) nor in the preview (redrawn at every edit). The class
-  // goes once it has played, so nothing replays it.
-  if (glass && !taken && !o.preview) {
+  // page the host's server already drew, nor in the preview (redrawn at
+  // every edit). A server-drawn page is on screen already, in glass
+  // (`pageGlassShellCss`): a fade would blank it for a moment and a rise
+  // would move it, so nothing of it arrives a second time. A host that drew
+  // it says so by passing `adopt` at all (with a cover or without: a page
+  // with no cover is handed over too), or by the marked box or cover the
+  // window takes without `adopt`. The class goes once it has played.
+  const handedOver =
+    !!taken ||
+    o.adopt !== undefined ||
+    !!o.container.querySelector("[data-sgiant-aiw-cover]") ||
+    (typeof document !== "undefined" && !!document.querySelector("[data-sgiant-aiw-box]"));
+  if (glass && !handedOver && !o.preview) {
     root.classList.add(`${PREFIX}-page-enter`);
     const t = setTimeout(() => root.classList.remove(`${PREFIX}-page-enter`), GLASS_ENTER_MS);
     cleanups.push(() => clearTimeout(t));
@@ -1256,6 +1269,13 @@ function build(
     // What another site's key left in this tab could never be shown again.
     if (!o.preview) forgetSiteChats(page.siteKey);
     chat = createAiChatWidget(chatOpts);
+    // Glass: what the window drew just now (the greeting, a kept
+    // conversation) is what a host's server page already shows, or what a
+    // preview redraws at every edit: it does not rise. Marked in the same
+    // task, before the browser computes a style, so no animation starts;
+    // every message added later rises as it arrives.
+    if (glass && (handedOver || o.preview))
+      for (const m of main.querySelectorAll(`.${PREFIX}-msg`)) m.classList.add(`${PREFIX}-msg-still`);
 
     // "New conversation", asked first when there is something to lose.
     newBtn.addEventListener("click", () => {
@@ -1574,7 +1594,8 @@ export function createSitePagePreview(o: {
   /** The api's address, so the page's pictures are shown; without it, none. */
   apiBase?: string;
   labels?: Partial<WidgetLabels>;
-  /** The look to preview (see `SitePageOptions.look`); its entrance is not played. */
+  /** The look to preview (see `SitePageOptions.look`): glass by default,
+   *  `"plain"` for the old one. Its entrance is not played. */
   look?: PageLook;
 }): SitePageHandle | null {
   // No address: no picture is taken (each must be on the api's own server).
