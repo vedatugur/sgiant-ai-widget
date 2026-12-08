@@ -69,6 +69,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     siteFormPhone: "电话号码似乎不完整或有误。",
     siteFormEmail: "电子邮箱地址似乎有误。",
     siteFormDateOrder: "退房日期必须晚于入住日期。",
+    siteFormEmailOrPhone: "请填写电子邮箱或电话号码，至少填写一项。",
     siteFormConsent: "请勾选同意框后继续。",
     siteFormFailed: "发送失败。您填写的信息仍在表单中，请重试。",
     siteFormCheckIn: "入住",

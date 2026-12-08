@@ -83,6 +83,8 @@ export const WIDGET_LABELS = {
   siteFormPhone: "The phone number looks incomplete or wrong.",
   siteFormEmail: "The email address looks wrong.",
   siteFormDateOrder: "The check-out date must be after the check-in date.",
+  // 3.10.0: a form that needs one way to reach the visitor, either.
+  siteFormEmailOrPhone: "Please give an email address or a phone number, at least one.",
   siteFormConsent: "Tick the consent box to continue.",
   siteFormFailed: "It could not be sent. Your details are still in the form; please try again.",
   siteFormCheckIn: "Check-in",

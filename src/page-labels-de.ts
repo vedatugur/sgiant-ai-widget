@@ -71,6 +71,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     siteFormPhone: "Die Telefonnummer scheint unvollständig oder falsch zu sein.",
     siteFormEmail: "Die E-Mail-Adresse scheint falsch zu sein.",
     siteFormDateOrder: "Das Abreisedatum muss nach dem Anreisedatum liegen.",
+    siteFormEmailOrPhone: "Bitte geben Sie eine E-Mail-Adresse oder eine Telefonnummer an; eines von beiden genügt.",
     siteFormConsent: "Bitte bestätigen Sie die Einwilligung mit einem Häkchen, um fortzufahren.",
     siteFormFailed:
       "Das Senden hat nicht geklappt. Ihre Angaben stehen noch im Formular; bitte versuchen Sie es noch einmal.",

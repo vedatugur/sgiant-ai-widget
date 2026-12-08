@@ -20,6 +20,16 @@
 
 const FORM_STAY = "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37";
 const FORM_TRANSFER = "9a1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f40";
+/** A callback request (3.10.0): a name, and an e-mail or a phone, at least one. */
+export const FORM_CONTACT = "5c2e8a41-6d3b-4f9e-a7c0-3b1d9e5f7a62";
+const CONTACT_FORM = {
+  tr: { name: "Geri arama talebi", fullName: "Adınız" },
+  en: { name: "Callback request", fullName: "Your name" },
+  de: { name: "Rückrufbitte", fullName: "Ihr Name" },
+  ru: { name: "Заявка на обратный звонок", fullName: "Ваше имя" },
+  zh: { name: "回电请求", fullName: "您的姓名" },
+  fr: { name: "Demande de rappel", fullName: "Votre nom" },
+};
 
 /** The page's texts in the languages the fixtures do not carry. */
 const PAGE_TEXT = {
@@ -359,6 +369,25 @@ export function serverReply(modelText, cardIds = [], formWanted = undefined, off
 }
 
 /**
+ * "E-MAIL OR PHONE: AT LEAST ONE" AS THE SERVER JUDGES IT (3.10.0): a form
+ * with `contactRule: "email_or_phone"` whose e-mail and phone fields are all
+ * blank is refused 400 FIELDS, each of them named: "emailOrPhone", or
+ * "required" for one required by itself. Null when it passes (each field is
+ * then judged as itself). Written with nothing from around it, as
+ * `serverReply` is, so a test can run it in a page.
+ */
+export function emailOrPhoneRefusal(form, answers) {
+  if (!form || form.contactRule !== "email_or_phone") return null;
+  const fields = (form.fields || []).filter((f) => f.type === "email" || f.type === "phone");
+  if (!fields.length) return null;
+  const given = fields.some((f) => typeof (answers || {})[f.id] === "string" && answers[f.id].trim() !== "");
+  if (given) return null;
+  const problems = {};
+  for (const f of fields) problems[f.id] = f.required ? "required" : "emailOrPhone";
+  return { error: "Some fields are missing or wrong.", code: "FIELDS", problems };
+}
+
+/**
  * THE SAME BOOKING REQUEST TWICE IN ONE CONVERSATION IS REFUSED (the real
  * server, 3.6.4): 409 `ALREADY_SENT` with a sentence for the visitor in their
  * language. The same request is the same conversation, form, dates and
@@ -597,6 +626,14 @@ export function createPageMock(o) {
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }
+    // A callback request (3.10.0): the form with "e-mail or phone".
+    if (/geri ara|callback|rückruf|rappel|перезвон|回电/.test(q)) {
+      const reply = serverReply(`${r.form}\n\n[[site-form:${JSON.stringify({ id: FORM_CONTACT, prefill: {} })}]]`, []);
+      for (const w of words(reply.words, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      if (reply.tail) frames.push({ type: "assistant_delta", text: reply.tail });
+      frames.push({ type: "done", messageId: crypto.randomUUID() });
+      return stream(frames);
+    }
     const wantsForm = /talep|request|anfrage|заявк|请求|oda ayır|book|reserv|réserv|demande|бронир|预订/.test(q);
     let text = /long|uzun|ulaşım|get here/.test(q) ? LONG : wantsForm ? r.form : r.plain;
     if (wantsForm) {
@@ -647,6 +684,18 @@ export function createPageMock(o) {
           ],
         },
         { id: FORM_TRANSFER, name: lang === "tr" ? "Transfer talebi" : "Transfer", thanks: null, fields: [{ id: "name", type: "text", label: w.first_name, required: true }] },
+        // 3.10.0: one way to reach the visitor, either.
+        {
+          id: FORM_CONTACT,
+          name: (CONTACT_FORM[lang] ?? CONTACT_FORM.tr).name,
+          thanks: null,
+          contactRule: "email_or_phone",
+          fields: [
+            { id: "full-name", type: "text", label: (CONTACT_FORM[lang] ?? CONTACT_FORM.tr).fullName, required: true },
+            { id: "email", type: "email", label: w.email, required: false },
+            { id: "phone", type: "phone", label: w.phone, required: false },
+          ],
+        },
       ],
     };
   }
@@ -775,6 +824,12 @@ export function createPageMock(o) {
         const again = alreadySent(sent, b);
         if (again) return json(again, 409);
         return json({ ok: true, id: crypto.randomUUID(), thanks: (BOOKING[b.language] ?? BOOKING.tr).thanks }, 201);
+      }
+      if (b.formId === FORM_CONTACT) {
+        const def = forms(b.language ?? "tr").forms.find((f) => f.id === FORM_CONTACT);
+        const refused = emailOrPhoneRefusal(def, b.answers);
+        if (refused) return json(refused, 400);
+        return json({ ok: true, id: crypto.randomUUID(), thanks: null }, 201);
       }
       return json({ ok: true, thanks: null }, 201);
     }

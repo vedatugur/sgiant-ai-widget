@@ -16,6 +16,13 @@
 import { parseJsonDirective } from "./directive";
 import { el, maskForRecording } from "./dom";
 import { PREFIX } from "./prefix";
+import {
+  contactRuleHint,
+  contactRuleProblems,
+  coveredByContactRule,
+  readContactRule,
+  type ContactRule,
+} from "./form-contact-rule";
 
 export const SITE_FORM_TAG = "site-form";
 
@@ -68,6 +75,9 @@ export interface SiteFormDef {
   /** A booking request's own consent sentences, one per language: they name
    *  the reservation system, so the general ones are not this form's. */
   consent?: { tr: string; en: string } & Record<string, string>;
+  /** 3.10.0: "email_or_phone", at least one of its e-mail and phone
+   *  fields answered (./form-contact-rule). */
+  contactRule?: ContactRule;
 }
 
 /** The roles a booking request's fields may carry (BOOKING_REQUEST_ROLES). */
@@ -204,6 +214,8 @@ export function readSiteForms(body: unknown): SiteForms | null {
       fields,
       thanks: typeof f.thanks === "string" && f.thanks ? f.thanks : null,
     };
+    const rule = readContactRule(f.contactRule);
+    if (rule) def.contactRule = rule;
     if (f.kind === "booking_request") {
       def.kind = "booking_request";
       const own = readConsent(f.consent);
@@ -303,7 +315,9 @@ export type SiteFormProblem =
   | "phone"
   | "email"
   | "dateOrder"
-  | "number";
+  | "number"
+  /** 3.10.0: neither an e-mail nor a phone where the form needs one. */
+  | "emailOrPhone";
 
 /** The window's own check of one answer; the api checks it again. */
 export function checkValue(
@@ -347,7 +361,8 @@ export function problemFromServer(code: unknown): SiteFormProblem {
   return code === "phone" ||
     code === "email" ||
     code === "dateOrder" ||
-    code === "number"
+    code === "number" ||
+    code === "emailOrPhone"
     ? code
     : "required";
 }
@@ -362,6 +377,8 @@ export interface SiteFormWords {
   phone: string;
   email: string;
   dateOrder: string;
+  /** 3.10.0: the form's "e-mail or phone, at least one". */
+  emailOrPhone: string;
   /** A number outside its bounds, with the bounds it has. */
   number: (min?: number, max?: number) => string;
   /** The form can no longer be sent (the conversation ended, or the
@@ -519,7 +536,7 @@ export function buildSiteForm(input: {
   const caption = (f: SiteFormField, forId?: string): HTMLElement => {
     const lab = el(forId ? "label" : "span", `${PREFIX}-site-form-label`);
     if (forId) lab.setAttribute("for", forId);
-    lab.textContent = f.required ? f.label : `${f.label} ${w.optional}`;
+    lab.textContent = f.required || coveredByContactRule(def, f) ? f.label : `${f.label} ${w.optional}`;
     return lab;
   };
   const mkInput = (type: string, id: string): HTMLInputElement => {
@@ -666,6 +683,16 @@ export function buildSiteForm(input: {
       h.textContent = f.help;
       box.appendChild(h);
     }
+    // In place of "(optional)", the rule's sentence (3.10.0).
+    if (coveredByContactRule(def, f)) {
+      const h = contactRuleHint(w.emailOrPhone);
+      h.id = `${id}-rule`;
+      box.appendChild(h);
+      for (const x of box.querySelectorAll<HTMLElement>("input,select,textarea")) {
+        x.setAttribute("data-describedby", h.id);
+        x.setAttribute("aria-describedby", h.id);
+      }
+    }
     box.appendChild(err);
     form.appendChild(box);
     custom?.mount?.(box);
@@ -776,7 +803,9 @@ export function buildSiteForm(input: {
         x.setAttribute("aria-describedby", c.err.id);
       } else {
         x.removeAttribute("aria-invalid");
-        x.removeAttribute("aria-describedby");
+        const own = x.getAttribute("data-describedby");
+        if (own) x.setAttribute("aria-describedby", own);
+        else x.removeAttribute("aria-describedby");
       }
     }
   };
@@ -828,6 +857,13 @@ export function buildSiteForm(input: {
       if (p) held = fieldsHeld = true;
       if (v !== undefined) answers[c.field.id] = v;
     }
+    // E-mail or phone, at least one (3.10.0): as the server would refuse it.
+    const rule = contactRuleProblems(def, answers);
+    for (const c of controls)
+      if (rule[c.field.id] && c.err.hidden) {
+        say(c, rule[c.field.id]!);
+        held = fieldsHeld = true;
+      }
     consentErr.hidden = consentBox.checked;
     if (!consentBox.checked) held = true;
     if (held) {

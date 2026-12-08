@@ -215,6 +215,7 @@ export const VISITOR_WINDOW_KEYS = [
   "siteFormPhone",
   "siteFormEmail",
   "siteFormDateOrder",
+  "siteFormEmailOrPhone",
   "siteFormConsent",
   "siteFormFailed",
   "siteFormCheckIn",

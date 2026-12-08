@@ -43,6 +43,8 @@ test("the form's words, as approved, in both languages", () => {
     siteFormNumberMin: "Bir sayı yazın: en az {min}.",
     siteFormNumberMax: "Bir sayı yazın: en çok {max}.",
     siteFormClosed: "Bu form artık gönderilemiyor. Talebinizi buraya yazabilirsiniz.",
+    // 3.10.0, a form's contactRule: machine-drafted, not yet approved.
+    siteFormEmailOrPhone: "Lütfen e-posta adresinizi ya da telefon numaranızı yazın; biri yeterli.",
   });
   assert.deepEqual(pick(WIDGET_LABELS), {
     siteFormOptional: "(optional)",
@@ -63,6 +65,7 @@ test("the form's words, as approved, in both languages", () => {
     siteFormNumberMin: "Enter a number: at least {min}.",
     siteFormNumberMax: "Enter a number: at most {max}.",
     siteFormClosed: "This form can no longer be sent. You can write your request here.",
+    siteFormEmailOrPhone: "Please give an email address or a phone number, at least one.",
   });
 });
 

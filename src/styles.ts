@@ -622,6 +622,7 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-site-form-label,.${PREFIX}-site-form-sub{font-size:var(--aiw-font-xs);font-weight:600;color:var(--aiw-text)}
 .${PREFIX}-site-form-sub{font-weight:500;color:var(--aiw-muted)}
 .${PREFIX}-site-form-help{font-size:var(--aiw-font-xs);color:var(--aiw-muted)}
+.${PREFIX}-field-invalid .${PREFIX}-site-form-rule{display:none}
 .${PREFIX}-site-form-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .${PREFIX}-site-form-half{display:flex;flex-direction:column;gap:3px;min-width:0}
 .${PREFIX}-site-form-prefilled{font-size:var(--aiw-font-xs);color:var(--aiw-accent-ink)}

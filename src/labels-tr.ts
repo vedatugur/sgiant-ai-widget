@@ -46,6 +46,7 @@ export const WIDGET_LABELS_TR: WidgetLabels = {
   siteFormPhone: "Telefon numarası eksik ya da hatalı görünüyor.",
   siteFormEmail: "E-posta adresi hatalı görünüyor.",
   siteFormDateOrder: "Çıkış tarihi girişten sonra olmalı.",
+  siteFormEmailOrPhone: "Lütfen e-posta adresinizi ya da telefon numaranızı yazın; biri yeterli.",
   siteFormConsent: "Devam etmek için izin kutusunu işaretleyin.",
   siteFormFailed: "Gönderilemedi. Bilgileriniz formda duruyor; yeniden deneyin.",
   siteFormCheckIn: "Giriş",

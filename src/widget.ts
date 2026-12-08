@@ -5276,6 +5276,7 @@ export function createAiChatWidget(
         phone: L("siteFormPhone"),
         email: L("siteFormEmail"),
         dateOrder: L("siteFormDateOrder"),
+        emailOrPhone: L("siteFormEmailOrPhone"),
         number: (min?: number, max?: number) =>
           min !== undefined && max !== undefined
             ? L("siteFormNumberRange", { min, max })

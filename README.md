@@ -1169,6 +1169,19 @@ card is phrased and applied as the live one was.
   folder must hold (`<id>@<version>/<id>-<subset>-wght-normal.woff2` for a
   variable font, `-<weight>-normal.woff2` for a static one; Fontsource's
   names). This package ships no font file.
+- **A form may ask for an e-mail or a phone, at least one.** A form whose
+  read carries `contactRule: "email_or_phone"` (anything else is no rule)
+  draws its e-mail and phone fields without "(optional)" and with one
+  sentence under each ("Please give an email address or a phone number, at
+  least one."; `siteFormEmailOrPhone`, in every window and page language).
+  Sent with both blank, nothing is sent: both fields say that sentence and
+  are `aria-invalid`, and `form_refused` is `fields`. With one given, each
+  is judged as itself. A field that is required by itself keeps its own
+  check and caption. The server's 400 `FIELDS` with `emailOrPhone` on a
+  field is drawn as the same sentence, also where the form's read had no
+  rule. New in `form-contact-rule`: `readContactRule`, `contactRuleFields`,
+  `coveredByContactRule`, `contactRuleProblems`; `SiteFormDef.contactRule`,
+  `SiteFormProblem` `"emailOrPhone"`, `SiteFormWords.emailOrPhone`.
 - **A language value reaches `Intl` safely**: `intlLang(value)` (in
   `page-words`) is what every date, price, list and plural of the page now
   formats with: `fr_FR` is `fr-FR`, and a value `Intl` refuses (`C`, `""`,
