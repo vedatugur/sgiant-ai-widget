@@ -45,6 +45,18 @@ test("the form's words, as approved, in both languages", () => {
     siteFormClosed: "Bu form artık gönderilemiyor. Talebinizi buraya yazabilirsiniz.",
     // 3.10.0, a form's contactRule: machine-drafted, not yet approved.
     siteFormEmailOrPhone: "Lütfen e-posta adresinizi ya da telefon numaranızı yazın; biri yeterli.",
+    // 3.10.0, a form's file field: the first three are the contract's
+    // (site-page.yaml form_files), the last three the api's own refusals;
+    // "Eklendi", the failure and the required line are drafted, not approved.
+    siteFormFileAdd: "Dosya ekle",
+    siteFormFileUploading: "Yükleniyor…",
+    siteFormFileRemove: "Kaldır",
+    siteFormFileAttached: "Eklendi",
+    siteFormFileFailed: "Bu dosya eklenemedi. Kaldırıp yeniden deneyin.",
+    siteFormFileRequired: "Lütfen bir dosya ekleyin.",
+    siteFormFileType: "Bu türde bir dosya buraya eklenemez.",
+    siteFormFileTooLarge: "Bu dosya çok büyük. Her dosya en fazla {mb} MB olabilir.",
+    siteFormFileTooMany: "Bu alana daha fazla dosya eklenemez.",
   });
   assert.deepEqual(pick(WIDGET_LABELS), {
     siteFormOptional: "(optional)",
@@ -66,6 +78,15 @@ test("the form's words, as approved, in both languages", () => {
     siteFormNumberMax: "Enter a number: at most {max}.",
     siteFormClosed: "This form can no longer be sent. You can write your request here.",
     siteFormEmailOrPhone: "Please give an email address or a phone number, at least one.",
+    siteFormFileAdd: "Add a file",
+    siteFormFileUploading: "Uploading…",
+    siteFormFileRemove: "Remove",
+    siteFormFileAttached: "Attached",
+    siteFormFileFailed: "This file could not be attached. Remove it and try again.",
+    siteFormFileRequired: "Please attach a file.",
+    siteFormFileType: "A file of this kind cannot be attached here.",
+    siteFormFileTooLarge: "This file is too large. Each file may be up to {mb} MB.",
+    siteFormFileTooMany: "No more files can be attached to this field.",
   });
 });
 

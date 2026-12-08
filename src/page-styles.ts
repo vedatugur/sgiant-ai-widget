@@ -131,7 +131,7 @@ ${chat} .${P}-lead-btn,${chat} .${P}-site-form-later,${chat} .${P}-error-btn{min
 /* A box to type in is a thumb high. A checkbox or a radio is not a box to
    type in: it stays square (3.6.2: it was drawn 16x44), and its whole row,
    the label included, is the 44px target round it. */
-${chat} .${P}-field,${chat} .${P}-lead-form input:not([type=checkbox]):not([type=radio]),${chat} .${P}-lead-form textarea,${chat} .${P}-lead-form select{font-size:16px;min-height:var(--pg-hit)}
+${chat} .${P}-field,${chat} .${P}-lead-form input:not([type=checkbox]):not([type=radio]):not([type=file]),${chat} .${P}-lead-form textarea,${chat} .${P}-lead-form select{font-size:16px;min-height:var(--pg-hit)}
 ${chat} .${P}-field-check{min-height:var(--pg-hit);align-items:center;gap:12px}
 ${chat} .${P}-lead-form .${P}-check{width:20px;height:20px;min-height:0;min-width:0;padding:0;flex:0 0 20px}
 ${chat} .${P}-lead-form .${P}-check[type=checkbox]:checked::after{left:6px;top:2.5px;width:5px;height:10px}
@@ -403,6 +403,17 @@ ${chat} .${P}-lead.${P}-site-form{padding:16px}
 /* A refused booking request's way forward, and what it says once sent. */
 ${chat} .${P}-site-form-again{align-self:flex-start;min-height:var(--pg-hit);padding-block:0;padding-inline:16px;border:1px solid var(--pg-ink);border-radius:12px;background:transparent;color:var(--pg-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 ${chat} .${P}-site-form-again[hidden]{display:none}
+/* A file field on a page (3.10.0): its button and each file's remove are a
+   thumb high, and read at the page's size in the page's colours. */
+${chat} .${P}-file-pick{border-color:var(--pg-border);background:var(--pg-raised)}
+${chat} .${P}-file-btn{min-height:var(--pg-hit);padding-inline:16px;border-color:var(--pg-ink);border-radius:12px;color:var(--pg-ink);font-size:15px}
+${chat} .${P}-file-input:focus-visible+.${P}-file-btn{outline-color:var(--pg-ink)}
+${chat} .${P}-file-item{border-color:var(--pg-border);background:var(--pg-raised)}
+${chat} .${P}-file-failed{border-color:var(--pg-err)}
+${chat} .${P}-file-name{font-size:15px;color:var(--pg-text)}
+${chat} .${P}-file-size,${chat} .${P}-file-state{font-size:13px;color:var(--pg-muted)}
+${chat} .${P}-file-done .${P}-file-state{color:var(--pg-ok-ink)}
+${chat} .${P}-file-remove{min-height:var(--pg-hit);padding-inline:8px;color:var(--pg-muted);font-size:14px}
 ${pg} .${P}-br-sent{display:flex;flex-direction:column;gap:8px;margin-block-start:10px}
 ${pg} .${P}-br-sent-h{font-size:13px;font-weight:650;color:var(--pg-muted)}
 ${pg} .${P}-br-sent-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:15px}

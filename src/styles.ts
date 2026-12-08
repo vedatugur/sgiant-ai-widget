@@ -633,6 +633,32 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-site-form-later{border:none;background:none;color:var(--aiw-muted);font:inherit;font-size:var(--aiw-font-sm);padding:8px 6px;cursor:pointer}
 .${PREFIX}-site-form-later:disabled{opacity:.5;cursor:default}
 .${PREFIX}-site-form-trap{position:absolute;left:-10000px;width:1px;height:1px;opacity:0}
+/* A form's file field (3.10.0): the real file input sits under its button,
+   visually hidden but focusable, and the button shows its focus ring. The
+   list of chosen files enters with the shared rise; the progress bar grows
+   by scaleX. Nothing else moves. */
+.${PREFIX}-file-field{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
+.${PREFIX}-file-pick{position:relative;display:flex;align-items:center;gap:8px;padding:10px;border:1px dashed var(--aiw-field-border);border-radius:var(--aiw-field-radius);background:var(--aiw-field-bg)}
+.${PREFIX}-file-pick-over{border-color:var(--aiw-field-ring);border-style:solid}
+.${PREFIX}-file-input{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;opacity:0}
+.${PREFIX}-file-btn{display:inline-flex;align-items:center;min-height:34px;padding:6px 14px;box-sizing:border-box;border:1px solid var(--aiw-accent-ink);border-radius:var(--aiw-radius-lg);color:var(--aiw-accent-ink);background:transparent;font-size:var(--aiw-font-sm);font-weight:600;cursor:pointer}
+.${PREFIX}-file-input:focus-visible+.${PREFIX}-file-btn{outline:2px solid var(--aiw-accent);outline-offset:2px}
+.${PREFIX}-file-input:disabled+.${PREFIX}-file-btn{opacity:.5;cursor:default}
+.${PREFIX}-file-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.${PREFIX}-file-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--aiw-border);border-radius:var(--aiw-radius-md);background:var(--aiw-surface);animation:${PREFIX}-rise var(--duration-fast) var(--ease-out)}
+.${PREFIX}-file-failed{border-color:var(--aiw-danger-border)}
+.${PREFIX}-file-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.${PREFIX}-file-head{display:flex;align-items:baseline;gap:8px;min-width:0}
+.${PREFIX}-file-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--aiw-font-sm);color:var(--aiw-text)}
+.${PREFIX}-file-size{flex:0 0 auto;font-size:var(--aiw-font-xs);color:var(--aiw-muted);font-variant-numeric:tabular-nums}
+.${PREFIX}-file-bar{display:block;height:4px;border-radius:var(--aiw-radius-2xs);background:color-mix(in srgb,var(--aiw-accent) 14%,transparent);overflow:hidden}
+.${PREFIX}-file-bar>i{display:block;height:100%;width:100%;transform-origin:left;background:var(--aiw-accent);transition:transform var(--duration-fast) var(--ease-out)}
+.${PREFIX}-file-bar>i:dir(rtl){transform-origin:right}
+.${PREFIX}-file-state{font-size:var(--aiw-font-xs);color:var(--aiw-muted)}
+.${PREFIX}-file-done .${PREFIX}-file-state{color:var(--aiw-ok-text)}
+.${PREFIX}-file-remove{flex:0 0 auto;border:none;background:none;color:var(--aiw-muted);font:inherit;font-size:var(--aiw-font-sm);padding:4px 6px;text-decoration:underline;cursor:pointer}
+.${PREFIX}-file-list[hidden],.${PREFIX}-file-bar[hidden],.${PREFIX}-file-state[hidden],.${PREFIX}-file-err[hidden],.${PREFIX}-file-note[hidden]{display:none}
+.${PREFIX}-file-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .${PREFIX}-input:focus{border-color:var(--aiw-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--aiw-accent) 13%,transparent)}
 .${PREFIX}-send{flex:0 0 auto;border:none;background:var(--aiw-accent);color:var(--aiw-accent-contrast);border-radius:var(--aiw-radius-lg);padding:0 16px;font-size:var(--aiw-font-md);font-weight:600;cursor:pointer}
 .${PREFIX}-send:disabled{opacity:.5;cursor:default}
@@ -1130,6 +1156,7 @@ ${advancedRules}
 @keyframes ${PREFIX}-shim{0%,100%{background-position:50% 0}}
 .${PREFIX}-side,.${PREFIX}-scrim{transition:none!important}
 .${PREFIX}-log{scroll-behavior:auto}
+.${PREFIX}-file-bar>i{transition:none}
 }
 `;
   const style = document.createElement("style");

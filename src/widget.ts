@@ -140,6 +140,7 @@ import {
   type SiteFormOutcome,
 } from "./site-form";
 import { BOOKING_REFUSALS, roomOptionFor } from "./availability";
+import { createFileTransport, FILE_REFUSAL_CODES } from "./site-form-files";
 
 /**
  * The assistant on a visitor's page: see `./site-chat`.
@@ -5290,7 +5291,36 @@ export function createAiChatWidget(
         checkOut: L("siteFormCheckOut"),
         sending: L("sending"),
         thanks: L("siteFormThanks"),
+        files: {
+          add: L("siteFormFileAdd"),
+          uploading: L("siteFormFileUploading"),
+          remove: L("siteFormFileRemove"),
+          attached: L("siteFormFileAttached"),
+          failed: L("siteFormFileFailed"),
+          required: L("siteFormFileRequired"),
+          type: L("siteFormFileType"),
+          tooLarge: L("siteFormFileTooLarge"),
+          tooMany: L("siteFormFileTooMany"),
+        },
       },
+      // A file field's files (3.10.0): to the api the form came from, with
+      // the page's visitor pass, each in its own slot.
+      files: def.fields.some((f) => f.type === "file")
+        ? {
+            locale: consent.language ?? (own === WIDGET_LABELS_TR ? "tr" : "en"),
+            transport: createFileTransport({
+              submitUrl: sf.submitUrl,
+              siteKey: sf.siteKey,
+              formId: def.id,
+              threadId: () => threadId ?? from,
+              language: consent.language,
+              pass: async (fresh) => {
+                const body = page ? await page.submitBody(fresh) : {};
+                return typeof body.visitorPass === "string" ? body.visitorPass : null;
+              },
+            }),
+          }
+        : null,
       // The window's own check held the form back (3.7.0: the page says so).
       onHeld: (why) => page?.onForm({ kind: "refused", def, reason: why, ...aboutId }),
       send: async (s): Promise<SiteFormOutcome> => {
@@ -5401,6 +5431,14 @@ export function createAiChatWidget(
             },
           };
         if (body.code === "CONSENT") return { ok: false, consent: true };
+        // The form's files refused at the send (3.10.0): the api's sentence.
+        if (
+          body.code &&
+          FILE_REFUSAL_CODES.includes(body.code) &&
+          typeof body.message === "string" &&
+          body.message.trim()
+        )
+          return { ok: false, said: body.message.trim() };
         if (body.code === "NO_CONVERSATION" || body.code === "TOO_MANY")
           return { ok: false, closed: true };
         return { ok: false };

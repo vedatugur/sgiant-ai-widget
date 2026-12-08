@@ -94,6 +94,19 @@ export const WIDGET_LABELS = {
   siteFormNumberMin: "Enter a number: at least {min}.",
   siteFormNumberMax: "Enter a number: at most {max}.",
   siteFormClosed: "This form can no longer be sent. You can write your request here.",
+  // 3.10.0: a form's file field (sgiant-platform site-page.yaml
+  // `form_files`). The button, "uploading" and "remove" are the contract's
+  // words; the three refusals are the api's own sentences (FILE_TYPE,
+  // FILE_TOO_LARGE with `{mb}`, TOO_MANY_FILES), said before an upload.
+  siteFormFileAdd: "Add a file",
+  siteFormFileUploading: "Uploading…",
+  siteFormFileRemove: "Remove",
+  siteFormFileAttached: "Attached",
+  siteFormFileFailed: "This file could not be attached. Remove it and try again.",
+  siteFormFileRequired: "Please attach a file.",
+  siteFormFileType: "A file of this kind cannot be attached here.",
+  siteFormFileTooLarge: "This file is too large. Each file may be up to {mb} MB.",
+  siteFormFileTooMany: "No more files can be attached to this field.",
   /**
    * The header's button on a visitor's page, where "New chat" is: it removes
    * the conversation kept in the visitor's tab and shows the greeting again.

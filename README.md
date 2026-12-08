@@ -1182,6 +1182,33 @@ card is phrased and applied as the live one was.
   rule. New in `form-contact-rule`: `readContactRule`, `contactRuleFields`,
   `coveredByContactRule`, `contactRuleProblems`; `SiteFormDef.contactRule`,
   `SiteFormProblem` `"emailOrPhone"`, `SiteFormWords.emailOrPhone`.
+- **A form may ask for files** (sgiant-platform `site-page.yaml`
+  `form_files`). A field of type `"file"` (`accept` a subset of `pdf`,
+  `jpeg`, `png`; `maxFiles` 1-5, 3 by default; `maxSizeMb` 1-10, 10 by
+  default) is drawn as a real `<input type="file">` under an "Add a file"
+  button (`accept` from the kinds, `multiple` while more than one place is
+  free), which also takes files dropped on it, and a list of the chosen
+  files: name, size, progress, a "Remove" button. A file of another kind,
+  over the size (10 MB + 1 byte is refused) or over the count is refused
+  before any upload, in the api's own sentence. Each file goes to the api
+  the form came from, and only there: `POST …/site-forms/files/slot`
+  `{siteKey, formId, fieldId, threadId, visitorPass, language}`, then `PUT
+  {uploadUrl}` with the raw bytes and `x-upload-token`, `x-visitor-pass`
+  (the slot's pass), `x-file-name` (percent-encoded) and `x-language`;
+  Remove, a refused upload and "Not now" send `DELETE {uploadUrl}` with the
+  same headers. The submit's answer for the field is the list of handles;
+  the repeat check by the files' contents is the api's, so the window sends
+  nothing for it. Send waits while an upload runs ("Uploading…" on the
+  button); a refused send (`UPLOAD_EXPIRED`, `FILES_TOO_LARGE`, …) shows the
+  api's `message` and keeps every file listed. A required file field says
+  "Please attach a file.". A form with a file field carries its own
+  `consent` (it says how many days the business keeps the files) and is
+  not drawn without one. A file field is never prefilled, and no file name
+  or handle is in any `onEvent` event. Progress is said in a polite live
+  region; removing a file moves the focus to the next file's Remove, else
+  to the picker. Words: nine `siteFormFile*` labels in every window and
+  page language (the button, "uploading" and "remove" are the contract's;
+  the three refusals are the api's). New module `site-form-files`.
 - **A language value reaches `Intl` safely**: `intlLang(value)` (in
   `page-words`) is what every date, price, list and plural of the page now
   formats with: `fr_FR` is `fr-FR`, and a value `Intl` refuses (`C`, `""`,

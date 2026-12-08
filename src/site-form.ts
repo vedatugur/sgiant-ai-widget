@@ -23,6 +23,12 @@ import {
   readContactRule,
   type ContactRule,
 } from "./form-contact-rule";
+import {
+  drawFileField,
+  FILE_KINDS,
+  type SiteFormFileWords,
+  type SiteFormFiles,
+} from "./site-form-files";
 
 export const SITE_FORM_TAG = "site-form";
 
@@ -38,7 +44,9 @@ export type SiteFormFieldType =
   | "select"
   | "radio"
   | "multi"
-  | "checkbox";
+  | "checkbox"
+  /** 3.10.0: files the visitor attaches (./site-form-files). */
+  | "file";
 
 export interface SiteFormField {
   id: string;
@@ -63,6 +71,12 @@ export interface SiteFormField {
   /** The room field's options as room type ids, one per option, "" for
    *  "no preference" (a booking request's `room_type` only). */
   optionRefs?: string[];
+  /** A file field's kinds ("pdf", "jpeg", "png"); all three when absent. */
+  accept?: string[];
+  /** A file field's most files (1-5, 3 when absent). */
+  maxFiles?: number;
+  /** A file field's most megabytes per file (1-10, 10 when absent). */
+  maxSizeMb?: number;
 }
 
 export interface SiteFormDef {
@@ -78,6 +92,9 @@ export interface SiteFormDef {
   /** 3.10.0: "email_or_phone", at least one of its e-mail and phone
    *  fields answered (./form-contact-rule). */
   contactRule?: ContactRule;
+  /** 3.10.0: the form has a file field; its files are kept this many days.
+   *  Such a form carries its own `consent`, which says so. */
+  files?: { retentionDays: number };
 }
 
 /** The roles a booking request's fields may carry (BOOKING_REQUEST_ROLES). */
@@ -132,6 +149,7 @@ const TYPES: readonly string[] = [
   "radio",
   "multi",
   "checkbox",
+  "file",
 ];
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -206,6 +224,14 @@ export function readSiteForms(body: unknown): SiteForms | null {
         x.optionRefs.every((o) => typeof o === "string")
       )
         field.optionRefs = x.optionRefs as string[];
+      if (field.type === "file") {
+        if (Array.isArray(x.accept)) {
+          const kinds = x.accept.filter((k): k is string => (FILE_KINDS as readonly unknown[]).includes(k));
+          if (kinds.length) field.accept = kinds;
+        }
+        if (typeof x.maxFiles === "number") field.maxFiles = x.maxFiles;
+        if (typeof x.maxSizeMb === "number") field.maxSizeMb = x.maxSizeMb;
+      }
       fields.push(field);
     }
     const def: SiteFormDef = {
@@ -220,6 +246,17 @@ export function readSiteForms(body: unknown): SiteForms | null {
       def.kind = "booking_request";
       const own = readConsent(f.consent);
       if (own) def.consent = own;
+    }
+    // A FORM WITH A FILE FIELD (3.10.0) carries its own consent, which says
+    // how long the business keeps the files. Without it the visitor would
+    // agree to a sentence that says nothing of files, and the api would
+    // refuse it: such a form is not drawn.
+    if (fields.some((x) => x.type === "file")) {
+      const own = readConsent(f.consent);
+      if (!own) continue;
+      def.consent = own;
+      const days = isObj(f.files) ? f.files.retentionDays : undefined;
+      if (typeof days === "number" && Number.isInteger(days) && days > 0) def.files = { retentionDays: days };
     }
     forms.push(def);
   }
@@ -259,6 +296,9 @@ export function prefillFor(
 ): SiteFormValue | undefined {
   if (raw === undefined || raw === null) return undefined;
   switch (field.type) {
+    // Never prefilled: a file is the visitor's to choose.
+    case "file":
+      return undefined;
     case "dateRange":
       return isObj(raw) &&
         typeof raw.from === "string" &&
@@ -390,7 +430,22 @@ export interface SiteFormWords {
   checkOut: string;
   sending: string;
   thanks: string;
+  /** 3.10.0: a file field's own words. */
+  files?: SiteFormFileWords;
 }
+
+/** A file field's words when a caller gave none (English). */
+const FILE_WORDS_EN: SiteFormFileWords = {
+  add: "Add a file",
+  uploading: "Uploading…",
+  remove: "Remove",
+  attached: "Attached",
+  failed: "This file could not be attached. Remove it and try again.",
+  required: "Please attach a file.",
+  type: "A file of this kind cannot be attached here.",
+  tooLarge: "This file is too large. Each file may be up to {mb} MB.",
+  tooMany: "No more files can be attached to this field.",
+};
 
 export interface SiteFormSend {
   answers: Record<string, SiteFormValue>;
@@ -417,6 +472,10 @@ export type SiteFormOutcome =
        * its own sentence, already in the visitor's language, shown as it is.
        */
       refused?: { code: string; message: string | null };
+      /** The api refused the form's files (3.10.0: UPLOAD_EXPIRED,
+       *  FILES_TOO_LARGE, …): its own sentence, shown as it is. The files
+       *  stay listed (the api attaches all of them or none). */
+      said?: string;
     };
 
 /** A field a page draws its own way (a booking request's dates, guests and
@@ -470,6 +529,10 @@ interface Control {
   set?: (v: unknown) => void;
   focus?: () => void;
   invalid?: () => HTMLElement[];
+  /** A file field: settles when its uploads have; `busy` while one runs. */
+  settled?: () => Promise<void>;
+  busy?: () => boolean;
+  discard?: () => void;
 }
 
 /** The forms drawn, each with how to put values in later. */
@@ -516,6 +579,9 @@ export function buildSiteForm(input: {
   onHeld?: (why: "fields" | "consent") => void;
   /** What a page adds (none in a window on a website or in the app). */
   extras?: SiteFormExtras | null;
+  /** 3.10.0: how a file field's files reach the api; without it a file
+   *  field says each file could not be attached. */
+  files?: SiteFormFiles | null;
 }): HTMLElement {
   const extras = input.extras ?? null;
   const { def, words: w } = input;
@@ -556,7 +622,8 @@ export function buildSiteForm(input: {
     const pre = prefillFor(f, input_prefill(input.prefill, f.id));
     if (pre !== undefined) anyPrefilled = true;
     let read: () => SiteFormValue | undefined;
-    const custom = extras?.drawField?.(f, pre, {
+    let fileCtl: ReturnType<typeof drawFileField> | null = null;
+    const custom = f.type === "file" ? null : extras?.drawField?.(f, pre, {
       id,
       errId: err.id,
       caption: (forId?: string) => caption(f, forId),
@@ -565,6 +632,17 @@ export function buildSiteForm(input: {
     if (custom) {
       box.appendChild(custom.node);
       read = custom.read;
+    } else if (f.type === "file") {
+      fileCtl = drawFileField({
+        field: f,
+        id,
+        caption: () => caption(f),
+        words: w.files ?? FILE_WORDS_EN,
+        files: input.files ?? null,
+      });
+      box.appendChild(fileCtl.node);
+      const ctl = fileCtl;
+      read = () => ctl.read();
     } else if (f.type === "checkbox") {
       const row = el("label", `${PREFIX}-field-check`);
       const c = mkInput("checkbox", id);
@@ -705,6 +783,15 @@ export function buildSiteForm(input: {
       ...(custom?.set ? { set: custom.set } : {}),
       ...(custom?.focus ? { focus: custom.focus } : {}),
       ...(custom?.invalid ? { invalid: custom.invalid } : {}),
+      ...(fileCtl
+        ? {
+            check: fileCtl.check,
+            focus: fileCtl.focus,
+            settled: fileCtl.settled,
+            busy: fileCtl.busy,
+            discard: fileCtl.discard,
+          }
+        : {}),
     });
   }
   prefillers.set(wrap, (prefill) => {
@@ -779,6 +866,8 @@ export function buildSiteForm(input: {
   form.appendChild(row);
 
   later.addEventListener("click", () => {
+    // The files uploaded for this form go back: it was put away unsent.
+    for (const c of controls) c.discard?.();
     wrap.remove();
     input.onClose();
   });
@@ -792,9 +881,11 @@ export function buildSiteForm(input: {
           ? c.field.min === undefined && c.field.max === undefined
             ? w.required
             : w.number(c.field.min, c.field.max)
-          : p
-            ? w[p]
-            : "";
+          : p === "required" && c.field.type === "file"
+            ? (w.files ?? FILE_WORDS_EN).required
+            : p
+              ? w[p]
+              : "";
     c.node.classList.toggle(`${PREFIX}-field-invalid`, p !== null);
     const wrong = p && c.invalid ? new Set(c.invalid()) : null;
     for (const x of c.node.querySelectorAll<HTMLElement>("input,select,textarea")) {
@@ -843,6 +934,18 @@ export function buildSiteForm(input: {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (sending) return;
+    // THE SEND WAITS FOR THE FILES (3.10.0): an upload still running is
+    // waited for, with the button saying so, and then the form is judged.
+    if (controls.some((c) => c.busy?.())) {
+      sending = true;
+      submit.disabled = true;
+      submit.textContent = (w.files ?? FILE_WORDS_EN).uploading;
+      await Promise.all(controls.map((c) => c.settled?.()));
+      sending = false;
+      submit.disabled = false;
+      submit.textContent = w.send;
+      if (!wrap.isConnected) return;
+    }
     failed.hidden = true;
     failed.textContent = w.failed;
     if (again) again.hidden = true;
@@ -913,6 +1016,16 @@ export function buildSiteForm(input: {
         again.hidden = false;
         again.focus({ preventScroll: true });
       }
+      reveal(failed);
+      return;
+    }
+    if (out.said) {
+      // The api's sentence about the files; everything stays as it was.
+      submit.disabled = false;
+      later.disabled = false;
+      submit.textContent = w.send;
+      failed.textContent = out.said;
+      failed.hidden = false;
       reveal(failed);
       return;
     }
