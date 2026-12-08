@@ -182,7 +182,7 @@ test("with less motion the row fades in without the rise; hover is for a mouse o
   }, BROWSER);
 });
 
-/** 3.10.0: up to six questions, the platform's longest ones among them. */
+/** 3.11.0: up to six questions, the platform's longest ones among them. */
 const SIX = [
   "Quelles chambres proposez-vous ?",
   "Comment venir depuis l’aéroport ?",

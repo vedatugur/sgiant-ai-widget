@@ -1,7 +1,7 @@
 import type { PageLanguagePack } from "./page-words";
 
 /**
- * AN ASSISTANT PAGE IN FRENCH (3.10.0).
+ * AN ASSISTANT PAGE IN FRENCH (3.11.0).
  *
  * MACHINE-DRAFTED, NOT YET REVIEWED BY A PERSON (2026-12-08). Every
  * sentence here was written by an AI from the English, in plain words and

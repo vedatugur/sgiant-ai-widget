@@ -17,7 +17,7 @@ import {
 import { readSitePage } from "../dist/site-page.js";
 
 /**
- * 3.10.0: A PAGE'S TYPEFACES, FROM THE PAGE'S OWN SITE ONLY.
+ * 3.11.0: A PAGE'S TYPEFACES, FROM THE PAGE'S OWN SITE ONLY.
  *
  * A business may choose one of six heading and body pairs. The page names
  * its files under a path on its own site (`/fonts/` unless the host says

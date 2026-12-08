@@ -1,5 +1,5 @@
 /**
- * A FORM'S FILE FIELD (3.10.0): a business's form on its assistant page may
+ * A FORM'S FILE FIELD (3.11.0): a business's form on its assistant page may
  * ask the visitor for files (PDF, JPEG, PNG; 10 MB each at most). Contract:
  * sgiant-platform docs/contracts/site-page.yaml `form_files`; the api's
  * rules are core/api lib/site-form-files.ts and routes/site-form-files.ts.

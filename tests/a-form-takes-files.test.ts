@@ -20,7 +20,7 @@ import { WIDGET_LABELS } from "../dist/labels.js";
 import { WIDGET_LABELS_TR } from "../dist/labels-tr.js";
 
 /**
- * 3.10.0: A FORM'S FILE FIELD (sgiant-platform docs/contracts/site-page.yaml
+ * 3.11.0: A FORM'S FILE FIELD (sgiant-platform docs/contracts/site-page.yaml
  * `form_files`).
  *
  * Each file goes slot -> PUT bytes -> handle, to the api the form came from

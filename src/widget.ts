@@ -643,7 +643,7 @@ export interface AiChatWidgetOptions {
    * (`aria-pressed="true"`) and can be asked again, and every chip is off
    * while an answer is coming, as Send is. Where they sit is the host's
    * business (the page moves the row above the box). With it, up to six
-   * are drawn (3.10.0); without it, four.
+   * are drawn (3.11.0); without it, four.
    */
   keepSuggestions?: boolean;
   accent?: string;
@@ -4559,7 +4559,7 @@ export function createAiChatWidget(
     // Superseded by a newer call (navigated again) or conversation started.
     if (my !== suggestToken) return;
     const stillEmpty = !busy && !history.some((m) => m.role === "user");
-    // Four in a window; six on an assistant page (3.10.0), whose row
+    // Four in a window; six on an assistant page (3.11.0), whose row
     // scrolls sideways once a question is asked.
     items = items.filter((s) => s && s.trim()).slice(0, keepChips ? 6 : 4);
     suggestionsEl.innerHTML = "";
@@ -5303,7 +5303,7 @@ export function createAiChatWidget(
           tooMany: L("siteFormFileTooMany"),
         },
       },
-      // A file field's files (3.10.0): to the api the form came from, with
+      // A file field's files (3.11.0): to the api the form came from, with
       // the page's visitor pass, each in its own slot.
       files: def.fields.some((f) => f.type === "file")
         ? {
@@ -5431,7 +5431,7 @@ export function createAiChatWidget(
             },
           };
         if (body.code === "CONSENT") return { ok: false, consent: true };
-        // The form's files refused at the send (3.10.0): the api's sentence.
+        // The form's files refused at the send (3.11.0): the api's sentence.
         if (
           body.code &&
           FILE_REFUSAL_CODES.includes(body.code) &&

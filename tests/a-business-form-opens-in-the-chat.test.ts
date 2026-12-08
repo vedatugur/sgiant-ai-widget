@@ -43,9 +43,9 @@ test("the form's words, as approved, in both languages", () => {
     siteFormNumberMin: "Bir sayı yazın: en az {min}.",
     siteFormNumberMax: "Bir sayı yazın: en çok {max}.",
     siteFormClosed: "Bu form artık gönderilemiyor. Talebinizi buraya yazabilirsiniz.",
-    // 3.10.0, a form's contactRule: machine-drafted, not yet approved.
+    // 3.11.0, a form's contactRule: machine-drafted, not yet approved.
     siteFormEmailOrPhone: "Lütfen e-posta adresinizi ya da telefon numaranızı yazın; biri yeterli.",
-    // 3.10.0, a form's file field: the first three are the contract's
+    // 3.11.0, a form's file field: the first three are the contract's
     // (site-page.yaml form_files), the last three the api's own refusals;
     // "Eklendi", the failure and the required line are drafted, not approved.
     siteFormFileAdd: "Dosya ekle",

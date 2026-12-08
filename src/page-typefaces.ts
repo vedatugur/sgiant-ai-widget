@@ -1,5 +1,5 @@
 /**
- * A PAGE'S TYPEFACES (3.10.0): six pairs a business can choose, heading and
+ * A PAGE'S TYPEFACES (3.11.0): six pairs a business can choose, heading and
  * body, served from the page app's OWN origin.
  *
  * NOTHING THIRD-PARTY LOADS. No Google Fonts, no Adobe, no CDN: every file

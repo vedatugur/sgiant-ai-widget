@@ -209,7 +209,7 @@ ${pg} .${P}-page-link{display:inline-flex;align-items:center;gap:8px;min-height:
 ${pg} .${P}-page-link:hover{border-color:var(--pg-ink)}
 ${pg} .${P}-page-link svg{width:18px;height:18px;flex:0 0 auto;color:var(--pg-ink)}
 ${pg} .${P}-page-address{margin:0;color:var(--pg-muted);font-size:14px}
-/* WeChat (3.10.0): its button is drawn as the links are, and opens a panel
+/* WeChat (3.11.0): its button is drawn as the links are, and opens a panel
    under them with the ID, a copy button and the QR code. */
 ${pg} button.${P}-page-link{background:transparent;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
 ${pg} .${P}-page-link[aria-expanded="true"]{border-color:var(--pg-ink)}
@@ -403,7 +403,7 @@ ${chat} .${P}-lead.${P}-site-form{padding:16px}
 /* A refused booking request's way forward, and what it says once sent. */
 ${chat} .${P}-site-form-again{align-self:flex-start;min-height:var(--pg-hit);padding-block:0;padding-inline:16px;border:1px solid var(--pg-ink);border-radius:12px;background:transparent;color:var(--pg-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 ${chat} .${P}-site-form-again[hidden]{display:none}
-/* A file field on a page (3.10.0): its button and each file's remove are a
+/* A file field on a page (3.11.0): its button and each file's remove are a
    thumb high, and read at the page's size in the page's colours. */
 ${chat} .${P}-file-pick{border-color:var(--pg-border);background:var(--pg-raised)}
 ${chat} .${P}-file-btn{min-height:var(--pg-hit);padding-inline:16px;border-color:var(--pg-ink);border-radius:12px;color:var(--pg-ink);font-size:15px}
@@ -543,14 +543,14 @@ ${pg} .${P}-offer-detail .${P}-offer-facts{font-size:15px}
   ${chat} .${P}-turnline-t{animation:none;color:var(--pg-muted);background:none}
   /* The questions' row above the box (3.9.0) fades in, without the rise. */
   @keyframes ${P}-chips-in{from{opacity:0}to{opacity:1}}
-  /* The WeChat panel (3.10.0) too. */
+  /* The WeChat panel (3.11.0) too. */
   @keyframes ${P}-wechat-in{from{opacity:0}to{opacity:1}}
 }
 `;
 }
 
 /**
- * A business's typefaces (3.10.0): the heading face on the page's names
+ * A business's typefaces (3.11.0): the heading face on the page's names
  * and headings. The body face is the root's (above), which the chat and
  * its box inherit. Only on a page that chose one (data-typeface).
  */

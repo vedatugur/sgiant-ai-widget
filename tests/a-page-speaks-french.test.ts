@@ -18,7 +18,7 @@ import { countryNames } from "../dist/booking-fields.js";
 import { alreadySent, createPageMock } from "../examples/page-mock.mjs";
 
 /**
- * 3.10.0: A PAGE IN FRENCH.
+ * 3.11.0: A PAGE IN FRENCH.
  *
  * The platform's answer may now say `language: "fr"`. The page has a full
  * French pack (machine-drafted, formal "vous", French typography). The

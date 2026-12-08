@@ -208,7 +208,7 @@ test("every language file is listed, complete, and keeps the tokens", () => {
       readFileSync(join(src, `page-labels-${code}.ts`), "utf8"),
       /MACHINE-DRAFTED, NOT YET REVIEWED BY A NATIVE SPEAKER/
     );
-  // French (3.10.0): drafted by a model, read by no person yet.
+  // French (3.11.0): drafted by a model, read by no person yet.
   assert.match(
     readFileSync(join(src, "page-labels-fr.ts"), "utf8"),
     /MACHINE-DRAFTED, NOT YET REVIEWED BY A PERSON \(2026-12-08\)/

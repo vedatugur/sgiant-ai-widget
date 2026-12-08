@@ -15,7 +15,7 @@ export {
   pageSchemeKey,
   pageSchemeScript,
 } from "./page-hero";
-// A page's typefaces (3.10.0): the six pairs, their @font-face rules and
+// A page's typefaces (3.11.0): the six pairs, their @font-face rules and
 // the files to preload, all on the page app's own site.
 export {
   DEFAULT_FONT_BASE,

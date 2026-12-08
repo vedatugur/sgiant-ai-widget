@@ -28,7 +28,7 @@ import { readTypeface, type TypefaceId } from "./page-typefaces";
 
 /** One language the page offers, for the switcher. */
 export interface SitePageLanguageInfo {
-  /** `tr`, `en`, `de`, `ru`, `zh`, `fr` (3.10.0), or a language added later. */
+  /** `tr`, `en`, `de`, `ru`, `zh`, `fr` (3.11.0), or a language added later. */
   code: string;
   /** The language's name in itself ("Deutsch"). */
   name: string;
@@ -51,12 +51,12 @@ export interface SitePageContact {
   /** When the business is open (3.7.0): one line of plain text, already in
    *  the page's language. Nothing compares it with the clock. */
   hours?: string;
-  /** A Telegram chat link (3.10.0): exactly `https://t.me/<username>`. */
+  /** A Telegram chat link (3.11.0): exactly `https://t.me/<username>`. */
   telegram?: string;
-  /** A WeChat ID (3.10.0). WeChat has no web link: the page shows the ID
+  /** A WeChat ID (3.11.0). WeChat has no web link: the page shows the ID
    *  to copy, and the QR code below when there is one. */
   wechat?: string;
-  /** The business's WeChat QR code (3.10.0): a picture on the api's own
+  /** The business's WeChat QR code (3.11.0): a picture on the api's own
    *  server, like the logo. Only with a `wechat` ID. */
   wechatQr?: string;
 }
@@ -103,11 +103,11 @@ export interface SitePage {
   languages: SitePageLanguageInfo[];
   scheme: "light" | "dark" | "auto";
   color: string | null;
-  /** The business's typefaces (3.10.0): one of the six pairs
+  /** The business's typefaces (3.11.0): one of the six pairs
    *  (./page-typefaces), or null for the system faces. */
   typeface: TypefaceId | null;
   greeting: string | null;
-  /** Up to six (3.10.0), of up to 80 characters each. */
+  /** Up to six (3.11.0), of up to 80 characters each. */
   suggestions: string[];
   logo: SitePageLogo | null;
   cover: SitePageCover | null;
@@ -178,9 +178,9 @@ function apiImage(value: unknown, apiBase: string): string | null {
 }
 
 /** A Telegram username: 5 to 32 characters, a letter first, no underscore
- *  last (the platform's rule, 3.10.0). */
+ *  last (the platform's rule, 3.11.0). */
 const TELEGRAM_USER = /^[A-Za-z][A-Za-z0-9_]{3,30}[A-Za-z0-9]$/;
-/** A WeChat ID: 6 to 20 characters, a letter first (3.10.0). */
+/** A WeChat ID: 6 to 20 characters, a letter first (3.11.0). */
 const WECHAT_ID = /^[A-Za-z][A-Za-z0-9_-]{5,19}$/;
 
 /** A Telegram chat link, exactly `https://t.me/<username>`: no query, no
@@ -320,7 +320,7 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
       ? body.suggestions
           .map((s) => text(s, 80))
           .filter((s): s is string => s !== null)
-          // Up to six (3.10.0; four before).
+          // Up to six (3.11.0; four before).
           .slice(0, 6)
       : [];
   const forms =

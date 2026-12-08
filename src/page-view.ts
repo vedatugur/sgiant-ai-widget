@@ -160,7 +160,7 @@ export interface SitePageOptions {
    */
   footLinks?: Array<{ label: string; onClick: () => void }>;
   /**
-   * Where the page's typeface files are (3.10.0): a path on the page's own
+   * Where the page's typeface files are (3.11.0): a path on the page's own
    * site, starting with "/" (never "//" or a scheme). Default `/fonts/`.
    * Anything else is the default. Only read when the answer chose a
    * `typeface`; see ./page-typefaces for the files it expects there.
@@ -259,7 +259,7 @@ const ICON = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   form:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
-  // 3.10.0: a paper plane (Telegram) and two speech bubbles (WeChat), in
+  // 3.11.0: a paper plane (Telegram) and two speech bubbles (WeChat), in
   // the same line and weight as the rest; no brand's own mark.
   telegram:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11.2l6.3 2.3L11.6 20l3.2-4 5 3.6L21 4z"/><path d="M9.3 13.5 21 4"/></svg>',
@@ -356,7 +356,7 @@ function outLink(a: HTMLAnchorElement, href: string): HTMLAnchorElement {
 type ContactMethod = Extract<SitePageEvent, { type: "contact_click" }>["method"];
 
 /**
- * WECHAT (3.10.0). WeChat has no link a browser can follow, so its button
+ * WECHAT (3.11.0). WeChat has no link a browser can follow, so its button
  * is a disclosure: it opens a panel under the links with the ID, a button
  * that copies it, and (when the business gave one) its QR code with one
  * sentence on how to use them. The copy says "Copied" for a moment and to a
@@ -558,7 +558,7 @@ function build(
   root.style.setProperty("--pg-on-accent", resolveAccentContrast(accent) ?? "#ffffff");
   root.style.setProperty("--pg-ink-light", inkLight);
   root.style.setProperty("--pg-ink-dark", inkDark);
-  // THE BUSINESS'S TYPEFACES (3.10.0): their @font-face rules once per
+  // THE BUSINESS'S TYPEFACES (3.11.0): their @font-face rules once per
   // page, from the page's own site, and the two stacks on the root (the
   // heading face on the names and headings, the body face on the rest,
   // the chat included), each followed by the system faces.
@@ -1716,7 +1716,7 @@ export function createSitePage(o: SitePageOptions): SitePageHandle | null {
 export function createSitePagePreview(o: {
   container: HTMLElement;
   page: unknown;
-  /** Where the typeface files are (3.10.0), as `createSitePage`'s. */
+  /** Where the typeface files are (3.11.0), as `createSitePage`'s. */
   fontBase?: string;
   /** The api's address, so the page's pictures are shown; without it, none. */
   apiBase?: string;

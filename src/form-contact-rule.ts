@@ -1,5 +1,5 @@
 /**
- * "E-MAIL OR PHONE: AT LEAST ONE" (3.10.0): a business's form may ask for
+ * "E-MAIL OR PHONE: AT LEAST ONE" (3.11.0): a business's form may ask for
  * one way to reach the visitor without asking for a particular one.
  *
  * A form in the forms read may carry `contactRule: "email_or_phone"`

@@ -102,7 +102,7 @@ export type SitePageEvent =
     }
   | {
       type: "contact_click";
-      /** 3.10.0: "telegram" (its link followed) and "wechat" (its panel
+      /** 3.11.0: "telegram" (its link followed) and "wechat" (its panel
        *  opened, once per contact block; a copy is not another event). */
       method: "phone" | "whatsapp" | "email" | "maps" | "website" | "telegram" | "wechat";
       /** The opening view, under an error, or the closed page. */

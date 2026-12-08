@@ -649,7 +649,7 @@ select.${e}-field{appearance:none;-webkit-appearance:none;cursor:pointer;padding
 .${e}-site-form-later{border:none;background:none;color:var(--aiw-muted);font:inherit;font-size:var(--aiw-font-sm);padding:8px 6px;cursor:pointer}
 .${e}-site-form-later:disabled{opacity:.5;cursor:default}
 .${e}-site-form-trap{position:absolute;left:-10000px;width:1px;height:1px;opacity:0}
-/* A form's file field (3.10.0): the real file input sits under its button,
+/* A form's file field (3.11.0): the real file input sits under its button,
    visually hidden but focusable, and the button shows its focus ring. The
    list of chosen files enters with the shared rise; the progress bar grows
    by scaleX. Nothing else moves. */

@@ -11,7 +11,7 @@ import { WIDGET_LABELS } from "../dist/labels.js";
 import { WIDGET_LABELS_TR } from "../dist/labels-tr.js";
 
 /**
- * 3.10.0: "E-MAIL OR PHONE: AT LEAST ONE".
+ * 3.11.0: "E-MAIL OR PHONE: AT LEAST ONE".
  *
  * A form may carry `contactRule: "email_or_phone"`. The server refuses a
  * send with neither (400 FIELDS, `emailOrPhone` on each of the two not

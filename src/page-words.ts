@@ -36,7 +36,7 @@ export interface PageWords {
   contactMap: string;
   /** Said before the business's hours to a screen reader only (3.7.0). */
   contactHours: string;
-  /** TELEGRAM AND WECHAT (3.10.0). Telegram is a link like WhatsApp. WeChat
+  /** TELEGRAM AND WECHAT (3.11.0). Telegram is a link like WhatsApp. WeChat
    *  has none: its button opens a panel with the ID (`wechatId`, `{id}`),
    *  a copy button (`wechatCopy`, then `wechatCopied` for a moment, also
    *  said to a screen reader), the QR code when there is one (its `alt`,
@@ -333,7 +333,7 @@ export function visitorWords(all: WidgetLabels): VisitorWindowLabels {
 }
 
 /**
- * A LANGUAGE VALUE REACHES INTL (3.10.0): the language as `Intl` takes it,
+ * A LANGUAGE VALUE REACHES INTL (3.11.0): the language as `Intl` takes it,
  * from whatever a page, a host or a stored record says. `fr_FR` is read as
  * `fr-FR`, `FR` as `fr`; a value `Intl` refuses (`C`, `""`, a number) is
  * `fallback`, so a date, a number or a plural is written in English rather

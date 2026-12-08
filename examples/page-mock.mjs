@@ -20,7 +20,7 @@
 
 const FORM_STAY = "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37";
 const FORM_TRANSFER = "9a1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f40";
-/** A callback request (3.10.0): a name, and an e-mail or a phone, at least one. */
+/** A callback request (3.11.0): a name, and an e-mail or a phone, at least one. */
 export const FORM_CONTACT = "5c2e8a41-6d3b-4f9e-a7c0-3b1d9e5f7a62";
 const CONTACT_FORM = {
   tr: { name: "Geri arama talebi", fullName: "Adınız" },
@@ -75,7 +75,7 @@ const PAGE_TEXT = {
     coverAlt: "海湾上方的一座白色石头酒店，前面是橄榄树",
     address: "Örnek Koy, Örnek İlçe, 土耳其",
   },
-  // French (3.10.0).
+  // French (3.11.0).
   fr: {
     title: "Örnek Koy Otel (démo) — Assistant",
     description:
@@ -87,7 +87,7 @@ const PAGE_TEXT = {
       "Comment venir depuis l’aéroport ?",
       "Le petit-déjeuner est-il inclus ?",
       "Acceptez-vous les animaux ?",
-      // Six (3.10.0): the page draws up to six.
+      // Six (3.11.0): the page draws up to six.
       "À quelle heure peut-on arriver et partir ?",
       "Y a-t-il un parking gratuit à l’hôtel ?",
     ],
@@ -369,7 +369,7 @@ export function serverReply(modelText, cardIds = [], formWanted = undefined, off
 }
 
 /**
- * "E-MAIL OR PHONE: AT LEAST ONE" AS THE SERVER JUDGES IT (3.10.0): a form
+ * "E-MAIL OR PHONE: AT LEAST ONE" AS THE SERVER JUDGES IT (3.11.0): a form
  * with `contactRule: "email_or_phone"` whose e-mail and phone fields are all
  * blank is refused 400 FIELDS, each of them named: "emailOrPhone", or
  * "required" for one required by itself. Null when it passes (each field is
@@ -410,7 +410,7 @@ export function alreadySent(seen, body) {
     de: "Sie haben diese Buchungsanfrage bereits gesendet. Das Hotel meldet sich bei Ihnen.",
     ru: "Вы уже отправили эту заявку на бронирование. Отель свяжется с вами.",
     zh: "您已发送过此预订请求，酒店会与您联系。",
-    // The server's French, word for word (3.10.0).
+    // The server's French, word for word (3.11.0).
     fr: "Vous avez déjà envoyé cette demande. L’hôtel reviendra vers vous.",
   };
   return { error: said.en, code: "ALREADY_SENT", message: said[body.language] ?? said.tr };
@@ -501,7 +501,7 @@ export function createPageMock(o) {
       p.cover.srcset = [640, 1280, 1920].map((w) => `${image("cover", w)} ${w}w`).join(", ");
       p.cover.og = image("cover", 1200);
     }
-    // Telegram and WeChat (3.10.0), the QR code on this server as the
+    // Telegram and WeChat (3.11.0), the QR code on this server as the
     // platform serves the logo. Invented, as the rest.
     p.contact.telegram = "https://t.me/ornekkoyotel";
     p.contact.wechat = "ornek_koy_otel";
@@ -626,7 +626,7 @@ export function createPageMock(o) {
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }
-    // A callback request (3.10.0): the form with "e-mail or phone".
+    // A callback request (3.11.0): the form with "e-mail or phone".
     if (/geri ara|callback|rückruf|rappel|перезвон|回电/.test(q)) {
       const reply = serverReply(`${r.form}\n\n[[site-form:${JSON.stringify({ id: FORM_CONTACT, prefill: {} })}]]`, []);
       for (const w of words(reply.words, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
@@ -684,7 +684,7 @@ export function createPageMock(o) {
           ],
         },
         { id: FORM_TRANSFER, name: lang === "tr" ? "Transfer talebi" : "Transfer", thanks: null, fields: [{ id: "name", type: "text", label: w.first_name, required: true }] },
-        // 3.10.0: one way to reach the visitor, either.
+        // 3.11.0: one way to reach the visitor, either.
         {
           id: FORM_CONTACT,
           name: (CONTACT_FORM[lang] ?? CONTACT_FORM.tr).name,

@@ -8,7 +8,7 @@ import { PAGE_LANGUAGE_PACKS, pagePack } from "../dist/page-labels.js";
 import { SITE_PAGE_EVENT_KEYS } from "../dist/page-events.js";
 
 /**
- * 3.10.0: TELEGRAM AND WECHAT IN THE CONTACT BLOCK.
+ * 3.11.0: TELEGRAM AND WECHAT IN THE CONTACT BLOCK.
  *
  * Telegram is a link like WhatsApp. WeChat has no link a browser can
  * follow, so its button opens a panel with the ID to copy and, when the

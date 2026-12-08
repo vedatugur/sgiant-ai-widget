@@ -83,7 +83,7 @@ export const WIDGET_LABELS = {
   siteFormPhone: "The phone number looks incomplete or wrong.",
   siteFormEmail: "The email address looks wrong.",
   siteFormDateOrder: "The check-out date must be after the check-in date.",
-  // 3.10.0: a form that needs one way to reach the visitor, either.
+  // 3.11.0: a form that needs one way to reach the visitor, either.
   siteFormEmailOrPhone: "Please give an email address or a phone number, at least one.",
   siteFormConsent: "Tick the consent box to continue.",
   siteFormFailed: "It could not be sent. Your details are still in the form; please try again.",
@@ -94,7 +94,7 @@ export const WIDGET_LABELS = {
   siteFormNumberMin: "Enter a number: at least {min}.",
   siteFormNumberMax: "Enter a number: at most {max}.",
   siteFormClosed: "This form can no longer be sent. You can write your request here.",
-  // 3.10.0: a form's file field (sgiant-platform site-page.yaml
+  // 3.11.0: a form's file field (sgiant-platform site-page.yaml
   // `form_files`). The button, "uploading" and "remove" are the contract's
   // words; the three refusals are the api's own sentences (FILE_TYPE,
   // FILE_TOO_LARGE with `{mb}`, TOO_MANY_FILES), said before an upload.

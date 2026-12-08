@@ -12,7 +12,7 @@ import type { PageLanguagePack } from "./page-words";
  *
  * A page speaks the language its answer says it is in (`language`), which
  * may be any of the languages the platform offers: Turkish, English,
- * German, Russian, Simplified Chinese and (3.10.0) French today. Each language is one file,
+ * German, Russian, Simplified Chinese and (3.11.0) French today. Each language is one file,
  * `page-labels-<code>.ts`, holding two things:
  *
  *  - `page`: the page's own words (its header, the new-conversation

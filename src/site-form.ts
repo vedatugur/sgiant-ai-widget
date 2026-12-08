@@ -45,7 +45,7 @@ export type SiteFormFieldType =
   | "radio"
   | "multi"
   | "checkbox"
-  /** 3.10.0: files the visitor attaches (./site-form-files). */
+  /** 3.11.0: files the visitor attaches (./site-form-files). */
   | "file";
 
 export interface SiteFormField {
@@ -89,10 +89,10 @@ export interface SiteFormDef {
   /** A booking request's own consent sentences, one per language: they name
    *  the reservation system, so the general ones are not this form's. */
   consent?: { tr: string; en: string } & Record<string, string>;
-  /** 3.10.0: "email_or_phone", at least one of its e-mail and phone
+  /** 3.11.0: "email_or_phone", at least one of its e-mail and phone
    *  fields answered (./form-contact-rule). */
   contactRule?: ContactRule;
-  /** 3.10.0: the form has a file field; its files are kept this many days.
+  /** 3.11.0: the form has a file field; its files are kept this many days.
    *  Such a form carries its own `consent`, which says so. */
   files?: { retentionDays: number };
 }
@@ -247,7 +247,7 @@ export function readSiteForms(body: unknown): SiteForms | null {
       const own = readConsent(f.consent);
       if (own) def.consent = own;
     }
-    // A FORM WITH A FILE FIELD (3.10.0) carries its own consent, which says
+    // A FORM WITH A FILE FIELD (3.11.0) carries its own consent, which says
     // how long the business keeps the files. Without it the visitor would
     // agree to a sentence that says nothing of files, and the api would
     // refuse it: such a form is not drawn.
@@ -356,7 +356,7 @@ export type SiteFormProblem =
   | "email"
   | "dateOrder"
   | "number"
-  /** 3.10.0: neither an e-mail nor a phone where the form needs one. */
+  /** 3.11.0: neither an e-mail nor a phone where the form needs one. */
   | "emailOrPhone";
 
 /** The window's own check of one answer; the api checks it again. */
@@ -417,7 +417,7 @@ export interface SiteFormWords {
   phone: string;
   email: string;
   dateOrder: string;
-  /** 3.10.0: the form's "e-mail or phone, at least one". */
+  /** 3.11.0: the form's "e-mail or phone, at least one". */
   emailOrPhone: string;
   /** A number outside its bounds, with the bounds it has. */
   number: (min?: number, max?: number) => string;
@@ -430,7 +430,7 @@ export interface SiteFormWords {
   checkOut: string;
   sending: string;
   thanks: string;
-  /** 3.10.0: a file field's own words. */
+  /** 3.11.0: a file field's own words. */
   files?: SiteFormFileWords;
 }
 
@@ -472,7 +472,7 @@ export type SiteFormOutcome =
        * its own sentence, already in the visitor's language, shown as it is.
        */
       refused?: { code: string; message: string | null };
-      /** The api refused the form's files (3.10.0: UPLOAD_EXPIRED,
+      /** The api refused the form's files (3.11.0: UPLOAD_EXPIRED,
        *  FILES_TOO_LARGE, …): its own sentence, shown as it is. The files
        *  stay listed (the api attaches all of them or none). */
       said?: string;
@@ -579,7 +579,7 @@ export function buildSiteForm(input: {
   onHeld?: (why: "fields" | "consent") => void;
   /** What a page adds (none in a window on a website or in the app). */
   extras?: SiteFormExtras | null;
-  /** 3.10.0: how a file field's files reach the api; without it a file
+  /** 3.11.0: how a file field's files reach the api; without it a file
    *  field says each file could not be attached. */
   files?: SiteFormFiles | null;
 }): HTMLElement {
@@ -761,7 +761,7 @@ export function buildSiteForm(input: {
       h.textContent = f.help;
       box.appendChild(h);
     }
-    // In place of "(optional)", the rule's sentence (3.10.0).
+    // In place of "(optional)", the rule's sentence (3.11.0).
     if (coveredByContactRule(def, f)) {
       const h = contactRuleHint(w.emailOrPhone);
       h.id = `${id}-rule`;
@@ -934,7 +934,7 @@ export function buildSiteForm(input: {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (sending) return;
-    // THE SEND WAITS FOR THE FILES (3.10.0): an upload still running is
+    // THE SEND WAITS FOR THE FILES (3.11.0): an upload still running is
     // waited for, with the button saying so, and then the form is judged.
     if (controls.some((c) => c.busy?.())) {
       sending = true;
@@ -960,7 +960,7 @@ export function buildSiteForm(input: {
       if (p) held = fieldsHeld = true;
       if (v !== undefined) answers[c.field.id] = v;
     }
-    // E-mail or phone, at least one (3.10.0): as the server would refuse it.
+    // E-mail or phone, at least one (3.11.0): as the server would refuse it.
     const rule = contactRuleProblems(def, answers);
     for (const c of controls)
       if (rule[c.field.id] && c.err.hidden) {
