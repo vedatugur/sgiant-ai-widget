@@ -14,6 +14,8 @@ export {
   type SitePageHandle,
   type SitePageState,
 } from "./page-view";
+// The page's look (prototype): "plain", the default, or "glass".
+export type { PageLook } from "./page-glass";
 // What the page tells its host, for measurement (3.7.0): a closed union, and
 // every key each event may carry.
 export {

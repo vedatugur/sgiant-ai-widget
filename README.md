@@ -593,6 +593,16 @@ const page = createSitePage({
   and `onReady` (see "Handing over a server-drawn page"). Null, with nothing
   drawn, when the answer is not a page this version can draw (another
   version, a former address answered with `moved`, no site key).
+- **A look** (prototype): `look: "plain" | "glass"`, also in
+  `createSitePagePreview`. `"plain"` (the default) is the page as before,
+  byte for byte. `"glass"`: a soft backdrop drawn from the business's
+  accent, a frosted top bar the conversation scrolls under, the box and the
+  questions in a light glass tint, a frosted veil behind dialogs, and a
+  short staggered entrance on the first load (not when `adopt` hands over a
+  server-drawn page, which is already on screen). One root class,
+  `-page-glass`, in its own stylesheet; a browser without `backdrop-filter`
+  gets solid surfaces; less motion gets fades. Every word on glass clears
+  4.5:1 for any accent (the ink is chosen against the tinted surfaces).
 - The handle: `state`, `ready` (3.6.1, a promise), `newConversation()`
   (clears without asking), `setScheme("light" | "dark" | "auto")`,
   `destroy()`.

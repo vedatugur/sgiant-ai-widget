@@ -29,6 +29,8 @@
       // ?ssr   (a stand-in for a server's page first, its cover in the
       //         contract's box, handed over with adopt and swapped on ready)
       // ?wide  (a wide logo and no square symbol)
+      // ?look=glass (the glass look, a prototype)  ?color=e11d48 (another
+      //         accent, without the #)  ?nocover  ?nologo
       // ?items=N, ?nophotos (what the hotel offers, 3.8.0; "What do you
       //         offer?" or an item's name in the box draws its card)
       // Asked in the box: "busy" (the server is busy), "limit" (the
@@ -76,6 +78,9 @@
         document.documentElement.dir = answer.dir;
         document.title = answer.title;
         if (qs.has("wide") && answer.logo) answer.logo.symbol = null;
+        if (/^[0-9a-f]{6}$/i.test(qs.get("color") || "")) answer.color = `#${qs.get("color")}`;
+        if (qs.has("nocover")) answer.cover = null;
+        if (qs.has("nologo")) answer.logo = null;
         // What the hotel offers (3.8.0): "?items=N" the first N, "?nophotos"
         // none with a photo. Without a server, every photo is one drawing.
         if (Array.isArray(answer.offerings)) {
@@ -155,6 +160,7 @@
           apiBase: api,
           page: answer,
           initialText: qs.get("q") || undefined,
+          ...(qs.get("look") === "glass" ? { look: "glass" } : {}),
           poweredByHref: "https://github.com/vedatugur/sgiant-ai-widget",
           onState: (s) => (document.body.dataset.state = s),
           ...(ssr ? { adopt: { cover: ssr.querySelector("img") } } : {}),

@@ -31,6 +31,7 @@ import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
 import { injectPageStyles } from "./page-styles";
+import { GLASS_ENTER_MS, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
 import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
 import { readItem, tabKey, writeItem } from "./storage";
@@ -163,6 +164,16 @@ export interface SitePageOptions {
    * the page's `privacyUrl`; without either, the notice has no link.
    */
   privacyHref?: string;
+  /**
+   * How the page looks (prototype). `"plain"`, the default, is the page as it
+   * has always been drawn. `"glass"`: a soft backdrop drawn from the
+   * business's accent, a frosted top bar the conversation scrolls under, the
+   * box and the questions in a light glass tint, and a short entrance on the
+   * first load (none when the host hands over a server-drawn cover with
+   * `adopt`: that page is already on screen). One root class,
+   * `-page-glass`, scopes all of it; every function is the plain look's.
+   */
+  look?: PageLook;
 }
 
 export interface SitePageHandle {
@@ -386,6 +397,8 @@ function build(
 ): Built {
   injectStyles();
   injectPageStyles();
+  const glass = o.look === "glass";
+  if (glass) injectPageGlassStyles();
   const api = o.apiBase.replace(/\/+$/, "");
   const pack = pagePack(page.language);
   const w = pack.page;
@@ -418,9 +431,12 @@ function build(
   root.lang = page.language;
   root.dir = page.dir;
   root.setAttribute("data-state", page.state);
+  if (glass) root.classList.add(`${PREFIX}-page-glass`);
   const accent = page.color ?? "#6d28d9";
-  const inkLight = accentInk(accent, PAGE_BG.light) ?? accent;
-  const inkDark = accentInk(accent, PAGE_BG.dark) ?? accent;
+  // On glass the ink must also read on the wash, a chip and the box, all
+  // tinted by the accent itself: chosen against the most tinted of them.
+  const inkLight = (glass ? glassInk(accent, "light") : accentInk(accent, PAGE_BG.light)) ?? accent;
+  const inkDark = (glass ? glassInk(accent, "dark") : accentInk(accent, PAGE_BG.dark)) ?? accent;
   root.style.setProperty("--pg-accent", accent);
   root.style.setProperty("--pg-on-accent", resolveAccentContrast(accent) ?? "#ffffff");
   root.style.setProperty("--pg-ink-light", inkLight);
@@ -629,6 +645,15 @@ function build(
             o.container.querySelector<HTMLElement>("[data-sgiant-aiw-cover]")
         )
       : null;
+  // THE GLASS LOOK'S ENTRANCE, on the first load only, and never over a
+  // page the host's server already drew (what is on screen does not arrive
+  // a second time) nor in the preview (redrawn at every edit). The class
+  // goes once it has played, so nothing replays it.
+  if (glass && !taken && !o.preview) {
+    root.classList.add(`${PREFIX}-page-enter`);
+    const t = setTimeout(() => root.classList.remove(`${PREFIX}-page-enter`), GLASS_ENTER_MS);
+    cleanups.push(() => clearTimeout(t));
+  }
   let coverImg: HTMLImageElement | null = null;
   let coverFig: HTMLElement | null = null;
   /** Where the taken picture was, to put it back on destroy. */
@@ -1549,13 +1574,15 @@ export function createSitePagePreview(o: {
   /** The api's address, so the page's pictures are shown; without it, none. */
   apiBase?: string;
   labels?: Partial<WidgetLabels>;
+  /** The look to preview (see `SitePageOptions.look`); its entrance is not played. */
+  look?: PageLook;
 }): SitePageHandle | null {
   // No address: no picture is taken (each must be on the api's own server).
   const apiBase = o.apiBase ?? "";
   const page = readSitePage(o.page, apiBase);
   if (!page || !o.container) return null;
   return build(
-    { container: o.container, apiBase, page: o.page, preview: true, ...(o.labels ? { labels: o.labels } : {}) },
+    { container: o.container, apiBase, page: o.page, preview: true, ...(o.labels ? { labels: o.labels } : {}), ...(o.look ? { look: o.look } : {}) },
     page
   ).handle;
 }
