@@ -241,7 +241,7 @@ test("the new events and the submit's key are in the closed lists", () => {
 test("the words for what a business offers, complete in every language", () => {
   const en = pagePack("en").offers;
   const tokens = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
-  assert.equal(PAGE_LANGUAGE_PACKS.length, 5);
+  assert.equal(PAGE_LANGUAGE_PACKS.length, 6);
   for (const pack of PAGE_LANGUAGE_PACKS) {
     assert.deepEqual(Object.keys(pack.offers).sort(), Object.keys(en).sort(), pack.code);
     for (const [k, v] of Object.entries(en)) {
@@ -251,7 +251,7 @@ test("the words for what a business offers, complete in every language", () => {
     }
   }
   const title = Object.fromEntries(PAGE_LANGUAGE_PACKS.map((p) => [p.code, p.offers.title]));
-  assert.deepEqual(title, { en: "What we offer", tr: "Sunduklarımız", de: "Unser Angebot", ru: "Что мы предлагаем", zh: "我们的服务" });
+  assert.deepEqual(title, { en: "What we offer", tr: "Sunduklarımız", de: "Unser Angebot", ru: "Что мы предлагаем", zh: "我们的服务", fr: "Ce que nous proposons" });
   const tr = pagePack("tr").offers;
   assert.equal(tr.checkAvailability, "Müsaitliğe bak");
   assert.equal(tr.leaveRequest, "Talep bırak");

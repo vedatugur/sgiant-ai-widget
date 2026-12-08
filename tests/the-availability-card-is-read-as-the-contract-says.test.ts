@@ -239,7 +239,7 @@ test("every language has every booking word, each plural its language needs, and
     assert.deepEqual(Object.keys(b).sort(), Object.keys(en).sort(), `${pack.code}: the same keys`);
     // The categories whose words differ from "other" in this language
     // (Turkish and Chinese say "4 gece" and "1 gece" alike).
-    const need: Record<string, string[]> = { en: ["one"], de: ["one"], ru: ["one", "few", "many"], tr: [], zh: [] };
+    const need: Record<string, string[]> = { en: ["one"], de: ["one"], fr: ["one"], ru: ["one", "few", "many"], tr: [], zh: [] };
     for (const [k, v] of Object.entries(b)) {
       const ref = en[k]!;
       if (typeof ref === "string") {

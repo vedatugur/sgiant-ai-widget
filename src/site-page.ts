@@ -27,7 +27,7 @@ import { readOfferings, type Offering } from "./offering";
 
 /** One language the page offers, for the switcher. */
 export interface SitePageLanguageInfo {
-  /** `tr`, `en`, `de`, `ru`, `zh`, or a language added later. */
+  /** `tr`, `en`, `de`, `ru`, `zh`, `fr` (3.10.0), or a language added later. */
   code: string;
   /** The language's name in itself ("Deutsch"). */
   name: string;

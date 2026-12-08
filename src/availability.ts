@@ -17,7 +17,7 @@
  */
 import { readCardOffering } from "./offering";
 import type { OfferingPhotoRef } from "./page-offers";
-import { fill, plural, type BookingWords } from "./page-words";
+import { fill, intlLang, plural, type BookingWords } from "./page-words";
 
 export const AVAILABILITY_TAG = "availability";
 
@@ -269,7 +269,8 @@ export function weekdayOf(iso: string): number {
  * counts (0 Sunday, 1 Monday). From `Intl.Locale`'s week info where the
  * browser has it; else Monday, except English (Sunday, as in the US).
  */
-export function firstDayOfWeek(lang: string): number {
+export function firstDayOfWeek(given: string): number {
+  const lang = intlLang(given);
   try {
     const loc = new Intl.Locale(lang) as Intl.Locale & {
       getWeekInfo?: () => { firstDay: number };
@@ -297,6 +298,7 @@ export function formatDay(
   lang: string,
   opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }
 ): string {
+  lang = intlLang(lang);
   try {
     const f = new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" });
     const at = new Date(`${iso}T00:00:00Z`);
@@ -338,6 +340,7 @@ export function formatAsOf(
   visitorZone?: string
 ): string {
   const tz = validZone(timeZone);
+  lang = intlLang(lang);
   const at = new Date(asOf);
   if (Number.isNaN(at.getTime())) return "";
   const sameDay = todayIn(tz, at) === todayIn(tz, now);
@@ -374,7 +377,7 @@ export function formatAsOf(
 /** The total as money in the page's language ("₺13.000,00", "812,40 €"). */
 export function formatMoney(total: string, currency: string, lang: string): string {
   try {
-    return new Intl.NumberFormat(lang, { style: "currency", currency }).format(Number(total));
+    return new Intl.NumberFormat(intlLang(lang), { style: "currency", currency }).format(Number(total));
   } catch {
     return `${total} ${currency}`;
   }
@@ -383,7 +386,7 @@ export function formatMoney(total: string, currency: string, lang: string): stri
 /** A list in the page's language ("4 and 7", "4 ve 7"). */
 export function formatList(items: string[], lang: string): string {
   try {
-    return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(items);
+    return new Intl.ListFormat(intlLang(lang), { style: "long", type: "conjunction" }).format(items);
   } catch {
     return items.join(", ");
   }
@@ -399,7 +402,7 @@ export function guestsText(
   const parts = [plural(w.adults, adults, lang)];
   if (ages.length) {
     const list = formatList(
-      ages.map((a) => new Intl.NumberFormat(lang).format(a)),
+      ages.map((a) => new Intl.NumberFormat(intlLang(lang)).format(a)),
       lang
     );
     parts.push(

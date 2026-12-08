@@ -25,7 +25,7 @@ import { createAiChatWidget, privacyLink, type AiChatWidgetHandle, type AiChatWi
 import type { WidgetLabels } from "./labels";
 import { readSitePage, type SitePage, type SitePageContact } from "./site-page";
 import { pagePack } from "./page-labels";
-import { fill } from "./page-words";
+import { fill, intlLang } from "./page-words";
 import { attachPage, type PageControls, type PageHooks } from "./page-hooks";
 import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
 import { forgetSiteChats, siteChatKey } from "./site-chat";
@@ -1553,6 +1553,7 @@ function writeAgain(
   w: ReturnType<typeof pagePack>["page"]
 ): string | null {
   const at = new Date(until);
+  lang = intlLang(lang);
   try {
     const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(at);
     if (at.toDateString() === new Date().toDateString()) return fill(w.writeAgainAt, { time });

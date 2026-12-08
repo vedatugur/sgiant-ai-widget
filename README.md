@@ -568,7 +568,7 @@ centred column that opens with the business's cover, name, greeting,
 suggested questions, request buttons and contact links; the box at the
 bottom; a one-line foot with the privacy notice. It works on a phone and a
 desktop, in light and dark, in the page's language (Turkish, English,
-German, Russian and Simplified Chinese built in).
+German, Russian, Simplified Chinese and, since 3.10.0, French built in).
 
 ```js
 import { createSitePage, readSitePage } from "sgiant-ai-widget";
@@ -1118,6 +1118,21 @@ new tab, as the link on an applied card does; any other address (a
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
+
+## Upgrading to 3.11.0
+
+- **French.** A page whose answer says `language: "fr"` (listed as
+  `{ code: "fr", name: "Français", dir: "ltr" }`) is drawn in French
+  (`src/page-labels-fr.ts`: formal "vous", a narrow no-break space before
+  `! ? : ;`). Machine-drafted and not yet read by a person: have a French
+  speaker read it before a French page is shown to real guests. The window's
+  `siteUnavailable`, the page's `passFailed` and the booking request's
+  `alreadySent` are the server's own French, word for word. `pagePack`
+  reads `fr-FR`, `fr_FR` and `FR` as French.
+- **A language value reaches `Intl` safely**: `intlLang(value)` (in
+  `page-words`) is what every date, price, list and plural of the page now
+  formats with: `fr_FR` is `fr-FR`, and a value `Intl` refuses (`C`, `""`,
+  a number) is English instead of a throw.
 
 ## Upgrading to 3.10.0
 

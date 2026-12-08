@@ -21,7 +21,7 @@
 const FORM_STAY = "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37";
 const FORM_TRANSFER = "9a1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f40";
 
-/** The page's texts in the three languages the fixtures do not carry. */
+/** The page's texts in the languages the fixtures do not carry. */
 const PAGE_TEXT = {
   en: {
     title: "Örnek Koy Otel (Demo) — Assistant",
@@ -65,11 +65,29 @@ const PAGE_TEXT = {
     coverAlt: "海湾上方的一座白色石头酒店，前面是橄榄树",
     address: "Örnek Koy, Örnek İlçe, 土耳其",
   },
+  // French (3.10.0).
+  fr: {
+    title: "Örnek Koy Otel (démo) — Assistant",
+    description:
+      "Posez vos questions à l’assistant de l’Örnek Koy Otel sur les chambres, les prix et l’accès. Cet hôtel est un exemple ; il n’existe pas.",
+    greeting:
+      "Bonjour ! Bienvenue à l’Örnek Koy Otel. Écrivez-nous au sujet des chambres, de l’accès ou d’une demande de réservation.",
+    suggestions: [
+      "Quelles chambres proposez-vous ?",
+      "Comment venir depuis l’aéroport ?",
+      "Le petit-déjeuner est-il inclus ?",
+      "Acceptez-vous les animaux ?",
+    ],
+    forms: ["Demande de réservation", "Demande de transfert"],
+    coverAlt: "Un hôtel en pierre blanche au-dessus d’une baie, des oliviers devant",
+    address: "Örnek Koy, Örnek İlçe, Turquie",
+  },
 };
 
 const EXTRA_LANGUAGES = [
   { code: "ru", name: "Русский", dir: "ltr" },
   { code: "zh", name: "简体中文", dir: "ltr" },
+  { code: "fr", name: "Français", dir: "ltr" },
 ];
 
 /** What the assistant says, by page language. */
@@ -118,6 +136,15 @@ const REPLY = {
     daily: "您今天在这里的提问次数已用完。您可以明天再来，或直接与我们联系。",
     pass: "我们无法验证您的连接。请刷新页面后重试。",
   },
+  fr: {
+    plain:
+      "L’Örnek Koy Otel propose trois types de chambres :\n\n- **Chambre standard** : vue sur le jardin, pour deux\n- **Chambre vue mer** : avec balcon, pour deux\n- **Chambre familiale** : jusqu’à quatre personnes\n\nLe petit-déjeuner est inclus dans toutes les chambres. Donnez-moi vos dates et nous chercherons ensemble la bonne chambre.",
+    form: "Je peux transmettre votre demande à l’hôtel. Remplissez le formulaire ci-dessous ; l’hôtel vous répondra rapidement.",
+    busy: "Nous sommes très sollicités en ce moment. Veuillez réessayer dans un instant.",
+    daily: "Vous avez atteint la limite de questions pour aujourd’hui. Vous pourrez écrire de nouveau demain, ou nous contacter directement.",
+    // The server's own sentence (visitor_pass_required), word for word.
+    pass: "Nous n’avons pas pu vérifier votre connexion. Rechargez la page et réessayez.",
+  },
 };
 
 const LONG =
@@ -135,6 +162,7 @@ const BOOKING = {
   de: { name: "Buchungsanfrage", thanks: "Vielen Dank! Das Hotel bestätigt Verfügbarkeit und Preis und meldet sich bei Ihnen.", stay: "Anreise – Abreise", adults: "Erwachsene", children: "Kinder", children_ages: "Alter der Kinder", room_type: "Zimmertyp", any: "Egal", first_name: "Vorname", last_name: "Nachname", email: "E-Mail", phone: "Telefon", country: "Land", notes: "Ihre Nachricht", rooms: ["Standardzimmer", "Zimmer mit Meerblick", "Familienzimmer", "Gartensuite"], consent: "Ich bin einverstanden, dass Örnek Koy Otel meine Angaben verwendet, um auf diese Anfrage zu antworten und in seinem Reservierungssystem eine Reservierung für mich anzulegen." },
   ru: { name: "Запрос на бронирование", thanks: "Спасибо! Отель подтвердит наличие мест и цену и свяжется с вами.", stay: "Заезд – выезд", adults: "Взрослые", children: "Дети", children_ages: "Возраст детей", room_type: "Тип номера", any: "Не важно", first_name: "Имя", last_name: "Фамилия", email: "Эл. почта", phone: "Телефон", country: "Страна", notes: "Ваше сообщение", rooms: ["Стандартный номер", "Номер с видом на море", "Семейный номер", "Садовый люкс"], consent: "Я согласен(на), что Örnek Koy Otel может использовать мои данные, чтобы ответить на этот запрос и оформить для меня бронь в своей системе бронирования." },
   zh: { name: "预订请求", thanks: "谢谢！酒店将确认空房和价格并与您联系。", stay: "入住 – 退房", adults: "成人", children: "儿童", children_ages: "儿童年龄", room_type: "房型", any: "无偏好", first_name: "名", last_name: "姓", email: "电子邮箱", phone: "电话", country: "国家", notes: "备注", rooms: ["标准间", "海景房", "家庭房", "花园套房"], consent: "我同意 Örnek Koy Otel 使用我的信息回复此请求，并在其预订系统中为我登记预订。" },
+  fr: { name: "Demande de réservation", thanks: "Merci ! L’hôtel confirmera la disponibilité et le prix, puis vous répondra.", stay: "Arrivée – départ", adults: "Adultes", children: "Enfants", children_ages: "Âge des enfants", room_type: "Type de chambre", any: "Pas de préférence", first_name: "Prénom", last_name: "Nom", email: "E-mail", phone: "Téléphone", country: "Pays", notes: "Votre message", rooms: ["Chambre standard", "Chambre vue mer", "Chambre familiale", "Suite jardin"], consent: "J’accepte que l’Örnek Koy Otel utilise mes informations pour répondre à cette demande et enregistrer une réservation à mon nom dans son système de réservation." },
 };
 
 /** The hotel's room types: ids, the price a night, how many guests. */
@@ -201,14 +229,15 @@ const CONSENT = {
   de: "Ich bin damit einverstanden, dass das Örnek Koy Otel meine Angaben verwendet, um diese Anfrage zu beantworten.",
   ru: "Я согласен(на), что Örnek Koy Otel использует мои данные, чтобы ответить на эту заявку.",
   zh: "我同意 Örnek Koy Otel 使用我的信息来回复此请求。",
+  fr: "J’accepte que l’Örnek Koy Otel utilise mes informations pour répondre à cette demande.",
 };
 
 /** The submit's refusals, in the platform's own words (core/api
  *  lib/availability.ts SUBMIT_REFUSALS). */
 const REFUSALS = {
-  AVAILABILITY_NOT_SHOWN: { en: "Check availability for these dates first.", tr: "Önce bu tarihler için müsaitliğe bakın.", de: "Prüfen Sie zuerst die Verfügbarkeit für diese Daten.", ru: "Сначала проверьте наличие мест на эти даты.", zh: "请先查询这些日期的空房情况。" },
-  NOT_AVAILABLE_FOR_DATES: { en: "There are no rooms of this type for these dates. Try other dates or room types.", tr: "Bu tarihlerde bu tipte oda yok. Başka tarih ya da oda tipi deneyin.", de: "Für diese Daten gibt es keine Zimmer dieser Art. Versuchen Sie andere Daten oder Zimmertypen.", ru: "На эти даты нет номеров этого типа. Попробуйте другие даты или другой тип номера.", zh: "这些日期没有此类房间。请尝试其他日期或房型。" },
-  NO_LONGER_AVAILABLE: { en: "Since you checked, these dates are no longer available. Try other dates.", tr: "Baktığınızdan bu yana bu tarihler doldu. Başka tarih deneyin.", de: "Seit Ihrer Abfrage sind diese Daten nicht mehr verfügbar. Versuchen Sie andere Daten.", ru: "С момента вашей проверки эти даты стали недоступны. Попробуйте другие даты.", zh: "自您查询以来，这些日期已无空房。请尝试其他日期。" },
+  AVAILABILITY_NOT_SHOWN: { en: "Check availability for these dates first.", tr: "Önce bu tarihler için müsaitliğe bakın.", de: "Prüfen Sie zuerst die Verfügbarkeit für diese Daten.", ru: "Сначала проверьте наличие мест на эти даты.", zh: "请先查询这些日期的空房情况。", fr: "Vérifiez d’abord les disponibilités pour ces dates." },
+  NOT_AVAILABLE_FOR_DATES: { en: "There are no rooms of this type for these dates. Try other dates or room types.", tr: "Bu tarihlerde bu tipte oda yok. Başka tarih ya da oda tipi deneyin.", de: "Für diese Daten gibt es keine Zimmer dieser Art. Versuchen Sie andere Daten oder Zimmertypen.", ru: "На эти даты нет номеров этого типа. Попробуйте другие даты или другой тип номера.", zh: "这些日期没有此类房间。请尝试其他日期或房型。", fr: "Il n’y a pas de chambre de ce type pour ces dates. Essayez d’autres dates ou un autre type de chambre." },
+  NO_LONGER_AVAILABLE: { en: "Since you checked, these dates are no longer available. Try other dates.", tr: "Baktığınızdan bu yana bu tarihler doldu. Başka tarih deneyin.", de: "Seit Ihrer Abfrage sind diese Daten nicht mehr verfügbar. Versuchen Sie andere Daten.", ru: "С момента вашей проверки эти даты стали недоступны. Попробуйте другие даты.", zh: "自您查询以来，这些日期已无空房。请尝试其他日期。", fr: "Depuis votre recherche, ces dates ne sont plus disponibles. Essayez d’autres dates." },
 };
 
 /**
@@ -223,6 +252,7 @@ export const CANNED = {
   de: { available: "Gibt es ein Zimmer vom 12. bis 16. Juni für 2 Erwachsene und ein Kind (6)?", mixed: "Ist das Familienzimmer vom 12. bis 16. Juni frei?", pending: "Zimmer mit Preisen für den 12. bis 16. Juni?", cannot: "Können Sie den 12. bis 16. Juni jetzt prüfen?", full: "Sind Sie vom 24. bis 28. Juli ausgebucht?" },
   ru: { available: "Есть ли номер на 12–16 июня для 2 взрослых и ребёнка 6 лет?", mixed: "Свободен ли семейный номер 12–16 июня?", pending: "Номера с ценами на 12–16 июня?", cannot: "Можете проверить 12–16 июня прямо сейчас?", full: "У вас всё занято на 24–28 июля?" },
   zh: { available: "6月12日至16日，2位成人和1位6岁儿童，有房吗？", mixed: "6月12日至16日家庭房有空吗？", pending: "6月12日至16日的房间和价格？", cannot: "现在能查一下6月12日至16日吗？", full: "7月24日至28日都订满了吗？" },
+  fr: { available: "Avez-vous une chambre du 12 au 16 juin pour 2 adultes et un enfant de 6 ans ?", mixed: "La chambre familiale est-elle libre du 12 au 16 juin ?", pending: "Chambres avec prix pour le 12 au 16 juin ?", cannot: "Pouvez-vous vérifier le 12 au 16 juin maintenant ?", full: "Êtes-vous complet du 24 au 28 juillet ?" },
 };
 
 /**
@@ -235,6 +265,7 @@ export const CANNED_TWO = {
   de: "Können Sie beide Zeiträume prüfen, 12.–16. Juni und 24.–28. Juli?",
   ru: "Проверьте обе даты: 12–16 июня и 24–28 июля?",
   zh: "能同时查一下6月12日至16日和7月24日至28日吗？",
+  fr: "Pouvez-vous vérifier les deux, du 12 au 16 juin et du 24 au 28 juillet ?",
 };
 const LEAD_TWO = {
   tr: "İki tarihe de baktım: 12–16 Haziran'da yer var, 24–28 Temmuz'da boş oda yok.",
@@ -242,6 +273,7 @@ const LEAD_TWO = {
   de: "Ich habe beide Zeiträume geprüft: Vom 12. bis 16. Juni ist etwas frei, vom 24. bis 28. Juli nichts.",
   ru: "Я проверил обе даты: на 12–16 июня есть места, на 24–28 июля свободных номеров нет.",
   zh: "两个日期我都查了：6月12日至16日有空房，7月24日至28日没有空房。",
+  fr: "J’ai vérifié les deux : il y a de la place du 12 au 16 juin, et rien n’est libre du 24 au 28 juillet.",
 };
 
 /** What the assistant says before each card. */
@@ -251,14 +283,15 @@ const LEAD = {
   de: { available: "Ich habe den 12. bis 16. Juni geprüft. Das ist frei; die Preise gelten für den ganzen Aufenthalt.", mixed: "Ich habe den 12. bis 16. Juni geprüft. Das Familienzimmer ist an diesen Daten nicht verfügbar; die anderen sehen Sie unten.", pending: "Ich habe den 12. bis 16. Juni geprüft; die Preise des Hotels kommen gleich.", cannot: "Ich kann die Verfügbarkeit gerade nicht prüfen, aber Sie können dem Hotel eine Anfrage senden.", full: "Ich habe den 24. bis 28. Juli geprüft: An diesen Daten ist kein Zimmer frei." },
   ru: { available: "Я проверил 12–16 июня. Вот что свободно; цены указаны за всё проживание.", mixed: "Я проверил 12–16 июня. Семейного номера на эти даты нет; остальные ниже.", pending: "Я проверил 12–16 июня; цены отеля сейчас подойдут.", cannot: "Сейчас я не могу проверить наличие мест, но вы можете отправить отелю запрос.", full: "Я проверил 24–28 июля: на эти даты свободных номеров нет." },
   zh: { available: "我查询了6月12日至16日。以下是有空的房间，价格为整个住宿的总价。", mixed: "我查询了6月12日至16日。家庭房这些日期无房，其他房型见下方。", pending: "我查询了6月12日至16日，酒店的价格马上就到。", cannot: "目前无法查询空房，但您仍可以向酒店发送请求。", full: "我查询了7月24日至28日：这些日期没有空房。" },
+  fr: { available: "J’ai vérifié du 12 au 16 juin. Voici ce qui est libre ; les prix sont le total pour tout le séjour.", mixed: "J’ai vérifié du 12 au 16 juin. La chambre familiale n’est pas disponible à ces dates ; les autres sont ci-dessous.", pending: "J’ai vérifié du 12 au 16 juin ; les prix de l’hôtel arrivent.", cannot: "Je ne peux pas vérifier les disponibilités pour le moment, mais vous pouvez quand même envoyer une demande à l’hôtel.", full: "J’ai vérifié du 24 au 28 juillet : aucune chambre n’est libre à ces dates." },
 };
 
 const KIND_WORDS = {
-  full: /dolu|full|ausgebucht|занято|订满/i,
+  full: /dolu|full|ausgebucht|занято|订满|complet/i,
   mixed: /aile|family|famil|семейн|家庭/i,
-  pending: /fiyat|price|preis|цен|价格/i,
-  cannot: /şimdi|right now|jetzt|сейчас|现在/i,
-  available: /oda|room|zimmer|номер|房|müsait|available|frei/i,
+  pending: /fiyat|price|preis|цен|价格|prix/i,
+  cannot: /şimdi|right now|jetzt|сейчас|现在|maintenant/i,
+  available: /oda|room|zimmer|номер|房|müsait|available|frei|chambre|libre/i,
 };
 
 /** The stay every canned question asks about. */
@@ -345,6 +378,8 @@ export function alreadySent(seen, body) {
     de: "Sie haben diese Buchungsanfrage bereits gesendet. Das Hotel meldet sich bei Ihnen.",
     ru: "Вы уже отправили эту заявку на бронирование. Отель свяжется с вами.",
     zh: "您已发送过此预订请求，酒店会与您联系。",
+    // The server's French, word for word (3.10.0).
+    fr: "Vous avez déjà envoyé cette demande. L’hôtel reviendra vers vous.",
   };
   return { error: said.en, code: "ALREADY_SENT", message: said[body.language] ?? said.tr };
 }
@@ -500,7 +535,7 @@ export function createPageMock(o) {
       return stream(frames);
     }
     // Two checks in one turn (3.6.3): two cards, after the words.
-    const two = /iki tarih|both|beide|обе|同时/.test(q) && /\d/.test(q);
+    const two = /iki tarih|both|beide|обе|同时|les deux/.test(q) && /\d/.test(q);
     // A model's slip the window must survive (3.6.3, `bracket` in the
     // question): one closing bracket too many, arriving in a chunk of its own.
     const slip = /bracket|köşeli/.test(q);
@@ -528,7 +563,7 @@ export function createPageMock(o) {
       // paragraph of their own) and then at most one form, in one
       // `assistant_delta` (sgiant-platform ai-public-chat `cardDirectives`).
       let model = two ? LEAD_TWO[lang] : LEAD[lang][kind];
-      if (/tale[pb]|request|anfrage|заявк|请求/.test(q)) {
+      if (/tale[pb]|request|anfrage|заявк|请求|demande/.test(q)) {
         const prefill = { stay: { from: STAY.checkIn, to: STAY.checkOut }, adults: 2, children: 1, "children-ages": "6" };
         model = `${model}\n\n[[site-form:${JSON.stringify({ id: FORM_STAY, prefill })}]]\n\n[[availability:{"id":"model-made"}]]`;
       }
@@ -554,7 +589,7 @@ export function createPageMock(o) {
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }
-    const wantsForm = /talep|request|anfrage|заявк|请求|oda ayır|book|reserv|бронир|预订/.test(q);
+    const wantsForm = /talep|request|anfrage|заявк|请求|oda ayır|book|reserv|réserv|demande|бронир|预订/.test(q);
     let text = /long|uzun|ulaşım|get here/.test(q) ? LONG : wantsForm ? r.form : r.plain;
     if (wantsForm) {
       const prefill = { stay: { from: "2027-06-12", to: "2027-06-16" }, adults: 2, "room-type": "Deniz manzaralı oda" };

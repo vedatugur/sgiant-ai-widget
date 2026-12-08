@@ -97,7 +97,7 @@ const AUTOCOMPLETE: Readonly<Record<string, string>> = {
 export interface SiteForms {
   privacyUrl: string;
   /** One sentence per language the api sends: always Turkish and English,
-   *  and on a server that knows more (#725) de, ru, zh and any later one. */
+   *  and on a server that knows more (#725) de, ru, zh, fr and any later one. */
   consent: { tr: string; en: string } & Record<string, string>;
   forms: SiteFormDef[];
 }

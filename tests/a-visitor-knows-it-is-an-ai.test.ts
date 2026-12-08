@@ -48,6 +48,11 @@ const WORDS: Record<string, [string, string, string]> = {
     "商家可以查看",
     "隐私",
   ],
+  fr: [
+    "Vous échangez avec un assistant IA. Vos messages sont enregistrés, lus par {name} et transmis à un fournisseur d’IA à l’étranger pour produire les réponses.",
+    "lus par l’entreprise",
+    "Confidentialité",
+  ],
 };
 
 test("the notice's words in every language, with a form for a business with no name", () => {

@@ -29,7 +29,7 @@ import {
   readAges,
   todayIn,
 } from "./availability";
-import { fill, plural, type BookingWords } from "./page-words";
+import { fill, intlLang, plural, type BookingWords } from "./page-words";
 import {
   prefillFor,
   type SiteFormDef,
@@ -148,7 +148,7 @@ export function buildAges(o: {
       const id = `${o.id}-${i}`;
       const lab = n("label", "age-l");
       lab.htmlFor = id;
-      lab.textContent = fill(o.words.childAge, { n: new Intl.NumberFormat(o.lang).format(i + 1) });
+      lab.textContent = fill(o.words.childAge, { n: new Intl.NumberFormat(intlLang(o.lang)).format(i + 1) });
       const sel = n("select", "field age-s");
       sel.id = id;
       const empty = n("option");
@@ -218,11 +218,11 @@ export function countryNames(lang: string): string[] {
   if (hit) return hit;
   let names: string[] = [];
   try {
-    const dn = new Intl.DisplayNames([lang], { type: "region" });
+    const dn = new Intl.DisplayNames([intlLang(lang)], { type: "region" });
     names = REGIONS.split(" ")
       .map((c) => dn.of(c) ?? "")
       .filter((x, i, all) => x && x.length > 2 && all.indexOf(x) === i);
-    names.sort(new Intl.Collator(lang).compare);
+    names.sort(new Intl.Collator(intlLang(lang)).compare);
   } catch {
     names = [];
   }

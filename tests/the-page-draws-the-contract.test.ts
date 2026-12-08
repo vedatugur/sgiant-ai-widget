@@ -185,7 +185,7 @@ test("every language file is listed, complete, and keeps the tokens", () => {
     .filter((c): c is string => Boolean(c))
     .sort();
   assert.deepEqual(PAGE_LANGUAGE_PACKS.map((p) => p.code).sort(), files);
-  assert.deepEqual(files, ["de", "en", "ru", "tr", "zh"]);
+  assert.deepEqual(files, ["de", "en", "fr", "ru", "tr", "zh"]);
   const en = pagePack("en");
   const tokens = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
   for (const pack of PAGE_LANGUAGE_PACKS) {
@@ -208,6 +208,11 @@ test("every language file is listed, complete, and keeps the tokens", () => {
       readFileSync(join(src, `page-labels-${code}.ts`), "utf8"),
       /MACHINE-DRAFTED, NOT YET REVIEWED BY A NATIVE SPEAKER/
     );
+  // French (3.10.0): drafted by a model, read by no person yet.
+  assert.match(
+    readFileSync(join(src, "page-labels-fr.ts"), "utf8"),
+    /MACHINE-DRAFTED, NOT YET REVIEWED BY A PERSON \(2026-12-08\)/
+  );
   // The design's Turkish words.
   const tr = pagePack("tr").page;
   assert.equal(tr.oneMoment, "Bir saniye…");

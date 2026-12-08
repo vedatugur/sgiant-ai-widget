@@ -283,7 +283,7 @@ export interface OfferWords {
 
 /** One language of the page: its code, its page words, its window words. */
 export interface PageLanguagePack {
-  /** The code the page's answer uses: `tr`, `en`, `de`, `ru`, `zh`. */
+  /** The code the page's answer uses: `tr`, `en`, `de`, `ru`, `zh`, `fr`. */
   code: string;
   page: PageWords;
   window: VisitorWindowLabels;
@@ -311,6 +311,25 @@ export function visitorWords(all: WidgetLabels): VisitorWindowLabels {
 }
 
 /**
+ * A LANGUAGE VALUE REACHES INTL (3.10.0): the language as `Intl` takes it,
+ * from whatever a page, a host or a stored record says. `fr_FR` is read as
+ * `fr-FR`, `FR` as `fr`; a value `Intl` refuses (`C`, `""`, a number) is
+ * `fallback`, so a date, a number or a plural is written in English rather
+ * than a formatter throwing from inside a render. A list gives its first.
+ */
+export function intlLang(lang: unknown, fallback = "en"): string {
+  const raw = Array.isArray(lang) ? lang[0] : lang;
+  if (typeof raw !== "string") return fallback;
+  const tag = raw.trim().replace(/_/g, "-");
+  if (!tag) return fallback;
+  try {
+    return Intl.getCanonicalLocales(tag)[0] ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
  * A plural sentence for `n`, with `{n}` written the language's way and any
  * other token from `params`. The category the language's rules give, else
  * `other`.
@@ -323,9 +342,10 @@ export function plural(
 ): string {
   let cat: string = "other";
   let shown = String(n);
+  const tag = intlLang(lang);
   try {
-    cat = new Intl.PluralRules(lang).select(n);
-    shown = new Intl.NumberFormat(lang).format(n);
+    cat = new Intl.PluralRules(tag).select(n);
+    shown = new Intl.NumberFormat(tag).format(n);
   } catch {
     /* an odd code: the plain number and the other form */
   }

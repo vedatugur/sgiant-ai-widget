@@ -3,6 +3,7 @@ import { PAGE_PACK_TR } from "./page-labels-tr";
 import { PAGE_PACK_DE } from "./page-labels-de";
 import { PAGE_PACK_RU } from "./page-labels-ru";
 import { PAGE_PACK_ZH } from "./page-labels-zh";
+import { PAGE_PACK_FR } from "./page-labels-fr";
 import type { PageLanguagePack } from "./page-words";
 
 /**
@@ -11,7 +12,7 @@ import type { PageLanguagePack } from "./page-words";
  *
  * A page speaks the language its answer says it is in (`language`), which
  * may be any of the languages the platform offers: Turkish, English,
- * German, Russian and Simplified Chinese today. Each language is one file,
+ * German, Russian, Simplified Chinese and (3.10.0) French today. Each language is one file,
  * `page-labels-<code>.ts`, holding two things:
  *
  *  - `page`: the page's own words (its header, the new-conversation
@@ -34,6 +35,7 @@ export const PAGE_LANGUAGE_PACKS: readonly PageLanguagePack[] = [
   PAGE_PACK_DE,
   PAGE_PACK_RU,
   PAGE_PACK_ZH,
+  PAGE_PACK_FR,
 ];
 
 /**
