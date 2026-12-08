@@ -66,6 +66,7 @@ import type { PageContext } from "./host-actions";
 import { renderMarkdown } from "./markdown";
 import { createMessageChrome } from "./message-chrome";
 import { PREFIX } from "./prefix";
+import { keyboardUp } from "./keyboard";
 import { createUiRenderers } from "./ui-render";
 import { createDecisionCards } from "./decision-cards";
 import type { ProposalSummary } from "./proposal-summary";
@@ -4332,7 +4333,7 @@ export function createAiChatWidget(
       // padding that iOS still reports (see the -kb rules).
       panel.classList.toggle(
         `${PREFIX}-kb`,
-        vv.height < window.innerHeight - 80
+        keyboardUp(vv, 80)
       );
     };
     apply();

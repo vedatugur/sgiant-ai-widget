@@ -32,6 +32,7 @@ import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
 import { injectPageStyles } from "./page-styles";
 import { PREFIX } from "./prefix";
+import { keyboardUp } from "./keyboard";
 import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers } from "./availability";
@@ -1302,7 +1303,7 @@ function build(
     if (vv && !o.preview) {
       let was = false;
       const onVv = (): void => {
-        const kb = window.innerHeight - vv.height > 120;
+        const kb = keyboardUp(vv, 120);
         root.classList.toggle(`${PREFIX}-page-kb`, kb);
         if (kb) {
           root.style.height = `${vv.height}px`;

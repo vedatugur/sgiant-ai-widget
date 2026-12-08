@@ -287,6 +287,40 @@ test(
 );
 
 test(
+  "in a browser: a keyboard that shrinks innerHeight too (iOS Safari now) still holds the page",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([375, 812], { mobile: true });
+      await page.evaluate(`(() => {
+        const vv = new EventTarget();
+        vv.height = 812; vv.offsetTop = 0; vv.width = 375; vv.scale = 1;
+        Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+        window.__vv = vv;
+      })()`);
+      await mount(page);
+      await ask(page, "Soru");
+      const r = await page.evaluate<any>(`(async () => {
+        // What iOS 27 reports with its keyboard up: innerHeight follows the
+        // visual viewport, and the page is panned by the keyboard's height.
+        Object.defineProperty(window, "innerHeight", { value: 420, configurable: true });
+        __vv.height = 420; __vv.offsetTop = 300; __vv.dispatchEvent(new Event("resize"));
+        await new Promise((r) => setTimeout(r, 300));
+        const root = document.querySelector(".${P}-page");
+        const up = { kb: root.classList.contains("${P}-page-kb"), height: root.style.height, top: root.style.top };
+        // A pinch-zoom is not a keyboard.
+        delete window.innerHeight;
+        __vv.height = 406; __vv.scale = 2; __vv.offsetTop = 0; __vv.dispatchEvent(new Event("resize"));
+        await new Promise((r) => setTimeout(r, 100));
+        return { up, zoomKb: root.classList.contains("${P}-page-kb") };
+      })()`);
+      assert.deepEqual(r.up, { kb: true, height: "420px", top: "300px" }, JSON.stringify(r));
+      assert.equal(r.zoomKb, false, JSON.stringify(r));
+    }, BROWSER);
+  }
+);
+
+test(
   "in a browser: off is the closed view, and a preview never asks anything",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {

@@ -230,6 +230,12 @@ ${pg} .${P}-page-foot a{color:var(--pg-muted);text-decoration:underline;text-und
 /* A host's own button in the foot (3.7.0, footLinks): drawn as the links beside it. */
 ${pg} .${P}-page-foot-btn{appearance:none;margin:0;padding:0;border:0;background:none;font:inherit;color:var(--pg-muted);text-decoration:underline;text-underline-offset:2px;display:inline-flex;align-items:center;min-height:32px;cursor:pointer}
 ${pg}.${P}-page-kb .${P}-page-foot{display:none}
+/* 3.9.1: with the keyboard up a phone has under half its screen, and the
+   cover took all of it: the name, the greeting and the questions were
+   pushed out of sight. The cover waits for the keyboard to go. */
+${pg}.${P}-page-kb .${P}-page-cover{display:none}
+${pg}.${P}-page-kb .${P}-page-cover + .${P}-page-id{margin-top:0}
+${pg}.${P}-page-kb .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:6px}
 
 /* The page of a business whose assistant is off. */
 ${pg} .${P}-page-closed{flex:1 1 auto;overflow-y:auto;padding-block:32px;padding-inline:max(16px,calc((100% - 560px) / 2))}
