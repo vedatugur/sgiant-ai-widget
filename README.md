@@ -1049,6 +1049,17 @@ A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
 
+## Upgrading to 3.9.1
+
+- **The phone's keyboard holds the page again on current iOS.** Safari now
+  shrinks `window.innerHeight` with the keyboard, so the page was no longer
+  held to the part of the screen the keyboard leaves: it was panned up and
+  its header left the screen. The keyboard is now told from the layout
+  viewport. The bubble's full-screen sheet uses the same check.
+- With the keyboard up an assistant page hides its cover, so the name, the
+  greeting and the questions keep the room that is left.
+- Nothing to change in a host.
+
 ## Upgrading to 3.9.0
 
 - **A page's suggested questions stay.** After the visitor's first question
