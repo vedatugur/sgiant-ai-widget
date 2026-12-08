@@ -1049,6 +1049,17 @@ A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed
 card is phrased and applied as the live one was.
 
+## Upgrading to 3.9.0
+
+- **A page's suggested questions stay.** After the visitor's first question
+  the row moves to just above the question box as one line that scrolls
+  sideways, and returns under the greeting on "New conversation". A question
+  already asked carries a check mark and `aria-pressed="true"` and can be
+  asked again. While a reply is coming the chips are disabled, like Send.
+  The app windows (`createChat`, `createSiteChat`) are unchanged: their
+  suggestions still leave after the first message.
+- Nothing to change in a host: `createSitePage` turns this on by itself.
+
 ## Upgrading to 3.8.0
 
 From 3.7.0. Nothing is removed and nothing a host does today changes; a
