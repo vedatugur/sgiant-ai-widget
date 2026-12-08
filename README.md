@@ -1121,6 +1121,11 @@ card is phrased and applied as the live one was.
 
 ## Upgrading to 3.11.0
 
+Everything below is drawn in both looks: glass (the default since 3.10.0)
+and `look: "plain"`. Nothing to change in a host that draws no page of its
+own; a page app that draws the opening view on its server reads the last
+three points.
+
 - **French.** A page whose answer says `language: "fr"` (listed as
   `{ code: "fr", name: "Français", dir: "ltr" }`) is drawn in French
   (`src/page-labels-fr.ts`: formal "vous", a narrow no-break space before
@@ -1213,6 +1218,38 @@ card is phrased and applied as the live one was.
   `page-words`) is what every date, price, list and plural of the page now
   formats with: `fr_FR` is `fr-FR`, and a value `Intl` refuses (`C`, `""`,
   a number) is English instead of a throw.
+
+- **In glass.** The WeChat panel is one of the ways to reach: the
+  questions' glass tint, and its Copy button the box's, pressed like the
+  rest (a dim instead of a press with less motion). The file field and the
+  e-mail-or-phone sentence sit in the form's card, which is solid in both
+  looks. Every word, ring and edge of the new parts clears WCAG's floor
+  (4.5:1 words, 3:1 rings) for any accent, computed with the formula in
+  `tests/the-page-glass.test.ts` and measured on the drawn page at 320 and
+  390 px, light and dark, glass and plain; every target is at least 44 px;
+  nothing scrolls sideways at 320 px.
+- **The file picker is drawn on the page's background** (it was
+  `--pg-raised`): "Add a file" is in the ink, which is chosen against the
+  page's background, and on the raised grey some accents fell to 4.2:1.
+- **The phone's keyboard keeps a form's field in sight.** Focusing an
+  e-mail or phone field of a form in the conversation no longer scrolls the
+  conversation to its last line when the keyboard comes up: the field is
+  brought into what the keyboard leaves, under the bar and above the box.
+  The question box itself behaves as in 3.9.1.
+- **The plain sheet changed, on purpose**: its root font is
+  `var(--pg-font-body, <the same system stack>)`, a file input is left out
+  of the 44 px text-box rule, and rules were added for the WeChat panel and
+  the file field. A 3.10.0 plain page draws exactly as before; the test
+  that holds the sheet's hash moved with it.
+- **A server-drawn page** (`pageGlassShellCss`): Telegram is a link, so the
+  `contact` selector already covers it. WeChat has no link: if your server
+  page draws its button, give it the `contact` selector too; its panel opens
+  only once the window has taken the page over.
+- **Typefaces on a server-drawn page**: preload only
+  `typefacePreloads(id, base, language)` and inline `typefaceCss(id, base)`;
+  serve the files from your own `fonts/` folder (`allTypefaceFiles()`).
+  Nothing is fetched from a font service.
+- No new export for the glass.
 
 ## Upgrading to 3.10.0
 

@@ -1482,7 +1482,18 @@ function build(
           root.style.top = "";
         }
         controls?.relayout();
-        if (kb !== was) controls?.scrollDown();
+        // A field of a form in the conversation (an e-mail, a phone) is
+        // what the keyboard came up for: it is brought into what is left,
+        // not scrolled away to the last line (3.11.0).
+        const typing = root.ownerDocument.activeElement;
+        const inForm =
+          typing instanceof HTMLElement &&
+          typing !== (controls as PageControls | null)?.input &&
+          !!typing.closest(`.${PREFIX}-log`);
+        if (kb !== was) {
+          if (kb && inForm) typing.scrollIntoView({ block: "nearest" });
+          else controls?.scrollDown();
+        }
         was = kb;
       };
       vv.addEventListener("resize", onVv);

@@ -6,7 +6,8 @@ import { contrastRatio, mixSrgb, relativeLuminance } from "./contrast";
  * (`createSitePage` with no `look`, or any value but `"plain"`). The plain
  * look (`look: "plain"`) is not touched: every rule here is scoped to one
  * root class, `-page-glass`, and lives in its own stylesheet, injected only
- * for a glass page; the plain sheet is byte for byte what it was.
+ * for a glass page; no glass rule is in the plain sheet (its own new parts
+ * in 3.11.0, the WeChat panel and the file field, are plain rules).
  *
  * WHAT IT IS. A calm ambient backdrop drawn from the business's own accent
  * (two very soft washes on the root, which never scrolls), a frosted top bar
@@ -254,6 +255,12 @@ const NO_FROST = "@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdro
  *  5. The cover on a wide screen; the questions, the request chips, the ways
  *     to reach and the box in a light tint. No blur: what is behind them is
  *     the still backdrop. Presses scale; hover lifts only under a mouse.
+ *     The WeChat panel (3.11.0) is one of the ways to reach: the chip's
+ *     tint, and its Copy button the box's, pressed like the rest. Its words
+ *     are the text, the muted words and (once copied) the page's ok ink;
+ *     the test computes each on those two tints over the most tinted wash.
+ *     The ink is not chosen against them (no ink is drawn on Copy; its ring
+ *     needs 3:1 and clears it).
  *  6. Send: a press, and a fade into and out of its busy state.
  *  7. Messages rise as they arrive: once, when the line is added (a stream
  *     only grows it, the animation never restarts mid-answer). Those drawn
@@ -312,6 +319,9 @@ export function pageGlassCss(): string {
       `${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{border-color:var(--pg-ink)}` +
       `${chat} .${P}-suggestion:not(:disabled):hover,${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{transform:translateY(-1px)}` +
       `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active{transform:scale(.97)}}`,
+    `${G} .${P}-page-wechat{${CHIP}}`,
+    `${G} .${P}-page-wechat-copy{background:var(--pg-glass-field);border-color:var(--pg-glass-edge);transition:transform 120ms ${enter}}`,
+    `${G} .${P}-page-wechat-copy:active{transform:scale(.97)}`,
     `${chat} .${P}-input{${BOX}}`,
     `${chat} .${P}-input::placeholder{color:var(--pg-muted)}`,
     `${chat} .${P}-input:focus{border-color:var(--pg-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pg-ink) 16%,transparent),var(--pg-glass-shadow)}`,
@@ -353,8 +363,8 @@ export function pageGlassCss(): string {
       `${G} .${P}-page-brand{transition:opacity 120ms ${enter}}` +
       `${G} .${P}-page-menu{transition:opacity 120ms ${enter}}` +
       `@starting-style{${G} .${P}-page-menu{opacity:0;transform:none}}` +
-      `${chat} .${P}-suggestion,${G} .${P}-page-chip,${G} .${P}-page-link,${chat} .${P}-form-row .${P}-send{transition:opacity 120ms ${enter}}` +
-      `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active,${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:none;opacity:.85}}`,
+      `${chat} .${P}-suggestion,${G} .${P}-page-chip,${G} .${P}-page-link,${G} .${P}-page-wechat-copy,${chat} .${P}-form-row .${P}-send{transition:opacity 120ms ${enter}}` +
+      `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active,${G} .${P}-page-wechat-copy:active,${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:none;opacity:.85}}`,
     `@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion: reduce){` +
       `${chat} .${P}-suggestion:not(:disabled):hover,${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{transform:none}` +
       `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active{transform:none;opacity:.85}}`,

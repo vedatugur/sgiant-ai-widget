@@ -13,7 +13,9 @@ import {
   glassInk,
   pageGlassCss,
   pageGlassShellCss,
+  washWorst,
 } from "../dist/page-glass.js";
+import { accentInk, contrastRatio, mixSrgb } from "../dist/contrast.js";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
 
 /**
@@ -73,12 +75,17 @@ const REDUCE = "@media (prefers-reduced-motion: reduce)";
 
 test("the plain look is untouched: its sheet has no glass, and no glass rule reaches a plain page", () => {
   const plain = pageCss();
-  // Byte for byte the sheet 3.9.1 shipped (55233 characters): a change to
+  // Byte for byte the sheet 3.11.0 ships (58914 characters): a change to
   // the plain page is a change to every `look: "plain"` page, made on
-  // purpose, with this hash moved in the same commit.
+  // purpose, with this hash moved in the same commit. Moved for 3.11.0
+  // (from 247f9244…, 3.9.1's 55233 characters): the root's font is
+  // `var(--pg-font-body, <the same system stack>)` (the typefaces), a file
+  // input is left out of the 44px text-box rule, and rules were ADDED for
+  // the WeChat panel, its keyframes (and their reduced variant) and the
+  // file field. Nothing a 3.10.0 plain page drew changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "247f9244da4a4b70c0f0910022852bc78f537105126d012b6dbc3d1cefa3b97b"
+    "46bbf687a622ea894780f9bc84c1b0a280371dbfeb7146c388eca3deb87e7d1c"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -692,5 +699,431 @@ test(
       const keyframes = glass.match(/-page-after \.sgiant-aiw-suggestion\{animation:sgiant-aiw-gl-(\w+)/);
       assert.equal(keyframes?.[1], "fade");
     }, BROWSER);
+  }
+);
+
+/* ─── 3.11.0: what the branch added, under glass and plain ────────────── */
+
+/**
+ * The WeChat panel and its Copy button, Telegram's link, the form's
+ * e-mail-or-phone sentence and its FILE field, under glass and under
+ * `look: "plain"`: their surfaces, words, rings, targets and motion.
+ */
+
+/** The page's own ok ink and error ink, as the page sheet declares them. */
+const OK_INK = { light: "#17703a", dark: "#7ad7a0" } as const;
+
+test("3.11.0 glass: the WeChat panel is a way to reach (the chip's tint), its Copy button the box's; both scoped and pressed like the rest", () => {
+  const panel = all.find((r) => r.sel === `${G} .${P}-page-wechat`);
+  assert.ok(panel, "the panel has a glass rule");
+  assert.match(panel!.body, /background:var\(--pg-glass-chip\)/);
+  assert.match(panel!.body, /border-color:var\(--pg-glass-edge\)/);
+  const copy = all.find((r) => r.sel === `${G} .${P}-page-wechat-copy`);
+  assert.ok(copy);
+  assert.match(copy!.body, /background:var\(--pg-glass-field\)/);
+  assert.match(copy!.body, /transition:transform 120ms/);
+  assert.ok(all.some((r) => !r.at && r.sel === `${G} .${P}-page-wechat-copy:active` && /transform:scale\(\.97\)/.test(r.body)));
+  // With less motion it dims instead.
+  assert.ok(all.some((r) => r.at === REDUCE && r.sel.includes(`${G} .${P}-page-wechat-copy:active`) && /transform:none/.test(r.body) && /opacity/.test(r.body)));
+  // The page sheet's own tokens are the ones computed with below.
+  const plain = pageCss();
+  assert.match(plain, new RegExp(`--pg-ok-ink:${OK_INK.light}`));
+  assert.match(plain, new RegExp(`-page-dark\\{[^}]*--pg-ok-ink:${OK_INK.dark}`));
+  // The file picker sits on the page's own background (the ink is chosen
+  // against it), not on --pg-raised.
+  assert.match(plain, /-file-pick\{border-color:var\(--pg-border\);background:var\(--pg-bg\)\}/);
+  // The plain sheet's new motion: its keyframes have a reduced variant.
+  const page = rules(plain);
+  for (const name of ["sgiant-aiw-wechat-in"]) {
+    assert.ok(page.some((r) => !r.at && r.sel === `@keyframes ${name}`));
+    const reduced = page.find((r) => r.at === REDUCE && r.sel === `@keyframes ${name}`);
+    assert.ok(reduced && !/transform/.test(reduced.body) && /opacity/.test(reduced.body), name);
+  }
+  // The new rules (the panel, Copy, the file field) move by transform and
+  // opacity only, never "all", never ease-in.
+  for (const r of page.filter((x) => /wechat|file-/.test(x.sel) && !x.sel.startsWith("@keyframes"))) {
+    for (const m of r.body.matchAll(/transition:([^;]+)/g))
+      for (const part of m[1]!.replace(/(cubic-bezier|var)\([^)]*\)/g, "x").split(","))
+        assert.ok(["transform", "opacity", "none"].includes(part.trim().split(/\s+/)[0]!), `${r.sel}: ${part}`);
+    assert.doesNotMatch(r.body, /ease-in\b|transition:\s*all/, r.sel);
+  }
+});
+
+test("3.11.0 contrast, by the WCAG formula, for any accent: the WeChat panel and Copy, and the file field, glass and plain", () => {
+  const fails: string[] = [];
+  const need = (label: string, fg: string | null, bg: string | null, floor: number) => {
+    const r = fg && bg ? contrastRatio(fg, bg) : null;
+    if (r === null || r < floor) fails.push(`${label}: ${r?.toFixed(2)} < ${floor}`);
+  };
+  for (const accent of accents())
+    for (const k of ["light", "dark"] as const) {
+      const T = GLASS_TOKENS[k];
+      const wash = washWorst(accent, k);
+      const ink = glassInk(accent, k);
+      const muted = mixSrgb(T.muted, T.text, GLASS.muted);
+      // GLASS. The panel: the chip's tint over the most tinted wash.
+      const panel = mixSrgb(T.raised, wash!, GLASS.chip[k]);
+      // Copy: the box's tint over the panel.
+      const copy = mixSrgb(T.bg, panel!, GLASS.field[k]);
+      const at = `${accent} ${k} glass`;
+      need(`${at}: the ID line on the panel`, T.text, panel, 4.5);
+      need(`${at}: "how" (muted) on the panel`, muted, panel, 4.5);
+      need(`${at}: Copy's words on Copy`, T.text, copy, 4.5);
+      need(`${at}: "Copied" (ok ink) on Copy`, OK_INK[k], copy, 4.5);
+      need(`${at}: Copy's ring (ink) on the panel`, ink, panel, 3);
+      need(`${at}: the WeChat button's ring (ink) on the wash`, ink, wash, 3);
+      // The file field sits in the form's card, opaque in both looks: the
+      // picker on the page's background, a file's row on --pg-raised.
+      need(`${at}: "Add a file" (ink) on the picker`, ink, T.bg, 4.5);
+      need(`${at}: a file's size, state, Remove (muted) on its row`, muted, T.raised, 4.5);
+      need(`${at}: "Attached" (ok ink) on its row`, OK_INK[k], T.raised, 4.5);
+      // PLAIN. Its ink is chosen against the page's background.
+      const plainInk = accentInk(accent, T.bg);
+      const ap = `${accent} ${k} plain`;
+      need(`${ap}: "Add a file" (ink) on the picker`, plainInk, T.bg, 4.5);
+      need(`${ap}: the picker's ring and edge (ink)`, plainInk, T.bg, 3);
+      need(`${ap}: muted words on a file's row`, T.muted, T.raised, 4.5);
+      need(`${ap}: "Attached" on a file's row`, OK_INK[k], T.raised, 4.5);
+      need(`${ap}: "how" on the panel`, T.muted, T.raised, 4.5);
+      need(`${ap}: "Copied" on Copy`, OK_INK[k], T.bg, 4.5);
+      need(`${ap}: the panel's links' ring (ink) on the panel`, plainInk, T.raised, 3);
+    }
+  assert.deepEqual(fails, []);
+});
+
+/* In a browser, against a local stand-in of the api (127.0.0.1): the
+   contact block with Telegram and WeChat, and a form with e-mail-or-phone
+   and a FILE field. Invented business, invented visitor. */
+
+const FILE_FORM_ID = "7d1c2b3a-4e5f-4a6b-9c8d-0e1f2a3b4c5d";
+const FILE_FORMS = {
+  privacyUrl: "https://ornek-koy-otel.pages.example/gizlilik",
+  language: "tr",
+  consent: { tr: "Bilgilerimin bu talebe dönmek için kullanılmasını kabul ediyorum.", en: "I agree that my details may be used to reply to this request." },
+  forms: [
+    {
+      id: FILE_FORM_ID,
+      name: "Belge gönder",
+      thanks: null,
+      contactRule: "email_or_phone",
+      fields: [
+        { id: "ad", type: "text", label: "Adınız", required: true },
+        { id: "eposta", type: "email", label: "E-posta", required: false, role: "email" },
+        { id: "telefon", type: "phone", label: "Telefon", required: false, role: "phone" },
+        { id: "belge", type: "file", label: "Belge", help: "PDF ya da PNG", required: true, accept: ["pdf", "png"], maxFiles: 3, maxSizeMb: 10 },
+      ],
+      consent: {
+        tr: "Bilgilerimin Örnek Koy Otel tarafından bu talebe dönmek için kullanılmasını kabul ediyorum. Eklediğim dosyalar 30 gün saklanır ve sonra silinir.",
+        en: "I agree that Örnek Koy Otel may use my details to reply to this request. The files I attach are kept for 30 days and then deleted.",
+      },
+      files: { retentionDays: 30 },
+    },
+  ],
+};
+const QR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="#fff"/><rect x="20" y="20" width="40" height="40"/><rect x="100" y="20" width="40" height="40"/><rect x="20" y="100" width="40" height="40"/></svg>';
+
+async function fileStandIn() {
+  const { createServer } = await import("node:http");
+  const submits: unknown[] = [];
+  const server = createServer(async (req, res) => {
+    res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-methods", "GET,HEAD,PUT,POST,DELETE");
+    if (req.headers["access-control-request-headers"]) res.setHeader("access-control-allow-headers", String(req.headers["access-control-request-headers"]));
+    if (req.method === "OPTIONS") {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const path = new URL(req.url ?? "/", "http://stand-in").pathname;
+    const send = (s: number, b: unknown) => {
+      res.writeHead(s, { "content-type": "application/json" });
+      res.end(JSON.stringify(b));
+    };
+    if (path === "/qr.svg") {
+      res.writeHead(200, { "content-type": "image/svg+xml" });
+      res.end(QR_SVG);
+      return;
+    }
+    if (path === "/public/ai/visitor-pass/challenge")
+      return send(200, { challenge: "c1", salt: "s", difficulty: 8, expiresAt: new Date(Date.now() + 3e5).toISOString(), sig: "x" });
+    if (path === "/public/ai/visitor-pass") return send(200, { pass: "pass-1", expiresAt: new Date(Date.now() + 1.8e6).toISOString() });
+    if (path === "/public/ai/chat") {
+      res.writeHead(200, { "content-type": "application/x-ndjson" });
+      const frames = [
+        { type: "thread", threadId: "11111111-2222-4333-8444-555555555555" },
+        { type: "text", d: "Belgenizi buradan gönderebilirsiniz." },
+        { type: "assistant_delta", text: `\n\n[[site-form:${JSON.stringify({ id: FILE_FORM_ID, prefill: {} })}]]` },
+        { type: "done" },
+      ];
+      res.end(frames.map((f) => JSON.stringify(f) + "\n").join(""));
+      return;
+    }
+    if (path === "/public/ai/site-forms") return send(200, FILE_FORMS);
+    if (path === "/public/ai/site-forms/files/slot") {
+      const id = crypto.randomUUID();
+      return send(201, { fileId: id, uploadUrl: `/public/ai/site-forms/files/${id}`, uploadToken: "tok", expiresAt: new Date(Date.now() + 1.8e6).toISOString(), maxBytes: 10 * 1024 * 1024, accept: ["pdf", "png"], types: ["application/pdf", "image/png"] });
+    }
+    const m = /^\/public\/ai\/site-forms\/files\/(.+)$/.exec(path);
+    if (m) {
+      if (req.method === "DELETE") return send(200, { deleted: true });
+      return send(201, { handle: m[1], name: "x", kind: "pdf", bytes: 1 });
+    }
+    if (path === "/public/ai/site-forms/submit") {
+      submits.push(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      return send(201, { ok: true, id: "0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a00", thanks: null });
+    }
+    send(404, {});
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as { port: number };
+  return { base: `http://127.0.0.1:${port}`, submits, close: () => new Promise<void>((r) => server.close(() => r())) };
+}
+
+const mountContacts = (page: Page, api: string, look: string | null, accent: string) =>
+  page.evaluate(`(() => {
+    const w = window;
+    w.__events = [];
+    const v1 = ${V1};
+    const page = { ...v1, scheme: "auto", color: ${JSON.stringify(accent)}, contact: { ...v1.contact, telegram: "https://t.me/ornekkoyotel", wechat: "ornek_koy_otel", wechatQr: ${JSON.stringify(api)} + "/qr.svg" } };
+    const box = document.createElement("div");
+    box.style.cssText = "height:100vh";
+    document.body.style.margin = "0";
+    document.body.append(box);
+    w.__page = SgiantAiWidgetPage.createSitePage({ container: box, apiBase: ${JSON.stringify(api)}, page, onEvent: (e) => w.__events.push(e), ${"${LOOK}"} });
+    return true;
+  })()`.replace("${LOOK}", look ? `look: ${JSON.stringify(look)}` : ""));
+
+/** The drawn colours, composited over what is behind (glass is see-through),
+ *  and the WCAG ratio; targets under 44px; sideways overflow. */
+const DRAWN = `(() => {
+  const P = "${P}";
+  const parse = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (m) { const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] === undefined ? 1 : p[3]]; } const s = c.match(/srgb ([\\d.]+) ([\\d.]+) ([\\d.]+)(?: \\/ ([\\d.]+))?/); return s ? [s[1] * 255, s[2] * 255, s[3] * 255, s[4] === undefined ? 1 : +s[4]] : null; };
+  const over = (t, b) => [t[0] * t[3] + b[0] * (1 - t[3]), t[1] * t[3] + b[1] * (1 - t[3]), t[2] * t[3] + b[2] * (1 - t[3]), 1];
+  const behind = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { st.push(c); if (c[3] >= 1) break; } } let acc = st.length && st[st.length - 1][3] >= 1 ? st.pop() : [255, 255, 255, 1]; while (st.length) acc = over(st.pop(), acc); return acc; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const seen = (e) => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+  const words = {};
+  for (const [what, sel] of [
+    ["wechat line", "-page-wechat-line"], ["wechat how", "-page-wechat-how"], ["wechat copy", "-page-wechat-copy"],
+    ["telegram", "-page-link[href^='https://t.me']"], ["wechat button", "button.sgiant-aiw-page-link"],
+    ["file button", "-file-btn"], ["file name", "-file-name"], ["file size", "-file-size"], ["file state", "-file-done .sgiant-aiw-file-state"], ["file remove", "-file-remove"],
+    ["rule", "-site-form-rule"],
+  ]) {
+    const e = [...document.querySelectorAll(sel.startsWith("button") ? sel : "." + P + sel)].find(seen);
+    if (!e) continue;
+    const bg = behind(e);
+    words[what] = +ratio(over(parse(getComputedStyle(e).color), bg), bg).toFixed(2);
+  }
+  const small = [...document.querySelectorAll("." + P + "-page-link, ." + P + "-page-wechat-copy, ." + P + "-file-btn, ." + P + "-file-remove")].filter(seen)
+    .map((e) => { const r = e.getBoundingClientRect(); return [e.className, Math.round(r.width), Math.round(r.height)]; })
+    .filter((x) => x[1] < 44 || x[2] < 44);
+  const root = document.querySelector("." + P + "-page");
+  return { words, small, sideways: Math.max(document.documentElement.scrollWidth - innerWidth, root.scrollWidth - root.clientWidth) };
+})()`;
+
+for (const [look, scheme] of [["glass", "light"], ["glass", "dark"], [null, "dark"], ["plain", "light"], ["plain", "dark"]] as const)
+  test(
+    `in a browser, 3.11.0 ${look ?? "default (glass)"} ${scheme}: Telegram, the WeChat panel and a file field read, take a thumb, fit 320 px and ring their focus`,
+    { skip: SKIP_WITHOUT_CHROME },
+    async () => {
+      const api = await fileStandIn();
+      try {
+        await withBrowser(async (page) => {
+          for (const width of [320, 390]) {
+            for (const accent of ["#e11d48", "#f6c36b"]) {
+              await page.open([width, 760], { mobile: true });
+              await page.scheme(scheme);
+              await mountContacts(page, api.base, look, accent);
+              await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+              const glassy = await page.evaluate<boolean>(`document.querySelector(".${P}-page").classList.contains("${P}-page-glass")`);
+              assert.equal(glassy, look !== "plain");
+              // WeChat: open its panel, let the QR load and the entrance end.
+              await page.evaluate(`(() => { document.querySelector("button.${P}-page-link").click(); document.querySelector(".${P}-page-wechat").scrollIntoView({ block: "center" }); })()`);
+              assert.ok(await until(page, `(() => { const i = document.querySelector(".${P}-page-wechat-qr"); return !!i && i.complete && i.naturalWidth > 0; })()`));
+              await page.evaluate(`document.getAnimations().forEach((a) => a.finish())`);
+              const c = await page.evaluate<{ words: Record<string, number>; small: unknown[]; sideways: number }>(DRAWN);
+              for (const k of ["wechat line", "wechat how", "wechat copy", "telegram", "wechat button"]) {
+                assert.ok(c.words[k] !== undefined, `${k} drawn`);
+                assert.ok(c.words[k]! >= 4.5, `${k}: ${c.words[k]} (${accent} ${width})`);
+              }
+              assert.deepEqual(c.small, [], "every target a thumb high and wide");
+              assert.equal(c.sideways, 0, "nothing sideways");
+              // On glass the panel and Copy are see-through tints; on plain, solid.
+              const bgs = await page.evaluate<string[]>(`[".${P}-page-wechat", ".${P}-page-wechat-copy"].map((s) => getComputedStyle(document.querySelector(s)).backgroundColor)`);
+              for (const b of bgs) assert.equal(/(rgba\(.*, 0\.\d+\)|\/ 0\.\d+\))$/.test(b), glassy, b);
+              // The Copy button's ring, by keyboard. (The panel follows the
+              // whole row of links, so Copy comes after the last link.)
+              await page.evaluate(`[...document.querySelectorAll(".${P}-page-contact .${P}-page-links .${P}-page-link")].at(-1).focus()`);
+              await page.press("Tab");
+              const ring = await page.evaluate<string[]>(`(() => { const a = document.activeElement; const s = getComputedStyle(a); return [a.className, s.outlineStyle, s.outlineWidth]; })()`);
+              assert.deepEqual(ring, [`${P}-page-wechat-copy`, "solid", "2px"]);
+
+              // The form: e-mail or phone, and a file field.
+              await page.evaluate(`(() => { const b = document.querySelector(".${P}-input"); b.value = "Belge göndermek istiyorum"; b.closest("form").requestSubmit(); })()`);
+              assert.ok(await until(page, `!!document.querySelector(".${P}-file-field")`), "the form opened");
+              await page.evaluate(`(() => {
+                const dt = new DataTransfer();
+                dt.items.add(new File([new Uint8Array(180000)], "taranmis-belge-ornek.pdf", { type: "application/pdf" }));
+                const i = document.querySelector(".${P}-file-field input[type=file]");
+                i.files = dt.files;
+                i.dispatchEvent(new Event("change", { bubbles: true }));
+              })()`);
+              assert.ok(await until(page, `!!document.querySelector(".${P}-file-done")`), "attached");
+              await page.evaluate(`document.getAnimations().forEach((a) => a.finish())`);
+              const f = await page.evaluate<{ words: Record<string, number>; small: unknown[]; sideways: number }>(DRAWN);
+              for (const k of ["file button", "file name", "file size", "file state", "file remove", "rule"]) {
+                assert.ok(f.words[k] !== undefined, `${k} drawn`);
+                assert.ok(f.words[k]! >= 4.5, `${k}: ${f.words[k]} (${accent} ${width})`);
+              }
+              assert.deepEqual(f.small, []);
+              assert.equal(f.sideways, 0);
+              // The picker's ring: the real input has the focus, its button the ring.
+              await page.evaluate(`document.querySelector(".${P}-site-form input[type=tel], .${P}-site-form input[inputmode=tel]").focus()`);
+              let r: string[] = [];
+              for (let i = 0; i < 4 && r[0] !== "file-input"; i++) {
+                await page.press("Tab");
+                r = await page.evaluate<string[]>(`(() => { const a = document.activeElement; const shown = a.classList.contains("${P}-file-input") ? a.nextElementSibling : a; const s = getComputedStyle(shown); return [a.className.replace("${P}-", ""), s.outlineStyle, s.outlineWidth]; })()`);
+              }
+              assert.deepEqual(r, ["file-input", "solid", "2px"], "the file button rings its input's focus");
+            }
+          }
+        }, BROWSER);
+      } finally {
+        await api.close();
+      }
+    }
+  );
+
+test(
+  "in a browser, 3.11.0 glass with less motion: the WeChat panel and a file's row arrive without moving",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    const api = await fileStandIn();
+    try {
+      await withBrowser(async (page) => {
+        await page.open([390, 760], { mobile: true });
+        await page.motion(true);
+        await mountContacts(page, api.base, null, "#1f6f5c");
+        await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+        const moving = `document.getAnimations().filter((a) => a.playState === "running" && a.effect.getKeyframes().some((k) => k.transform && k.transform !== "none")).map((a) => a.animationName)`;
+        await page.evaluate(`document.querySelector("button.${P}-page-link").click()`);
+        assert.deepEqual(await page.evaluate(moving), []);
+        assert.ok(await page.evaluate(`document.querySelector(".${P}-page-wechat").getAnimations().length === 1`), "the panel still fades in");
+        await page.evaluate(`(() => { const b = document.querySelector(".${P}-input"); b.value = "Belge"; b.closest("form").requestSubmit(); })()`);
+        assert.ok(await until(page, `!!document.querySelector(".${P}-file-field")`));
+        await page.evaluate(`(() => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(1000)], "ornek.pdf", { type: "application/pdf" })); const i = document.querySelector(".${P}-file-field input[type=file]"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+        assert.ok(await until(page, `!!document.querySelector(".${P}-file-item")`));
+        assert.deepEqual(await page.evaluate(moving), []);
+        // The progress bar does not glide.
+        assert.equal(await page.evaluate(`getComputedStyle(document.querySelector(".${P}-file-bar > i")).transitionDuration`), "0s");
+      }, BROWSER);
+    } finally {
+      await api.close();
+    }
+  }
+);
+
+test(
+  "in a browser, 3.11.0 glass: with the phone's keyboard up, a form field being typed in stays inside what is left, and the bar clear of it",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    const api = await fileStandIn();
+    try {
+      await withBrowser(async (page) => {
+        await page.open([375, 812], { mobile: true });
+        await page.evaluate(`(() => {
+          const vv = new EventTarget();
+          vv.height = 812; vv.offsetTop = 0; vv.width = 375; vv.scale = 1;
+          Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+          window.__vv = vv;
+        })()`);
+        await mountContacts(page, api.base, null, "#1f6f5c");
+        await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+        await page.evaluate(`(() => { const b = document.querySelector(".${P}-input"); b.value = "Belge"; b.closest("form").requestSubmit(); })()`);
+        assert.ok(await until(page, `!!document.querySelector(".${P}-file-field")`));
+        for (const sel of ["input[type=email]", "input[type=tel], input[inputmode=tel]"]) {
+          const r = await page.evaluate<any>(`(async () => {
+            const f = document.querySelector(".${P}-site-form").querySelector(${JSON.stringify(sel)});
+            f.focus();
+            __vv.height = 420; __vv.offsetTop = 0; __vv.dispatchEvent(new Event("resize"));
+            await new Promise((r) => setTimeout(r, 300));
+            const root = document.querySelector(".${P}-page").getBoundingClientRect();
+            const bar = document.querySelector(".${P}-page-top").getBoundingClientRect();
+            const box = document.querySelector(".${P}-form-row").getBoundingClientRect();
+            const at = f.getBoundingClientRect();
+            const out = { fixed: getComputedStyle(document.querySelector(".${P}-page")).position, focused: document.activeElement === f, inView: at.top >= bar.bottom - 0.5 && at.bottom <= Math.min(box.top, root.bottom) + 0.5 };
+            __vv.height = 812; __vv.dispatchEvent(new Event("resize"));
+            await new Promise((r) => setTimeout(r, 200));
+            return out;
+          })()`);
+          assert.deepEqual(r, { fixed: "fixed", focused: true, inView: true }, sel);
+        }
+      }, BROWSER);
+    } finally {
+      await api.close();
+    }
+  }
+);
+
+/* ─── The product's rules, held over what 3.11.0 added ───────────────── */
+
+test("3.11.0 rules: a typed field never asks for a T.C. kimlik no, a licence plate or health data; a FILE field may carry an identity document", async () => {
+  const { createPageMock } = await import("../examples/page-mock.mjs");
+  const mock = createPageMock({ loadFixture: async () => ({}), assets: "x", pageAddress: () => "x" });
+  const forbidden = /kimlik|t\.?\s?c\.?\s?(no|numara)|tckn|plaka|plate|licen[cs]e|ruhsat|sağlık|saglik|health|hastalık|illness|medical|tıbbi|alerji|allerg|kan grubu|blood|passport|pasaport|identity|ausweis|kennzeichen|gesundheit|паспорт|госномер|здоров|身份证|车牌|健康|immatricul|santé|carte d.identité/i;
+  const all: Array<{ form: string; field: Record<string, unknown> }> = [];
+  for (const lang of ["tr", "en", "de", "ru", "zh", "fr"]) {
+    const res = await mock.handle(new Request(`https://api.example/public/ai/site-forms?lang=${lang}`));
+    const read = (await res!.json()) as { forms: Array<{ name: string; fields: Array<Record<string, unknown>> }> };
+    for (const f of read.forms) for (const field of f.fields) all.push({ form: `mock ${lang} ${f.name}`, field });
+  }
+  for (const f of FILE_FORMS.forms) for (const field of f.fields) all.push({ form: `glass test ${f.name}`, field });
+  const fixture = JSON.parse(V1) as { forms?: Array<{ name: string; fields?: Array<Record<string, unknown>> }> };
+  for (const f of fixture.forms ?? []) for (const field of f.fields ?? []) all.push({ form: `fixture ${f.name}`, field });
+  assert.ok(all.length > 10);
+  const typed = all.filter((x) => x.field.type !== "file");
+  const asks = typed.filter((x) => forbidden.test(`${x.field.id} ${x.field.label} ${x.field.help ?? ""} ${x.field.placeholder ?? ""} ${JSON.stringify(x.field.options ?? [])}`));
+  assert.deepEqual(asks.map((x) => `${x.form}: ${x.field.id} "${x.field.label}"`), []);
+  // A file field is the one place a document goes (the files test's own
+  // field is a residence document).
+  assert.ok(all.some((x) => x.field.type === "file"));
+});
+
+test(
+  "in a browser, 3.11.0 rules: nothing the visitor typed or attached reaches what the page tells its host (the host's Google and Meta tags read only that)",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    const api = await fileStandIn();
+    try {
+      await withBrowser(async (page) => {
+        await page.open([390, 844], { mobile: true });
+        await mountContacts(page, api.base, null, "#1f6f5c");
+        await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+        await page.evaluate(`document.querySelector("button.${P}-page-link").click()`);
+        await page.evaluate(`(() => { const b = document.querySelector(".${P}-input"); b.value = "Belge göndermek istiyorum ZQX-SORU"; b.closest("form").requestSubmit(); })()`);
+        assert.ok(await until(page, `!!document.querySelector(".${P}-file-field")`));
+        await page.evaluate(`(() => {
+          const form = document.querySelector(".${P}-site-form");
+          const set = (sel, v) => { const i = form.querySelector(sel); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); };
+          set("input[type=text]:not(.${P}-site-form-trap input)", "Deneme Ziyaretçi ZQX");
+          set("input[type=email]", "zqx-deneme@ornek.example");
+          const dt = new DataTransfer();
+          dt.items.add(new File([new Uint8Array(1000)], "zqx-belge.pdf", { type: "application/pdf" }));
+          const i = form.querySelector("input[type=file]"); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true }));
+        })()`);
+        assert.ok(await until(page, `!!document.querySelector(".${P}-file-done")`));
+        await page.evaluate(`(() => { const form = document.querySelector(".${P}-site-form"); form.querySelector(".${P}-check").click(); form.querySelector("form").requestSubmit(); })()`);
+        assert.ok(await until(page, `window.__events.some((e) => e.type === "form_sent")`), "sent");
+        assert.equal(api.submits.length, 1);
+        const told = JSON.stringify(await page.evaluate(`window.__events`));
+        for (const typed of ["ZQX", "zqx", "Deneme Ziyaretçi", "ornek.example", "belge.pdf"]) assert.ok(!told.includes(typed), typed);
+        assert.ok(told.includes('"wechat"'), "the WeChat opening is told, as a method only");
+      }, BROWSER);
+    } finally {
+      await api.close();
+    }
   }
 );

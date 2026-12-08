@@ -3484,6 +3484,12 @@ export function createAiChatWidget(
           if (!h) return;
           if (logHeight && h < logHeight && history.some((m) => m.role === "user"))
             log.scrollTop += logHeight - h;
+          // 3.11.0: unless a form's field in the conversation is being typed
+          // in (the phone's keyboard came up for it): that field stays in
+          // what is left, wherever the lower edge goes.
+          const typing = log.ownerDocument.activeElement;
+          if (logHeight && h < logHeight && typing instanceof HTMLElement && typing !== input && log.contains(typing))
+            typing.scrollIntoView({ block: "nearest" });
           logHeight = h;
         })
       : null;

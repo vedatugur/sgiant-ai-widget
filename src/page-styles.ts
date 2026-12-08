@@ -404,8 +404,11 @@ ${chat} .${P}-lead.${P}-site-form{padding:16px}
 ${chat} .${P}-site-form-again{align-self:flex-start;min-height:var(--pg-hit);padding-block:0;padding-inline:16px;border:1px solid var(--pg-ink);border-radius:12px;background:transparent;color:var(--pg-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 ${chat} .${P}-site-form-again[hidden]{display:none}
 /* A file field on a page (3.11.0): its button and each file's remove are a
-   thumb high, and read at the page's size in the page's colours. */
-${chat} .${P}-file-pick{border-color:var(--pg-border);background:var(--pg-raised)}
+   thumb high, and read at the page's size in the page's colours. The
+   button's words are the ink, which is chosen against the page's own
+   background: the picker is drawn on it (on --pg-raised some accents fell
+   to 4.2:1), in either look. */
+${chat} .${P}-file-pick{border-color:var(--pg-border);background:var(--pg-bg)}
 ${chat} .${P}-file-btn{min-height:var(--pg-hit);padding-inline:16px;border-color:var(--pg-ink);border-radius:12px;color:var(--pg-ink);font-size:15px}
 ${chat} .${P}-file-input:focus-visible+.${P}-file-btn{outline-color:var(--pg-ink)}
 ${chat} .${P}-file-item{border-color:var(--pg-border);background:var(--pg-raised)}
