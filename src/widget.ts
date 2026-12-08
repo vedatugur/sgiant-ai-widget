@@ -641,7 +641,8 @@ export interface AiChatWidgetOptions {
    * conversation has started: a question already asked is marked
    * (`aria-pressed="true"`) and can be asked again, and every chip is off
    * while an answer is coming, as Send is. Where they sit is the host's
-   * business (the page moves the row above the box).
+   * business (the page moves the row above the box). With it, up to six
+   * are drawn (3.10.0); without it, four.
    */
   keepSuggestions?: boolean;
   accent?: string;
@@ -4557,7 +4558,9 @@ export function createAiChatWidget(
     // Superseded by a newer call (navigated again) or conversation started.
     if (my !== suggestToken) return;
     const stillEmpty = !busy && !history.some((m) => m.role === "user");
-    items = items.filter((s) => s && s.trim()).slice(0, 4);
+    // Four in a window; six on an assistant page (3.10.0), whose row
+    // scrolls sideways once a question is asked.
+    items = items.filter((s) => s && s.trim()).slice(0, keepChips ? 6 : 4);
     suggestionsEl.innerHTML = "";
     if (!items.length || (!stillEmpty && !keepChips)) {
       suggestionsEl.style.display = "none";

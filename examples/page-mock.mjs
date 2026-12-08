@@ -77,6 +77,9 @@ const PAGE_TEXT = {
       "Comment venir depuis l’aéroport ?",
       "Le petit-déjeuner est-il inclus ?",
       "Acceptez-vous les animaux ?",
+      // Six (3.10.0): the page draws up to six.
+      "À quelle heure peut-on arriver et partir ?",
+      "Y a-t-il un parking gratuit à l’hôtel ?",
     ],
     forms: ["Demande de réservation", "Demande de transfert"],
     coverAlt: "Un hôtel en pierre blanche au-dessus d’une baie, des oliviers devant",

@@ -1144,6 +1144,11 @@ card is phrased and applied as the live one was.
   event). New page words in every pack: `contactTelegram`,
   `contactWechat`, `wechatId`, `wechatCopy`, `wechatCopied`, `wechatQrAlt`,
   `wechatHow`.
+- **Up to six suggested questions** on a page (four before): `readSitePage`
+  keeps six, and the page's window draws six (`keepSuggestions`; a window
+  on a website still draws four). On the opening view they wrap; once a
+  question is asked they are the one row above the box that scrolls
+  sideways, as in 3.9.0.
 - **A language value reaches `Intl` safely**: `intlLang(value)` (in
   `page-words`) is what every date, price, list and plural of the page now
   formats with: `fr_FR` is `fr-FR`, and a value `Intl` refuses (`C`, `""`,

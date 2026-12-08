@@ -103,6 +103,7 @@ export interface SitePage {
   scheme: "light" | "dark" | "auto";
   color: string | null;
   greeting: string | null;
+  /** Up to six (3.10.0), of up to 80 characters each. */
   suggestions: string[];
   logo: SitePageLogo | null;
   cover: SitePageCover | null;
@@ -315,7 +316,8 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
       ? body.suggestions
           .map((s) => text(s, 80))
           .filter((s): s is string => s !== null)
-          .slice(0, 4)
+          // Up to six (3.10.0; four before).
+          .slice(0, 6)
       : [];
   const forms =
     !off && Array.isArray(body.forms)

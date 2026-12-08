@@ -181,3 +181,69 @@ test("with less motion the row fades in without the rise; hover is for a mouse o
     await page.evaluate(`window.__release()`);
   }, BROWSER);
 });
+
+/** 3.10.0: up to six questions, the platform's longest ones among them. */
+const SIX = [
+  "Quelles chambres proposez-vous ?",
+  "Comment venir depuis l’aéroport ?",
+  "Можно ли заселиться раньше, если мы приедем первым утренним рейсом?",
+  "Gibt es in der Nähe einen kostenlosen Parkplatz für Wohnmobile?",
+  "Kahvaltı dahil mi?",
+  "Is there a quiet room away from the street for a family of four?",
+];
+
+test("six questions: all drawn, each reachable at 320 and 390, on the opening view and above the box", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    for (const [width, height] of [[320, 640], [390, 780]] as const) {
+      await page.open([width, height], { mobile: true });
+      // Seven given: six taken.
+      assert.ok(await mount(page, [...SIX, "A seventh question?"]));
+      assert.ok(await until(page, `${CHIPS}.length === 6`));
+      assert.deepEqual(await page.evaluate(`${CHIPS}.map((c) => c.textContent)`), SIX);
+      // The opening view: every chip inside the screen's width (they wrap),
+      // and reachable by scrolling the conversation; the page never scrolls
+      // sideways.
+      const open = await page.evaluate<{ out: number[]; pageX: number; cut: boolean[] }>(`(() => {
+        const log = document.querySelector(".${P}-log");
+        return {
+          out: ${CHIPS}.map((c) => c.getBoundingClientRect()).filter((r) => r.left < 0 || r.right > innerWidth + 0.5).map((r) => r.right),
+          pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          cut: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest" }); const r = c.getBoundingClientRect(), l = log.getBoundingClientRect(); return r.top >= l.top - 0.5 && r.bottom <= l.bottom + 0.5; }),
+        };
+      })()`);
+      assert.deepEqual(open.out, [], `no chip off the side at ${width}`);
+      assert.equal(open.pageX, 0, `no sideways page at ${width}`);
+      assert.deepEqual(open.cut, SIX.map(() => true), `each chip scrolls into view at ${width}`);
+
+      // Asked: one row above the box that scrolls sideways to its last chip.
+      await page.evaluate(`document.activeElement.blur(); ${CHIPS}[0].click()`);
+      assert.ok(await until(page, DOCKED));
+      assert.equal(await page.evaluate(`${CHIPS}.length`), 6);
+      const dock = await page.evaluate<{ overflow: string; scrolls: boolean; reach: boolean[]; pageX: number; rowIn: boolean }>(`(() => {
+        const row = ${ROW};
+        const reach = ${CHIPS}.map((c) => {
+          row.scrollLeft = c.offsetLeft - row.offsetLeft - 16;
+          const r = c.getBoundingClientRect(), b = row.getBoundingClientRect();
+          return r.left >= b.left - 0.5 && r.left < b.right && r.left < innerWidth;
+        });
+        row.scrollLeft = row.scrollWidth;
+        const last = ${CHIPS}.at(-1).getBoundingClientRect();
+        reach.push(last.right <= row.getBoundingClientRect().right + 0.5);
+        const b = row.getBoundingClientRect();
+        return {
+          overflow: getComputedStyle(row).overflowX,
+          scrolls: row.scrollWidth > row.clientWidth,
+          reach,
+          pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          rowIn: b.left >= 0 && b.right <= innerWidth,
+        };
+      })()`);
+      assert.equal(dock.overflow, "auto");
+      assert.ok(dock.scrolls, `the row scrolls at ${width}`);
+      assert.deepEqual(dock.reach, [...SIX.map(() => true), true], `each chip reachable at ${width}`);
+      assert.equal(dock.pageX, 0);
+      assert.ok(dock.rowIn);
+      await page.evaluate(`window.__release()`);
+    }
+  }, BROWSER);
+});
