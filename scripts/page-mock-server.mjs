@@ -26,6 +26,7 @@ const TYPES = {
   ".json": "application/json",
   ".svg": "image/svg+xml",
   ".map": "application/json",
+  ".woff2": "font/woff2",
 };
 
 const origin = `http://localhost:${port}`;

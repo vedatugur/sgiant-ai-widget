@@ -2,6 +2,7 @@ import { PREFIX } from "./prefix";
 import { PAGE_HERO } from "./page-hero";
 import { PAGE_OFFERS, PAGE_OFFERS_CLASS, pageOffersCss } from "./page-offers";
 import { motionCssVars } from "./limits";
+import { SYSTEM_STACK, typefaceCss, type TypefaceId } from "./page-typefaces";
 
 /**
  * THE STYLESHEET OF A BUSINESS'S ASSISTANT PAGE (sgiant-platform#725).
@@ -40,7 +41,7 @@ export function pageCss(): string {
     muted: "var(--pg-muted)",
   });
   return `
-${pg}{--pg-bg:#ffffff;--pg-text:#16181d;--pg-muted:#596070;--pg-border:#e3e5ea;--pg-raised:#f4f5f7;--pg-col:${H.column}px;--pg-hit:44px;--pg-ink:var(--pg-ink-light,#4a3fd1);--pg-accent:#6d28d9;--pg-on-accent:#ffffff;--pg-ok-bg:#e6f5ec;--pg-ok-ink:#17703a;--pg-warn-bg:#fff7e6;--pg-warn-border:#f3d19c;--pg-warn-ink:#9a5b00;--pg-err:#b23b18;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--pg-bg);color:var(--pg-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;text-size-adjust:100%;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top)}
+${pg}{--pg-bg:#ffffff;--pg-text:#16181d;--pg-muted:#596070;--pg-border:#e3e5ea;--pg-raised:#f4f5f7;--pg-col:${H.column}px;--pg-hit:44px;--pg-ink:var(--pg-ink-light,#4a3fd1);--pg-accent:#6d28d9;--pg-on-accent:#ffffff;--pg-ok-bg:#e6f5ec;--pg-ok-ink:#17703a;--pg-warn-bg:#fff7e6;--pg-warn-border:#f3d19c;--pg-warn-ink:#9a5b00;--pg-err:#b23b18;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--pg-bg);color:var(--pg-text);font-family:var(--pg-font-body,${SYSTEM_STACK});font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;text-size-adjust:100%;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top)}
 ${pg}{color-scheme:light}
 /* The motion tokens, for what the page draws outside the chat (a dialog). */
 ${pg}{${motionCssVars().replace(/\n/g, "")}}
@@ -535,6 +536,34 @@ ${pg} .${P}-offer-detail .${P}-offer-facts{font-size:15px}
   @keyframes ${P}-wechat-in{from{opacity:0}to{opacity:1}}
 }
 `;
+}
+
+/**
+ * A business's typefaces (3.10.0): the heading face on the page's names
+ * and headings. The body face is the root's (above), which the chat and
+ * its box inherit. Only on a page that chose one (data-typeface).
+ */
+export function pageTypefaceCss(): string {
+  const P = PREFIX;
+  const pg = `.${P}-page[data-typeface]`;
+  return `${pg} .${P}-page-name,${pg} .${P}-page-big,${pg} .${P}-page-h2,${pg} .${P}-page-closed h2,${pg} .${P}-page-dialog h2{font-family:var(--pg-font-heading)}
+${pg} .${P}-input,${pg} .${P}-field,${pg} button{font-family:inherit}`;
+}
+
+const typefaces = new Set<string>();
+/**
+ * A pair's @font-face rules, once per pair and base, in a style element of
+ * their own (no link to anywhere: every file is on the page's own site).
+ */
+export function injectPageTypeface(id: TypefaceId, base: string): void {
+  if (typeof document === "undefined") return;
+  const key = `${id} ${base}`;
+  if (typefaces.has(key)) return;
+  typefaces.add(key);
+  const style = document.createElement("style");
+  style.setAttribute("data-sgiant-aiw-typeface", id);
+  style.textContent = `${typefaceCss(id, base)}\n${pageTypefaceCss()}`;
+  document.head.appendChild(style);
 }
 
 let injected = false;

@@ -1149,6 +1149,26 @@ card is phrased and applied as the live one was.
   on a website still draws four). On the opening view they wrap; once a
   question is asked they are the one row above the box that scrolls
   sideways, as in 3.9.0.
+- **Typefaces** (`src/page-typefaces.ts`). The answer's `typeface` may be
+  one of `rufina-urbanist`, `playfair-source`, `lora-inter`,
+  `cormorant-montserrat`, `pt-serif-pt-sans`, `montserrat-inter` (heading /
+  body); anything else, null or absent is the system faces. The page puts
+  the pair's `@font-face` rules in a style element of its own and the two
+  stacks on its root (`--pg-font-heading` on the names and headings,
+  `--pg-font-body` on the rest, the chat and its box included), each
+  followed by the system faces. **Nothing third-party loads**: every file
+  is a path on the page app's own site, under `fontBase` (a new
+  `createSitePage` option: a path starting with one "/", never "//" or a
+  scheme; default `/fonts/`). A missing file is a 404 and the system face
+  draws. For the page app: `typefacePreloads(id, base, language)` gives the
+  exact hrefs to `<link rel="preload" as="font" type="font/woff2"
+  crossorigin>` (only the pair's files; en, de, fr Latin; tr Latin and
+  Latin Extended; ru Cyrillic where the family has it, Rufina and Urbanist
+  have none; zh nothing), `typefaceCss(id, base)` the rules for its own
+  server-drawn page, and `allTypefaceFiles()` the names its `fonts/`
+  folder must hold (`<id>@<version>/<id>-<subset>-wght-normal.woff2` for a
+  variable font, `-<weight>-normal.woff2` for a static one; Fontsource's
+  names). This package ships no font file.
 - **A language value reaches `Intl` safely**: `intlLang(value)` (in
   `page-words`) is what every date, price, list and plural of the page now
   formats with: `fr_FR` is `fr-FR`, and a value `Intl` refuses (`C`, `""`,

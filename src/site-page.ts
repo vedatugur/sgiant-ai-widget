@@ -24,6 +24,7 @@
  */
 
 import { readOfferings, type Offering } from "./offering";
+import { readTypeface, type TypefaceId } from "./page-typefaces";
 
 /** One language the page offers, for the switcher. */
 export interface SitePageLanguageInfo {
@@ -102,6 +103,9 @@ export interface SitePage {
   languages: SitePageLanguageInfo[];
   scheme: "light" | "dark" | "auto";
   color: string | null;
+  /** The business's typefaces (3.10.0): one of the six pairs
+   *  (./page-typefaces), or null for the system faces. */
+  typeface: TypefaceId | null;
   greeting: string | null;
   /** Up to six (3.10.0), of up to 80 characters each. */
   suggestions: string[];
@@ -346,6 +350,7 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
     scheme:
       body.scheme === "light" || body.scheme === "dark" ? body.scheme : "auto",
     color,
+    typeface: readTypeface(body.typeface),
     greeting: off ? null : text(body.greeting, 500),
     suggestions,
     logo: readLogo(body.logo, apiBase),

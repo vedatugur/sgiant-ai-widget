@@ -31,6 +31,10 @@
       // ?wide  (a wide logo and no square symbol)
       // ?look=plain (the look before 3.10.0; glass is the default)
       // ?color=e11d48 (another accent, without the #)  ?nocover  ?nologo
+      // ?typeface=rufina-urbanist|playfair-source|lora-inter|
+      //   cormorant-montserrat|pt-serif-pt-sans|montserrat-inter (3.11.0:
+      //   the pair's files are asked of this site's /fonts/; none are here,
+      //   so the system faces draw, as a page whose files are missing)
       // ?items=N, ?nophotos (what the hotel offers, 3.8.0; "What do you
       //         offer?" or an item's name in the box draws its card)
       // Asked in the box: "busy" (the server is busy), "limit" (the
@@ -81,6 +85,7 @@
         if (/^[0-9a-f]{6}$/i.test(qs.get("color") || "")) answer.color = `#${qs.get("color")}`;
         if (qs.has("nocover")) answer.cover = null;
         if (qs.has("nologo")) answer.logo = null;
+        if (qs.has("typeface")) answer.typeface = qs.get("typeface");
         // What the hotel offers (3.8.0): "?items=N" the first N, "?nophotos"
         // none with a photo. Without a server, every photo is one drawing.
         if (Array.isArray(answer.offerings)) {

@@ -15,6 +15,24 @@ export {
   pageSchemeKey,
   pageSchemeScript,
 } from "./page-hero";
+// A page's typefaces (3.10.0): the six pairs, their @font-face rules and
+// the files to preload, all on the page app's own site.
+export {
+  DEFAULT_FONT_BASE,
+  SUBSET_RANGES,
+  SYSTEM_STACK,
+  TYPEFACE_FAMILIES,
+  TYPEFACE_IDS,
+  TYPEFACE_PAIRS,
+  allTypefaceFiles,
+  fontBasePath,
+  readTypeface,
+  subsetsForLanguage,
+  typefaceCss,
+  typefaceFiles,
+  typefacePreloads,
+  typefaceStacks,
+} from "./page-typefaces";
 // What the business offers (3.8.0): the strip's numbers, class names,
 // `sizes`, photo addresses and CSS, for a host that draws it on its server.
 export {

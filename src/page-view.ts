@@ -30,8 +30,9 @@ import { attachPage, type PageControls, type PageHooks } from "./page-hooks";
 import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
-import { injectPageStyles } from "./page-styles";
+import { injectPageStyles, injectPageTypeface } from "./page-styles";
 import { GLASS_ENTER_MS, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
+import { fontBasePath, typefaceStacks } from "./page-typefaces";
 import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
 import { readItem, tabKey, writeItem } from "./storage";
@@ -158,6 +159,13 @@ export interface SitePageOptions {
    * given, in the page's language as the host chose it.
    */
   footLinks?: Array<{ label: string; onClick: () => void }>;
+  /**
+   * Where the page's typeface files are (3.10.0): a path on the page's own
+   * site, starting with "/" (never "//" or a scheme). Default `/fonts/`.
+   * Anything else is the default. Only read when the answer chose a
+   * `typeface`; see ./page-typefaces for the files it expects there.
+   */
+  fontBase?: string;
   /**
    * Where the notice under the question box links to, as "Privacy" (3.8.0):
    * an https address or a path on the host's site ("/privacy"). Wins over
@@ -550,6 +558,17 @@ function build(
   root.style.setProperty("--pg-on-accent", resolveAccentContrast(accent) ?? "#ffffff");
   root.style.setProperty("--pg-ink-light", inkLight);
   root.style.setProperty("--pg-ink-dark", inkDark);
+  // THE BUSINESS'S TYPEFACES (3.10.0): their @font-face rules once per
+  // page, from the page's own site, and the two stacks on the root (the
+  // heading face on the names and headings, the body face on the rest,
+  // the chat included), each followed by the system faces.
+  if (page.typeface) {
+    injectPageTypeface(page.typeface, fontBasePath(o.fontBase));
+    const stacks = typefaceStacks(page.typeface);
+    root.setAttribute("data-typeface", page.typeface);
+    root.style.setProperty("--pg-font-heading", stacks.heading);
+    root.style.setProperty("--pg-font-body", stacks.body);
+  }
 
   // HOW THE VISITOR MOVES AROUND. A title or a thanks that only a script
   // focuses shows its ring after keyboard navigation and never after a
@@ -1697,6 +1716,8 @@ export function createSitePage(o: SitePageOptions): SitePageHandle | null {
 export function createSitePagePreview(o: {
   container: HTMLElement;
   page: unknown;
+  /** Where the typeface files are (3.10.0), as `createSitePage`'s. */
+  fontBase?: string;
   /** The api's address, so the page's pictures are shown; without it, none. */
   apiBase?: string;
   labels?: Partial<WidgetLabels>;
@@ -1709,7 +1730,15 @@ export function createSitePagePreview(o: {
   const page = readSitePage(o.page, apiBase);
   if (!page || !o.container) return null;
   return build(
-    { container: o.container, apiBase, page: o.page, preview: true, ...(o.labels ? { labels: o.labels } : {}), ...(o.look ? { look: o.look } : {}) },
+    {
+      container: o.container,
+      apiBase,
+      page: o.page,
+      preview: true,
+      ...(o.labels ? { labels: o.labels } : {}),
+      ...(o.look ? { look: o.look } : {}),
+      ...(o.fontBase !== undefined ? { fontBase: o.fontBase } : {}),
+    },
     page
   ).handle;
 }
