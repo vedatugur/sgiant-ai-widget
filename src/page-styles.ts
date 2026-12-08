@@ -208,6 +208,23 @@ ${pg} .${P}-page-link{display:inline-flex;align-items:center;gap:8px;min-height:
 ${pg} .${P}-page-link:hover{border-color:var(--pg-ink)}
 ${pg} .${P}-page-link svg{width:18px;height:18px;flex:0 0 auto;color:var(--pg-ink)}
 ${pg} .${P}-page-address{margin:0;color:var(--pg-muted);font-size:14px}
+/* WeChat (3.10.0): its button is drawn as the links are, and opens a panel
+   under them with the ID, a copy button and the QR code. */
+${pg} button.${P}-page-link{background:transparent;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+${pg} .${P}-page-link[aria-expanded="true"]{border-color:var(--pg-ink)}
+${pg} .${P}-page-wechat{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding-block:12px;padding-inline:14px;border:1px solid var(--pg-border);border-radius:12px;background:var(--pg-raised);animation:${P}-wechat-in 160ms var(--ease-out)}
+${pg} .${P}-page-wechat[hidden]{display:none}
+${pg} .${P}-page-wechat-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+${pg} .${P}-page-wechat-line{margin:0;font-size:15px;color:var(--pg-text);overflow-wrap:anywhere}
+${pg} .${P}-page-wechat-id{font-weight:650;user-select:all;-webkit-user-select:all}
+${pg} .${P}-page-wechat-copy{display:inline-flex;align-items:center;min-height:var(--pg-hit);padding-inline:14px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-bg);color:var(--pg-text);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+${pg} .${P}-page-wechat-copy[data-copied]{color:var(--pg-ok-ink);border-color:var(--pg-ok-ink)}
+@media (hover:hover) and (pointer:fine){
+  ${pg} .${P}-page-wechat-copy:hover{border-color:var(--pg-ink)}
+}
+${pg} .${P}-page-wechat-qr{display:block;width:160px;height:160px;max-width:100%;object-fit:contain;image-rendering:pixelated;border-radius:6px}
+${pg} .${P}-page-wechat-how{margin:0;font-size:14px;color:var(--pg-muted)}
+@keyframes ${P}-wechat-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 /* When the business is open (3.7.0): a line under the address, drawn like it. */
 ${pg} .${P}-page-hours{margin:0;color:var(--pg-muted);font-size:14px}
 /* The same links under a busy answer, and the reload under a failed pass. */
@@ -514,6 +531,8 @@ ${pg} .${P}-offer-detail .${P}-offer-facts{font-size:15px}
   ${chat} .${P}-turnline-t{animation:none;color:var(--pg-muted);background:none}
   /* The questions' row above the box (3.9.0) fades in, without the rise. */
   @keyframes ${P}-chips-in{from{opacity:0}to{opacity:1}}
+  /* The WeChat panel (3.10.0) too. */
+  @keyframes ${P}-wechat-in{from{opacity:0}to{opacity:1}}
 }
 `;
 }

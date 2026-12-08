@@ -630,7 +630,7 @@ const page = createSitePage({
   | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card), `offeringId` (3.8.0: opened from an item's card) |
   | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room; `offeringId` (3.8.0) |
   | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error`; `offeringId` (3.8.0) |
-  | `contact_click` | a contact link followed | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`), `placement` (`opening`, `error`, `closed`) |
+  | `contact_click` | a contact link followed, or (3.10.0) the WeChat panel first opened | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`, and since 3.10.0 `telegram`, `wechat`), `placement` (`opening`, `error`, `closed`) |
   | `language_switch` | a language in the menu chosen, before the browser leaves | `from`, `to` |
   | `suggestion_click` | a suggested question or a "leave a request" chip pressed | `chipKind` (`suggestion` or `request`), `chipIndex` (from 0) |
   | `view_item_list` | 3.8.0: items drawn live: the opening view's strip (once a page load, the first time the opening view is on screen with it) or a reply's card (one item or a row); never a card drawn again from a kept conversation | `itemIds`, `itemNames` (the business's own names), `placement` (`opening` or `reply`) |
@@ -1129,6 +1129,21 @@ card is phrased and applied as the live one was.
   `siteUnavailable`, the page's `passFailed` and the booking request's
   `alreadySent` are the server's own French, word for word. `pagePack`
   reads `fr-FR`, `fr_FR` and `FR` as French.
+- **Telegram and WeChat in the contact block.** `contact.telegram` (exactly
+  `https://t.me/<username>`, 5 to 32 characters; anything else is left out)
+  is a link like WhatsApp. `contact.wechat` (an ID, `^[A-Za-z][A-Za-z0-9_-]{5,19}$`)
+  has no web link: a "WeChat" button in the same row opens a panel
+  (`aria-expanded`, `aria-controls`) with "WeChat ID: <id>", a Copy button
+  (the clipboard; "Copied" for two seconds and to a screen reader; where
+  the clipboard is refused the ID is selected to copy by hand) and, with
+  `contact.wechatQr` (a picture on the api's own server, like the logo),
+  the QR code at 160px and one sentence on how to use it. Both are among
+  the direct ways shown under a busy or daily-limit answer. Nothing of
+  Telegram's or WeChat's loads. `contact_click` gains `telegram` (the link
+  followed) and `wechat` (the panel first opened; a copy is not another
+  event). New page words in every pack: `contactTelegram`,
+  `contactWechat`, `wechatId`, `wechatCopy`, `wechatCopied`, `wechatQrAlt`,
+  `wechatHow`.
 - **A language value reaches `Intl` safely**: `intlLang(value)` (in
   `page-words`) is what every date, price, list and plural of the page now
   formats with: `fr_FR` is `fr-FR`, and a value `Intl` refuses (`C`, `""`,

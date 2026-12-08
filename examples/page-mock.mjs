@@ -469,6 +469,11 @@ export function createPageMock(o) {
       p.cover.srcset = [640, 1280, 1920].map((w) => `${image("cover", w)} ${w}w`).join(", ");
       p.cover.og = image("cover", 1200);
     }
+    // Telegram and WeChat (3.10.0), the QR code on this server as the
+    // platform serves the logo. Invented, as the rest.
+    p.contact.telegram = "https://t.me/ornekkoyotel";
+    p.contact.wechat = "ornek_koy_otel";
+    p.contact.wechatQr = `${o.assets}/wechat-qr.svg`;
     // Each language's address, on this page, so the menu really switches.
     for (const l of p.languages) l.address = o.pageAddress(l.code);
     // What the hotel offers (3.8.0): the fixture's items and two more, their

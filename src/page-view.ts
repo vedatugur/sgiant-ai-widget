@@ -251,6 +251,12 @@ const ICON = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   form:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+  // 3.10.0: a paper plane (Telegram) and two speech bubbles (WeChat), in
+  // the same line and weight as the rest; no brand's own mark.
+  telegram:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11.2l6.3 2.3L11.6 20l3.2-4 5 3.6L21 4z"/><path d="M9.3 13.5 21 4"/></svg>',
+  wechat:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 15.6a8 8 0 0 1-2.4-.4L4.5 16.6l.7-2.4C3.8 13.1 3 11.7 3 10.1 3 6.8 6 4.2 9.6 4.2s6.4 2.2 6.6 5.1"/><path d="M15.6 9.6c3 0 5.4 2 5.4 4.5 0 1.3-.7 2.5-1.8 3.3l.5 1.9-2.2-1.1c-.6.2-1.2.3-1.9.3-3 0-5.4-2-5.4-4.4s2.4-4.5 5.4-4.5z"/></svg>',
 } as const;
 
 function node<K extends keyof HTMLElementTagNameMap>(
@@ -337,8 +343,81 @@ function outLink(a: HTMLAnchorElement, href: string): HTMLAnchorElement {
 }
 
 /** The ways to reach the business, as links a thumb can hit. `direct`:
- *  only the ones that reach a person now (phone, WhatsApp, e-mail). */
+ *  only the ones that reach a person now (phone, WhatsApp, Telegram,
+ *  WeChat, e-mail). */
 type ContactMethod = Extract<SitePageEvent, { type: "contact_click" }>["method"];
+
+/**
+ * WECHAT (3.10.0). WeChat has no link a browser can follow, so its button
+ * is a disclosure: it opens a panel under the links with the ID, a button
+ * that copies it, and (when the business gave one) its QR code with one
+ * sentence on how to use them. The copy says "Copied" for a moment and to a
+ * screen reader; where the browser refuses the clipboard, the ID is
+ * selected so the visitor can copy it by hand. Nothing of WeChat's loads:
+ * the QR code is a picture on the api's own server, like the logo.
+ */
+function wechatPanel(
+  id: string,
+  qr: string | undefined,
+  w: ReturnType<typeof pagePack>["page"]
+): HTMLElement {
+  const panel = node("div", "page-wechat");
+  panel.id = `${PREFIX}-wc-${Math.random().toString(36).slice(2, 8)}`;
+  panel.hidden = true;
+  const line = node("p", "page-wechat-line");
+  const [before, after = ""] = w.wechatId.split("{id}");
+  const idEl = node("span", "page-wechat-id", id);
+  idEl.dir = "ltr";
+  line.append(document.createTextNode(before ?? ""), idEl, document.createTextNode(after));
+  const copy = node("button", "page-wechat-copy", w.wechatCopy);
+  copy.type = "button";
+  const said = node("span", "page-sr");
+  said.setAttribute("role", "status");
+  said.setAttribute("aria-live", "polite");
+  let undo: ReturnType<typeof setTimeout> | null = null;
+  const byHand = (): void => {
+    const sel = idEl.ownerDocument.getSelection?.();
+    if (!sel) return;
+    const r = idEl.ownerDocument.createRange();
+    r.selectNodeContents(idEl);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  };
+  copy.addEventListener("click", () => {
+    const clip = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (!clip?.writeText) {
+      byHand();
+      return;
+    }
+    clip.writeText(id).then(
+      () => {
+        copy.textContent = w.wechatCopied;
+        copy.setAttribute("data-copied", "");
+        said.textContent = "";
+        // A new text in the live region, so it is said again on a second copy.
+        setTimeout(() => (said.textContent = w.wechatCopied), 30);
+        if (undo) clearTimeout(undo);
+        undo = setTimeout(() => {
+          copy.textContent = w.wechatCopy;
+          copy.removeAttribute("data-copied");
+          said.textContent = "";
+        }, 2000);
+      },
+      byHand
+    );
+  });
+  const row = node("div", "page-wechat-row");
+  row.append(line, copy);
+  panel.append(row, said);
+  if (qr) {
+    const im = img(qr, w.wechatQrAlt, "page-wechat-qr");
+    im.width = 160;
+    im.height = 160;
+    im.loading = "lazy";
+    panel.append(im, node("p", "page-wechat-how", w.wechatHow));
+  }
+  return panel;
+}
 
 function contactBlock(
   c: SitePageContact,
@@ -362,6 +441,31 @@ function contactBlock(
   };
   if (c.phone) add(`tel:${c.phone.replace(/[^\d+]/g, "")}`, w.contactCall, ICON.phone, false, "phone");
   if (c.whatsapp) add(c.whatsapp, w.contactWhatsapp, ICON.chat, true, "whatsapp");
+  if (c.telegram) add(c.telegram, w.contactTelegram, ICON.telegram, true, "telegram");
+  let wechat: HTMLElement | null = null;
+  if (c.wechat) {
+    wechat = wechatPanel(c.wechat, c.wechatQr, w);
+    const li = node("li");
+    const b = node("button", "page-link");
+    b.type = "button";
+    b.innerHTML = ICON.wechat;
+    b.append(document.createTextNode(w.contactWechat));
+    b.setAttribute("aria-expanded", "false");
+    b.setAttribute("aria-controls", wechat.id);
+    const panel = wechat;
+    let told = false;
+    b.addEventListener("click", () => {
+      panel.hidden = !panel.hidden;
+      b.setAttribute("aria-expanded", String(!panel.hidden));
+      // One event per intent: the first opening, not every toggle or copy.
+      if (!panel.hidden && !told) {
+        told = true;
+        onClick?.("wechat");
+      }
+    });
+    li.append(b);
+    items.push(li);
+  }
   if (c.email) add(`mailto:${c.email}`, w.contactEmail, ICON.mail, false, "email");
   if (!direct && c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true, "maps");
   if (!direct && c.website) add(c.website, w.contactWebsite, ICON.web, true, "website");
@@ -377,6 +481,7 @@ function contactBlock(
     ul.append(...items);
     box.append(ul);
   }
+  if (wechat) box.append(wechat);
   if (c.address && !direct) box.append(node("p", "page-address", c.address));
   // WHEN IT IS OPEN (3.7.0), under the address and with the direct ways
   // too (when to call). Said as written; a screen reader hears what it is

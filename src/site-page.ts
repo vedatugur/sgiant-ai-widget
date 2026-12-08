@@ -50,6 +50,14 @@ export interface SitePageContact {
   /** When the business is open (3.7.0): one line of plain text, already in
    *  the page's language. Nothing compares it with the clock. */
   hours?: string;
+  /** A Telegram chat link (3.10.0): exactly `https://t.me/<username>`. */
+  telegram?: string;
+  /** A WeChat ID (3.10.0). WeChat has no web link: the page shows the ID
+   *  to copy, and the QR code below when there is one. */
+  wechat?: string;
+  /** The business's WeChat QR code (3.10.0): a picture on the api's own
+   *  server, like the logo. Only with a `wechat` ID. */
+  wechatQr?: string;
 }
 
 export interface SitePageLogo {
@@ -164,7 +172,38 @@ function apiImage(value: unknown, apiBase: string): string | null {
   }
 }
 
-function readContact(v: unknown): SitePageContact {
+/** A Telegram username: 5 to 32 characters, a letter first, no underscore
+ *  last (the platform's rule, 3.10.0). */
+const TELEGRAM_USER = /^[A-Za-z][A-Za-z0-9_]{3,30}[A-Za-z0-9]$/;
+/** A WeChat ID: 6 to 20 characters, a letter first (3.10.0). */
+const WECHAT_ID = /^[A-Za-z][A-Za-z0-9_-]{5,19}$/;
+
+/** A Telegram chat link, exactly `https://t.me/<username>`: no query, no
+ *  fragment, no credentials, no port, no other path. Null otherwise. */
+export function telegramLink(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const raw = value.trim();
+  // As written, before the URL parser forgives anything (a default port,
+  // an empty query, a dot after the host).
+  if (!/^https:\/\/t\.me\/[A-Za-z0-9_]+$/i.test(raw)) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.hostname !== "t.me" || u.port || u.username || u.password || u.search || u.hash)
+    return null;
+  const user = u.pathname.slice(1);
+  return TELEGRAM_USER.test(user) ? `https://t.me/${user}` : null;
+}
+
+/** A WeChat ID as the platform takes it, or null. */
+export function wechatId(value: unknown): string | null {
+  return typeof value === "string" && WECHAT_ID.test(value.trim()) ? value.trim() : null;
+}
+
+function readContact(v: unknown, apiBase: string): SitePageContact {
   if (!isObj(v)) return {};
   const out: SitePageContact = {};
   const phone = text(v.phone, 20);
@@ -183,6 +222,14 @@ function readContact(v: unknown): SitePageContact {
   // One line: a line break the answer should not hold is a space here.
   const hours = text(typeof v.hours === "string" ? v.hours.replace(/\s+/g, " ") : v.hours, 240);
   if (hours) out.hours = hours;
+  const telegram = telegramLink(v.telegram);
+  if (telegram) out.telegram = telegram;
+  const wechat = wechatId(v.wechat);
+  if (wechat) {
+    out.wechat = wechat;
+    const qr = apiImage(v.wechatQr, apiBase);
+    if (qr) out.wechatQr = qr;
+  }
   return out;
 }
 
@@ -301,7 +348,7 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
     suggestions,
     logo: readLogo(body.logo, apiBase),
     cover: off ? null : readCover(body.cover, apiBase),
-    contact: readContact(body.contact),
+    contact: readContact(body.contact, apiBase),
     privacyUrl: webAddress(body.privacyUrl),
     forms,
     offerings: off ? [] : readOfferings(body.offerings, new Set(forms.map((f) => f.id))),

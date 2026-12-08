@@ -36,6 +36,18 @@ export interface PageWords {
   contactMap: string;
   /** Said before the business's hours to a screen reader only (3.7.0). */
   contactHours: string;
+  /** TELEGRAM AND WECHAT (3.10.0). Telegram is a link like WhatsApp. WeChat
+   *  has none: its button opens a panel with the ID (`wechatId`, `{id}`),
+   *  a copy button (`wechatCopy`, then `wechatCopied` for a moment, also
+   *  said to a screen reader), the QR code when there is one (its `alt`,
+   *  `wechatQrAlt`) and one sentence on how to use them (`wechatHow`). */
+  contactTelegram: string;
+  contactWechat: string;
+  wechatId: string;
+  wechatCopy: string;
+  wechatCopied: string;
+  wechatQrAlt: string;
+  wechatHow: string;
   privacy: string;
   poweredBy: string;
   /** The page of a business whose assistant is switched off. */
