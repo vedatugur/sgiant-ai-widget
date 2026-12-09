@@ -2538,6 +2538,69 @@ export function createAiChatWidget(
       log.scrollTop = log.scrollHeight;
     });
   };
+  /**
+   * A FORM THAT OPENS IS READ FROM ITS START (3.12.1). Measured on the live
+   * demo page 2026-12-09: a seven-field form is 554px in a 504px log, and
+   * the log went to its end, so the form's title and the sentence that
+   * introduced it were above the view. The log now stops where the reply
+   * that opened the form begins, when that reply and the form's first rows
+   * fit the view; otherwise at the form's own top. A block shorter than the
+   * view still ends at the log's end, as before. The pin is released, so a
+   * later line does not pull the form away; the visitor's next message or
+   * scroll to the end takes it again.
+   */
+  const FORM_START_GAP = 12;
+  const FORM_FIRST_ROWS = 220;
+  const FORM_SETTLE_MS = 1200;
+  const showFromItsStart = (node: HTMLElement): void => {
+    scrollDown(true);
+    // Where this put the log; a scroll to anywhere else is someone else's.
+    let mine = -1;
+    const align = (): void => {
+      if (!node.isConnected) return;
+      const view = log.getBoundingClientRect();
+      const at = (elm: Element): number => elm.getBoundingClientRect().top - view.top + log.scrollTop;
+      const before = node.previousElementSibling;
+      const formTop = at(node);
+      // The reply that opened it, when it is the line just above.
+      const replyTop =
+        before && formTop - at(before) + FORM_FIRST_ROWS <= log.clientHeight ? at(before) : formTop;
+      const target = Math.max(0, replyTop - FORM_START_GAP);
+      if (target >= log.scrollHeight - log.clientHeight) return;
+      log.scrollTop = target;
+      mine = log.scrollTop;
+      pinned = false;
+    };
+    // THE FORM GROWS AFTER IT IS IN THE LOG (its rows, its consent line, a
+    // late line of the reply), and whichever came last used to decide where
+    // the log stood. For a moment each change is followed; the visitor's own
+    // touch, wheel, key, click or typing ends that at once.
+    let done = false;
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => !done && align()) : null;
+    const ENDS = ["wheel", "touchstart", "pointerdown", "keydown", "click", "input", "submit"];
+    const moved = (): void => {
+      if (mine >= 0 && Math.abs(log.scrollTop - mine) > 2) stop();
+    };
+    const stop = (): void => {
+      if (done) return;
+      done = true;
+      watch?.disconnect();
+      log.removeEventListener("scroll", moved);
+      for (const t of ENDS) log.removeEventListener(t, stop);
+    };
+    for (const t of ENDS) log.addEventListener(t, stop, { passive: true });
+    requestAnimationFrame(() => {
+      if (done) return;
+      align();
+      log.addEventListener("scroll", moved, { passive: true });
+      watch?.observe(node);
+      if (node.previousElementSibling) watch?.observe(node.previousElementSibling);
+    });
+    setTimeout(() => {
+      if (!done) align();
+      stop();
+    }, FORM_SETTLE_MS);
+  };
   // Rich-content lifecycle. Host-mounted React roots (markdown / data widgets)
   // hand back a disposer; we keep them so they can be unmounted when the log is
   // cleared (new chat / history switch / destroy), avoiding leaked roots.
@@ -5466,7 +5529,7 @@ export function createAiChatWidget(
     }
     openSiteForms.set(def.id, node);
     log.appendChild(node);
-    scrollDown(true);
+    showFromItsStart(node);
     if (page) {
       page.onForm({ kind: "open", def, refilled: false, ...aboutId });
       // On a page the form takes the visitor's attention: its first field

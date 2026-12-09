@@ -146,7 +146,18 @@ test(
         await page.evaluate(`document.querySelector(".${P}-avail-room-bottom button").click()`);
         assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`));
         await settle();
-        clear(`${at}, opened`, await rects(page));
+        // 3.12.1: a form opens at its START (its title in sight; see
+        // a-form-that-opens-is-read-from-its-start). At the conversation's
+        // end its Send is clear of the box, as before.
+        const opened = await page.evaluate<{ title: number; top: number; bottom: number }>(`(() => {
+          const t = document.querySelector(".${P}-site-form .${P}-form-title").getBoundingClientRect();
+          const l = document.querySelector(".${P}-log").getBoundingClientRect();
+          return { title: t.top, top: l.top, bottom: l.bottom };
+        })()`);
+        assert.ok(opened.title >= opened.top && opened.title < opened.bottom, `${at}, opened: the form's title is in sight`);
+        await toEnd(page);
+        await settle();
+        clear(`${at}, opened, at the end`, await rects(page));
 
         // Only the consent left: its message appears above Send.
         await fill(page);
