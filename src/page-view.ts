@@ -421,10 +421,16 @@ function wechatPanel(
   row.append(line, copy);
   panel.append(row, said);
   if (qr) {
-    const im = img(qr, w.wechatQrAlt, "page-wechat-qr");
+    // `loading` BEFORE `src`: an image given its address first starts its
+    // fetch at once, lazy or not, and the code is fetched only when the
+    // panel is opened.
+    const im = node("img", "page-wechat-qr");
+    im.loading = "lazy";
+    im.decoding = "async";
     im.width = 160;
     im.height = 160;
-    im.loading = "lazy";
+    im.alt = w.wechatQrAlt;
+    im.src = qr;
     panel.append(im, node("p", "page-wechat-how", w.wechatHow));
   }
   return panel;
