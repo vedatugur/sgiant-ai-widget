@@ -65,6 +65,10 @@ export const WIDGET_LABELS_TR: WidgetLabels = {
   siteFormFileType: "Bu türde bir dosya buraya eklenemez.",
   siteFormFileTooLarge: "Bu dosya çok büyük. Her dosya en fazla {mb} MB olabilir.",
   siteFormFileTooMany: "Bu alana daha fazla dosya eklenemez.",
+  siteFormProgress: "{done} / {total} zorunlu alan tamam",
+  siteFormFixOne: "Bir alanı düzeltin.",
+  siteFormFixMany: "{n} alanı düzeltin.",
+  siteFormSentTitle: "Talebiniz gönderildi",
   modelPickerUnavailable:
     "Model listesi yüklenemedi. Varsayılan model kullanılıyor.",
   openBubble: "{name} aç",

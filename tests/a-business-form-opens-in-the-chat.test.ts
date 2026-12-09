@@ -57,6 +57,12 @@ test("the form's words, as approved, in both languages", () => {
     siteFormFileType: "Bu türde bir dosya buraya eklenemez.",
     siteFormFileTooLarge: "Bu dosya çok büyük. Her dosya en fazla {mb} MB olabilir.",
     siteFormFileTooMany: "Bu alana daha fazla dosya eklenemez.",
+    // 3.14.0, the form's feel: machine-drafted, not yet approved. Plain
+    // Turkish: "zorunlu alan", "gönderildi", "talep".
+    siteFormProgress: "{done} / {total} zorunlu alan tamam",
+    siteFormFixOne: "Bir alanı düzeltin.",
+    siteFormFixMany: "{n} alanı düzeltin.",
+    siteFormSentTitle: "Talebiniz gönderildi",
   });
   assert.deepEqual(pick(WIDGET_LABELS), {
     siteFormOptional: "(optional)",
@@ -87,6 +93,10 @@ test("the form's words, as approved, in both languages", () => {
     siteFormFileType: "A file of this kind cannot be attached here.",
     siteFormFileTooLarge: "This file is too large. Each file may be up to {mb} MB.",
     siteFormFileTooMany: "No more files can be attached to this field.",
+    siteFormProgress: "Required fields done: {done} / {total}",
+    siteFormFixOne: "Fix one field.",
+    siteFormFixMany: "Fix {n} fields.",
+    siteFormSentTitle: "Your request was sent",
   });
 });
 

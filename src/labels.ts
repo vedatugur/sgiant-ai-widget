@@ -107,6 +107,15 @@ export const WIDGET_LABELS = {
   siteFormFileType: "A file of this kind cannot be attached here.",
   siteFormFileTooLarge: "This file is too large. Each file may be up to {mb} MB.",
   siteFormFileTooMany: "No more files can be attached to this field.",
+  // 3.14.0, the form's feel (form-hissi-onerisi-2026-12, direction B):
+  // the required fields done, under the form's title; the one sentence a
+  // held send says; the sent card's heading. Machine-drafted, not yet
+  // approved. `{done}`, `{total}`, `{n}` are numbers; "one field" has its
+  // own sentence so no language needs a plural rule.
+  siteFormProgress: "Required fields done: {done} / {total}",
+  siteFormFixOne: "Fix one field.",
+  siteFormFixMany: "Fix {n} fields.",
+  siteFormSentTitle: "Your request was sent",
   /**
    * The header's button on a visitor's page, where "New chat" is: it removes
    * the conversation kept in the visitor's tab and shows the greeting again.
