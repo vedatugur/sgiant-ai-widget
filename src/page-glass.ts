@@ -304,6 +304,10 @@ export function pageGlassCss(): string {
     `${chat},${chat} .${P}-chatcol,${chat} .${P}-log{background:transparent}`,
     // 3
     `${G} .${P}-page-top{${BAR}}`,
+    `${G} .${P}-page-top{transition:transform 240ms var(--ease-out)}`,
+    `${G} .${P}-page-top.${P}-page-top-away:not(:focus-within){transform:translateY(-100%)}`,
+    // Reduced motion: the bar fades where it stands; it does not travel.
+    `@media (prefers-reduced-motion: reduce){${G} .${P}-page-top{transition:opacity 160ms ease}${G} .${P}-page-top.${P}-page-top-away:not(:focus-within){transform:none;opacity:0;pointer-events:none}}`,
     `${G} .${P}-page-main{margin-top:calc(var(--pg-top-h) * -1)}`,
     `${chat} .${P}-log{padding-block:calc(16px + var(--pg-top-h)) 28px;scroll-padding-block:calc(16px + var(--pg-top-h)) 28px}`,
     `${chat} .${P}-log.${P}-log-more{${FADE}}`,
@@ -522,6 +526,45 @@ export function followLogEnd(log: HTMLElement): () => void {
     sizes?.disconnect();
     kids?.disconnect();
     log.classList.remove(more);
+  };
+}
+
+/** How far the log moves one way before the bar answers: a thumb's tremor is not a direction. */
+const BAR_TURN_PX = 10;
+/**
+ * THE BAR LEAVES WHEN THE LOG GOES DOWN AND RETURNS WHEN IT COMES UP (3.13.0;
+ * the owner, 2026-12-09: the conversation and a form that opens need the
+ * room). On a glass page the bar already lies over the log, so it only
+ * slides away: nothing is laid out again. It stays while the log is within
+ * the bar's own height of its start, while one of its menus is open, and
+ * whenever something inside it has focus (the sheet says that too, so a
+ * keyboard never lands on a control it cannot see). Returns the cleanup.
+ */
+export function followBarWithLog(log: HTMLElement, bar: HTMLElement): () => void {
+  const away = `${PREFIX}-page-top-away`;
+  let last = log.scrollTop;
+  let run = 0;
+  const show = (): void => bar.classList.remove(away);
+  const read = (): void => {
+    const now = log.scrollTop;
+    const step = now - last;
+    last = now;
+    if (step === 0) return;
+    // A turn starts the count again.
+    run = Math.sign(step) === Math.sign(run) ? run + step : step;
+    if (now <= bar.offsetHeight) return show();
+    if (run <= -BAR_TURN_PX) return show();
+    if (run < BAR_TURN_PX) return;
+    if (bar.contains(document.activeElement)) return;
+    if (bar.querySelector('[aria-expanded="true"]')) return;
+    bar.classList.add(away);
+  };
+  log.addEventListener("scroll", read, { passive: true });
+  bar.addEventListener("focusin", show);
+  return () => {
+    log.removeEventListener("scroll", read);
+    bar.removeEventListener("focusin", show);
+    show();
   };
 }
 

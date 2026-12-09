@@ -2562,10 +2562,14 @@ export function createAiChatWidget(
       const at = (elm: Element): number => elm.getBoundingClientRect().top - view.top + log.scrollTop;
       const before = node.previousElementSibling;
       const formTop = at(node);
+      // What lies over the log's start (a glass page's bar) is in its
+      // scroll-padding: the block starts below that, not under it (3.13.0;
+      // on the live page the reply's first line was behind the bar).
+      const gap = Math.max(FORM_START_GAP, parseFloat(getComputedStyle(log).scrollPaddingTop) || 0);
       // The reply that opened it, when it is the line just above.
       const replyTop =
-        before && formTop - at(before) + FORM_FIRST_ROWS <= log.clientHeight ? at(before) : formTop;
-      const target = Math.max(0, replyTop - FORM_START_GAP);
+        before && formTop - at(before) + FORM_FIRST_ROWS <= log.clientHeight - gap ? at(before) : formTop;
+      const target = Math.max(0, replyTop - gap);
       if (target >= log.scrollHeight - log.clientHeight) return;
       log.scrollTop = target;
       mine = log.scrollTop;

@@ -1388,3 +1388,95 @@ test(
     }, BROWSER);
   }
 );
+
+/**
+ * THE BAR LEAVES WHEN THE LOG GOES DOWN AND RETURNS WHEN IT COMES UP (3.13.0).
+ * The owner, 2026-12-09: the conversation and a form that opens need the
+ * room. The bar lies over the log on a glass page, so it only slides away.
+ */
+test(
+  "in a browser, glass: the bar leaves as the log goes down, returns as it comes up, and never hides a focused control",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([390, 700], { mobile: true });
+      await mount(page, { look: "glass" });
+      await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+      const send = async (q: string, n: number) => {
+        await page.evaluate(`(() => { const b = document.querySelector(".${P}-input"); b.value = ${JSON.stringify(q)}; b.closest("form").requestSubmit(); })()`);
+        assert.ok(await until(page, `document.querySelectorAll(".${P}-msg.${P}-user").length === ${n} && window.__states.at(-1) === "ready" && !document.querySelector(".${P}-streaming")`));
+      };
+      for (let i = 1; i <= 4; i++) await send(`Soru ${i}: kahvaltı saat kaçta?`, i);
+      const read = `(() => {
+        const log = document.querySelector(".${P}-log");
+        const bar = document.querySelector(".${P}-page-top");
+        const s = getComputedStyle(bar);
+        return { away: bar.classList.contains("${P}-page-top-away"), transform: s.transform, top: log.scrollTop, max: log.scrollHeight - log.clientHeight, barH: bar.offsetHeight, transition: s.transitionProperty };
+      })()`;
+      const settle = async () => {
+        await page.evaluate(`new Promise((r) => setTimeout(r, 400))`);
+        return page.evaluate<Record<string, any>>(read);
+      };
+      const to = (y: string) => page.evaluate(`(() => { const log = document.querySelector(".${P}-log"); log.scrollTop = ${y}; })()`);
+      let s = await settle();
+      assert.ok(s.max > s.barH * 3, `the rig's log scrolls (${s.max}px)`);
+      assert.equal(s.transition, "transform", "only the transform moves");
+      // At the start of the log the bar is there.
+      await to("0");
+      s = await settle();
+      assert.equal(s.away, false, "at the log's start the bar stays");
+      // A tremor is not a direction.
+      await to("log.scrollTop + 4");
+      s = await settle();
+      assert.equal(s.away, false);
+      // Down, past the bar's own height: it leaves, by its transform only.
+      await to("200");
+      s = await settle();
+      assert.equal(s.away, true, "going down, the bar leaves");
+      assert.match(s.transform, /^matrix\(1, 0, 0, 1, 0, -\d+/, `it slid up (${s.transform})`);
+      // Up a little: it returns, wherever the log is.
+      await to("log.scrollTop - 30");
+      s = await settle();
+      assert.equal(s.away, false, "coming up, the bar returns");
+      assert.ok(["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(s.transform), s.transform);
+      // Gone again, then a keyboard reaches one of its controls: it is shown.
+      await to("log.scrollTop + 120");
+      s = await settle();
+      assert.equal(s.away, true);
+      await page.evaluate(`document.querySelector(".${P}-page-top button").focus()`);
+      s = await settle();
+      assert.equal(s.away, false, "a focused control is never out of sight");
+      // And while it holds the focus, going down does not take it away.
+      await to("log.scrollTop + 60");
+      s = await settle();
+      assert.equal(s.away, false);
+      assert.equal(await page.evaluate(`document.documentElement.scrollWidth - innerWidth`), 0);
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser, glass: a form that opens starts below the bar, not behind it",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([390, 460], { mobile: true });
+      await mount(page, { look: "glass", form: true });
+      await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+      await page.evaluate(`(() => { const b = document.querySelector(".${P}-input"); b.value = "Oda ayırmak istiyorum"; b.closest("form").requestSubmit(); })()`);
+      assert.ok(await until(page, `window.__states.at(-1) === "form"`));
+      await page.evaluate(`new Promise((r) => setTimeout(r, 1600))`);
+      const s = await page.evaluate<Record<string, number | boolean>>(`(() => {
+        const log = document.querySelector(".${P}-log");
+        const form = document.querySelector(".${P}-site-form");
+        const bar = document.querySelector(".${P}-page-top");
+        const shown = !bar.classList.contains("${P}-page-top-away");
+        const barBottom = shown ? bar.getBoundingClientRect().bottom : 0;
+        const first = (form.previousElementSibling ?? form).getBoundingClientRect();
+        return { scrolls: log.scrollHeight - log.clientHeight > 4, atEnd: log.scrollHeight - log.scrollTop - log.clientHeight < 4, formTop: form.getBoundingClientRect().top, firstTop: first.top, barBottom };
+      })()`);
+      assert.ok(s.scrolls && !s.atEnd, `the rig's block is taller than the view (${JSON.stringify(s)})`);
+      assert.ok((s.firstTop as number) >= (s.barBottom as number) - 1, `what is read first is below the bar (${JSON.stringify(s)})`);
+    }, BROWSER);
+  }
+);

@@ -31,7 +31,7 @@ import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
 import { injectPageStyles, injectPageTypeface } from "./page-styles";
-import { GLASS_ENTER_MS, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
+import { GLASS_ENTER_MS, followBarWithLog, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
 import { fontBasePath, typefaceStacks } from "./page-typefaces";
 import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
@@ -1367,7 +1367,7 @@ function build(
         c.form.before(held);
         placeOpening();
         // Glass: the log's bottom fades only while there is more below.
-        if (glass) cleanups.push(followLogEnd(c.log));
+        if (glass) cleanups.push(followLogEnd(c.log), followBarWithLog(c.log, top));
         // One live answer helper, after the last visitor message (3.12.0).
         cleanups.push(
           watchAnswerHelpers(c.log, () => {
