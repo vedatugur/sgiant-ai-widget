@@ -96,7 +96,7 @@ ${pg} .${P}-page-menu a[aria-current="true"]::after{content:"\\2713";color:var(-
 
 /* The chat: the window's own panel, made the page's middle. */
 ${pg} .${P}-page-main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;position:relative}
-${chat}{position:relative;inset:auto;z-index:auto;flex:1 1 auto;width:100%;max-width:none;height:auto;max-height:none;min-height:0;border-radius:0;box-shadow:none;animation:none;transition:none;--aiw-bg:var(--pg-bg);--aiw-surface:var(--pg-bg);--aiw-field-ring:var(--pg-ink);font-family:inherit}
+${chat}{position:relative;inset:auto;z-index:auto;flex:1 1 auto;width:100%;max-width:none;height:auto;max-height:none;min-height:0;border-radius:0;box-shadow:none;animation:none;transition:none;--aiw-bg:var(--pg-bg);--aiw-surface:var(--pg-bg);--aiw-field-ring:var(--pg-ink);--aiw-field-ring-fg:var(--pg-bg);font-family:inherit}
 ${chat} .${P}-header{display:none}
 ${chat} .${P}-chatcol{background:var(--pg-bg)}
 ${chat} .${P}-log{padding-block:16px 20px;padding-inline:max(16px,calc((100% - var(--pg-col)) / 2));gap:14px;background:var(--pg-bg)}
@@ -394,6 +394,7 @@ ${chat} .${P}-site-form .${P}-form-title{font-size:17px;font-weight:650}
 ${chat} .${P}-site-form .${P}-lead-form{gap:14px}
 ${chat} .${P}-site-form-label{font-size:14px}
 ${chat} .${P}-site-form-sub,${chat} .${P}-site-form-help,${chat} .${P}-site-form-prefilled{font-size:13px}
+${chat} .${P}-site-form-pair{font-size:16px}
 ${chat} .${P}-site-form .${P}-form-err{font-size:14px}
 /* A field to fix: its control in the error colour, not a frame round its label. */
 ${chat} .${P}-site-form .${P}-field-invalid{outline:0}
@@ -402,6 +403,27 @@ ${chat} .${P}-site-form .${P}-field-invalid :is(.${P}-field,.${P}-dr-end):not(.$
 ${pg} .${P}-age-s[aria-invalid="true"]{border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
 ${chat} .${P}-site-form-consent{font-size:14px;line-height:1.45}
 ${chat} .${P}-lead.${P}-site-form{padding:16px}
+/* 3.14.0, the form's feel on a page: at the page's size, in its colours.
+   A checked box's tick is the page's background on the ink (on a dark page
+   the window's white tick on the light ink was 2.1:1; the ink clears 4.5:1
+   against the background by construction, so the tick does on the ink). */
+${chat} .${P}-sf-progress{gap:8px;margin-block:-4px 14px}
+${chat} .${P}-sf-progress-t{font-size:13px;color:var(--pg-muted)}
+${chat} .${P}-sf-progress-bar{background:var(--pg-border)}
+${chat} .${P}-sf-progress-bar>i{background:var(--pg-ink)}
+${chat} .${P}-sf-ok{width:18px;height:18px;vertical-align:-4px;background:var(--pg-ok-bg);color:var(--pg-ok-ink)}
+${chat} .${P}-sf-ok svg{width:12px;height:12px}
+${chat} .${P}-sf-sum{padding-block:10px;padding-inline:12px;border:0;border-radius:10px;background:color-mix(in srgb,var(--pg-err) 9%,var(--pg-bg));color:var(--pg-err);font-size:14px}
+${chat} .${P}-sf-sent{gap:8px}
+${chat} .${P}-sf-sent-badge{width:44px;height:44px;background:var(--pg-ok-bg);color:var(--pg-ok-ink)}
+${chat} .${P}-sf-sent-badge svg{width:22px;height:22px}
+${chat} .${P}-sf-sent-title{font-size:17px;color:var(--pg-text)}
+${chat} .${P}-sf-sent .${P}-lead-ok{font-size:15px;line-height:1.55;color:var(--pg-text)}
+${chat} .${P}-sf-sent-sum>div{font-size:14px;border-top-color:var(--pg-border)}
+${chat} .${P}-sf-sent-sum dt{color:var(--pg-muted)}
+${chat} .${P}-sf-sent-sum dd{color:var(--pg-text)}
+${chat} .${P}-sf-sent>.${P}-br-sent{align-self:stretch;margin-block-start:4px}
+${pg}[data-nav="keys"] .${P}-panel.${P}-pagechat .${P}-sf-sent-title:focus-visible{outline:2px solid var(--pg-ink)}
 
 /* A refused booking request's way forward, and what it says once sent. */
 ${chat} .${P}-site-form-again{align-self:flex-start;min-height:var(--pg-hit);padding-block:0;padding-inline:16px;border:1px solid var(--pg-ink);border-radius:12px;background:transparent;color:var(--pg-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}

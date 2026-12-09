@@ -76,7 +76,7 @@ const REDUCE = "@media (prefers-reduced-motion: reduce)";
 
 test("the plain look is untouched: its sheet has no glass, and no glass rule reaches a plain page", () => {
   const plain = pageCss();
-  // Byte for byte the sheet 3.11.0 ships (59189 characters): a change to
+  // Byte for byte the sheet 3.14.0 ships: a change to
   // the plain page is a change to every `look: "plain"` page, made on
   // purpose, with this hash moved in the same commit. Moved for 3.11.0
   // (from 247f9244…, 3.9.1's 55233 characters): the root's font is
@@ -85,9 +85,14 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // the WeChat panel, its keyframes (and their reduced variant) and the
   // file field (the WeChat panel is the list item after its button's,
   // drawn under the row by `order`). Nothing a 3.10.0 plain page drew changed.
+  // Moved for 3.14.0 (from 88aa3ef1…, the form's feel): rules were ADDED for
+  // the form's count line, its ticks, the held-send sentence, the sent card
+  // and the date pair's font; and the chat's `--aiw-field-ring-fg` is now
+  // the page's background, so a checked box's tick is drawn in it on the
+  // ink (on a dark page the old light tick read about 2:1 on the light ink).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "88aa3ef1f2f03d5da61a81b24ccc39010cdd6660730ad93ab9ebf4ff98c9649e"
+    "a841b7b0aa4f73ca3423627a5c93dce7d14c65db4a3fdd0137144b43a6adb634"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

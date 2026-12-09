@@ -1321,7 +1321,8 @@ function build(
         return sentSiteForm(
           sent.formId.slice(0, 80),
           thanks,
-          facts ? drawSentFacts(facts, pack.booking, page.language, wasDemo) : null
+          facts ? drawSentFacts(facts, pack.booking, page.language, wasDemo) : null,
+          o.labels?.siteFormSentTitle ?? pack.window.siteFormSentTitle
         );
       },
       partNames: new Set(PAGE_PART_NAMES),

@@ -5340,6 +5340,8 @@ export function createAiChatWidget(
       extras,
       consentText: consent.text,
       privacyUrl: list.privacyUrl,
+      // The dates its sent card repeats, in the visitor's language.
+      lang: consent.language ?? (own === WIDGET_LABELS_TR ? "tr" : "en"),
       words: {
         optional: L("siteFormOptional"),
         prefilled: L("siteFormPrefilled"),
@@ -5364,6 +5366,10 @@ export function createAiChatWidget(
         checkOut: L("siteFormCheckOut"),
         sending: L("sending"),
         thanks: L("siteFormThanks"),
+        // 3.14.0, the form's feel.
+        progress: (done: number, total: number) => L("siteFormProgress", { done, total }),
+        fix: (n: number) => (n === 1 ? L("siteFormFixOne") : L("siteFormFixMany", { n })),
+        sentTitle: L("siteFormSentTitle"),
         files: {
           add: L("siteFormFileAdd"),
           uploading: L("siteFormFileUploading"),

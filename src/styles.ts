@@ -623,7 +623,12 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-site-form-sub{font-weight:500;color:var(--aiw-muted)}
 .${PREFIX}-site-form-help{font-size:var(--aiw-font-xs);color:var(--aiw-muted)}
 .${PREFIX}-field-invalid .${PREFIX}-site-form-rule{display:none}
-.${PREFIX}-site-form-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+/* 3.14.0: the check-in and check-out side by side only where both fit. A
+   date box needs about 10.6em of its own font (169px at 16px in Chrome:
+   its digits and its calendar button); at 320px the two columns were 123px
+   each and cut the date. Narrower, they stack. The pair's own font is its
+   boxes' (14px, 16px on a phone, 16px on a page), so the em is theirs. */
+.${PREFIX}-site-form-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.75em),1fr));gap:8px;font-size:var(--aiw-font-md)}
 .${PREFIX}-site-form-half{display:flex;flex-direction:column;gap:3px;min-width:0}
 .${PREFIX}-site-form-prefilled{font-size:var(--aiw-font-xs);color:var(--aiw-accent-ink)}
 .${PREFIX}-site-form-consent{align-items:flex-start;font-size:var(--aiw-font-xs)}
@@ -633,6 +638,59 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-site-form-later{border:none;background:none;color:var(--aiw-muted);font:inherit;font-size:var(--aiw-font-sm);padding:8px 6px;cursor:pointer}
 .${PREFIX}-site-form-later:disabled{opacity:.5;cursor:default}
 .${PREFIX}-site-form-trap{position:absolute;left:-10000px;width:1px;height:1px;opacity:0}
+/* 3.14.0, THE FORM'S FEEL (form-hissi-onerisi-2026-12, direction B). The
+   form arrives once: the card, then its fields one after another, the
+   consent and the buttons last, by TRANSITIONS under data-aiw-enter ("0"
+   the first frame, "1" while they run, then removed: site-form.ts
+   enterOnce), so a form moved or shown again never replays it. A right
+   field's tick fades in and draws (clip-path); a held send's one sentence
+   and a field's line fade down 4px; Send presses, and its words fade when
+   they change; the sent card's tick is drawn in its circle and its lines
+   rise after it. Transform, opacity and clip-path only, all under 300 ms
+   per element, the house curves; the reduced variant is below. */
+.${PREFIX}-lead.${PREFIX}-site-form{position:relative;animation:none;--sf-enter:cubic-bezier(0.23,1,0.32,1);--sf-move:cubic-bezier(0.77,0,0.175,1);--sf-step:40ms}
+.${PREFIX}-site-form[data-aiw-enter="0"]{opacity:0;transform:translateY(8px)}
+.${PREFIX}-site-form[data-aiw-enter="1"]{transition:opacity 240ms var(--sf-enter),transform 240ms var(--sf-enter)}
+.${PREFIX}-site-form[data-aiw-enter="0"] .${PREFIX}-sf-in,.${PREFIX}-sf-sent[data-aiw-enter="0"] .${PREFIX}-sf-in{opacity:0;transform:translateY(6px)}
+.${PREFIX}-site-form[data-aiw-enter="1"] .${PREFIX}-sf-in{transition:opacity 200ms var(--sf-enter) calc(60ms + var(--sf-i,0) * var(--sf-step)),transform 200ms var(--sf-enter) calc(60ms + var(--sf-i,0) * var(--sf-step))}
+.${PREFIX}-sf-sent[data-aiw-enter="1"] .${PREFIX}-sf-in{transition:opacity 200ms var(--sf-enter) calc(100ms + var(--sf-i,0) * var(--sf-step)),transform 200ms var(--sf-enter) calc(100ms + var(--sf-i,0) * var(--sf-step))}
+.${PREFIX}-sf-live{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.${PREFIX}-sf-progress{display:flex;flex-direction:column;gap:5px;margin:-2px 0 10px}
+.${PREFIX}-sf-progress[hidden]{display:none}
+.${PREFIX}-sf-progress-t{font-size:var(--aiw-font-xs);line-height:1.4;color:var(--aiw-muted);font-variant-numeric:tabular-nums}
+.${PREFIX}-sf-progress-bar{height:3px;border-radius:2px;background:var(--aiw-border);overflow:hidden}
+.${PREFIX}-sf-progress-bar>i{display:block;height:100%;background:var(--aiw-field-ring);transform-origin:left center;transform:scaleX(0);transition:transform 260ms var(--sf-move)}
+[dir=rtl] .${PREFIX}-sf-progress-bar>i{transform-origin:right center}
+.${PREFIX}-sf-ok{display:inline-grid;place-items:center;width:14px;height:14px;margin-inline-start:6px;vertical-align:-2px;border-radius:50%;background:var(--aiw-ok-bg);color:var(--aiw-ok-text);opacity:0;transition:opacity 180ms var(--sf-enter)}
+.${PREFIX}-sf-ok svg{display:block;clip-path:inset(0 100% 0 0);transition:clip-path 220ms var(--sf-enter)}
+.${PREFIX}-sf-valid .${PREFIX}-sf-ok{opacity:1}
+.${PREFIX}-sf-valid .${PREFIX}-sf-ok svg{clip-path:inset(0 0 0 0)}
+.${PREFIX}-sf-sum{padding:8px 10px;border:1px solid var(--aiw-danger-border);border-radius:var(--aiw-radius-md);background:var(--aiw-danger-bg);color:var(--aiw-danger-text);font-size:var(--aiw-font-sm);font-weight:600;line-height:1.4}
+.${PREFIX}-sf-sum[hidden]{display:none}
+.${PREFIX}-site-form .${PREFIX}-form-err[data-aiw-enter="0"],.${PREFIX}-sf-sum[data-aiw-enter="0"]{opacity:0;transform:translateY(-4px)}
+.${PREFIX}-site-form .${PREFIX}-form-err[data-aiw-enter="1"],.${PREFIX}-sf-sum[data-aiw-enter="1"]{transition:opacity 160ms var(--sf-enter),transform 160ms var(--sf-enter)}
+.${PREFIX}-site-form .${PREFIX}-lead-btn{transition:transform 120ms var(--sf-enter)}
+.${PREFIX}-site-form .${PREFIX}-lead-btn:active:not(:disabled){transform:scale(.97)}
+.${PREFIX}-site-form .${PREFIX}-lead-btn[aria-busy="true"]{opacity:1;cursor:progress}
+.${PREFIX}-lead-btn-t{display:inline-block}
+.${PREFIX}-lead-btn-t[data-aiw-enter="0"]{opacity:0}
+.${PREFIX}-lead-btn-t[data-aiw-enter="1"]{transition:opacity 160ms var(--sf-enter)}
+.${PREFIX}-sf-sent{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.${PREFIX}-sf-sent>*{max-width:100%}
+.${PREFIX}-sf-sent-badge{display:grid;place-items:center;width:36px;height:36px;margin-bottom:2px;border-radius:50%;background:var(--aiw-ok-bg);color:var(--aiw-ok-text)}
+.${PREFIX}-sf-sent-badge svg{display:block;clip-path:inset(0 0 0 0)}
+.${PREFIX}-sf-sent[data-aiw-enter="0"] .${PREFIX}-sf-sent-badge{opacity:0;transform:scale(.9)}
+.${PREFIX}-sf-sent[data-aiw-enter="1"] .${PREFIX}-sf-sent-badge{transition:opacity 200ms var(--sf-enter),transform 240ms var(--sf-enter)}
+.${PREFIX}-sf-sent[data-aiw-enter="0"] .${PREFIX}-sf-sent-badge svg{clip-path:inset(0 100% 0 0)}
+.${PREFIX}-sf-sent[data-aiw-enter="1"] .${PREFIX}-sf-sent-badge svg{transition:clip-path 260ms var(--sf-enter) 80ms}
+.${PREFIX}-sf-sent-title{font-size:var(--aiw-font-lg);font-weight:650;line-height:1.35;color:var(--aiw-text)}
+.${PREFIX}-sf-sent-title:focus{outline:none}
+.${PREFIX}-sf-sent-title:focus-visible{outline:2px solid var(--aiw-field-ring);outline-offset:2px;border-radius:4px}
+.${PREFIX}-sf-sent .${PREFIX}-lead-ok{font-size:var(--aiw-font-sm);font-weight:400;line-height:1.5;color:var(--aiw-text)}
+.${PREFIX}-sf-sent-sum{align-self:stretch;margin:4px 0 0;display:flex;flex-direction:column}
+.${PREFIX}-sf-sent-sum>div{display:flex;justify-content:space-between;gap:12px;padding-block:6px;border-top:1px solid var(--aiw-border);font-size:var(--aiw-font-sm);line-height:1.4}
+.${PREFIX}-sf-sent-sum dt{min-width:0;color:var(--aiw-muted)}
+.${PREFIX}-sf-sent-sum dd{min-width:0;margin:0;font-weight:600;text-align:end;overflow-wrap:anywhere;color:var(--aiw-text)}
 /* A form's file field (3.11.0): the real file input sits under its button,
    visually hidden but focusable, and the button shows its focus ring. The
    list of chosen files enters with the shared rise; the progress bar grows
@@ -1085,6 +1143,7 @@ ${darkWhenHostSaysSo}
      rest of the text to compensate. */
   .${PREFIX}-input,.${PREFIX}-edit-input,.${PREFIX}-question-input,
   .${PREFIX}-lead-form input,.${PREFIX}-lead-form textarea{font-size:var(--aiw-font-xl)}
+  .${PREFIX}-lead-form .${PREFIX}-site-form-pair{font-size:var(--aiw-font-xl)}
   .${PREFIX}-panel{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   /* While the soft keyboard is up it covers the home indicator, but iOS keeps
      reporting safe-area-inset-bottom as if it were still there — leaving a
@@ -1157,6 +1216,22 @@ ${advancedRules}
 .${PREFIX}-side,.${PREFIX}-scrim{transition:none!important}
 .${PREFIX}-log{scroll-behavior:auto}
 .${PREFIX}-file-bar>i{transition:none}
+/* The form's feel (3.14.0): the same moments, opacity only and shorter;
+   its fields still come in order, 15 ms apart; the ticks are there, not
+   drawn; a press dims. The required count's line steps, as a file's
+   progress bar does (no transform moves under less motion). */
+.${PREFIX}-site-form[data-aiw-enter="0"],.${PREFIX}-site-form[data-aiw-enter="0"] .${PREFIX}-sf-in,.${PREFIX}-sf-sent[data-aiw-enter="0"] .${PREFIX}-sf-in,.${PREFIX}-sf-sent[data-aiw-enter="0"] .${PREFIX}-sf-sent-badge,.${PREFIX}-site-form .${PREFIX}-form-err[data-aiw-enter="0"],.${PREFIX}-sf-sum[data-aiw-enter="0"]{transform:none}
+.${PREFIX}-site-form[data-aiw-enter="1"]{transition:opacity 160ms var(--sf-enter)}
+.${PREFIX}-site-form[data-aiw-enter="1"] .${PREFIX}-sf-in,.${PREFIX}-sf-sent[data-aiw-enter="1"] .${PREFIX}-sf-in{transition:opacity 160ms var(--sf-enter) calc(var(--sf-i,0) * 15ms)}
+.${PREFIX}-sf-sent[data-aiw-enter="1"] .${PREFIX}-sf-sent-badge{transition:opacity 160ms var(--sf-enter)}
+.${PREFIX}-sf-sent[data-aiw-enter="0"] .${PREFIX}-sf-sent-badge svg{clip-path:none}
+.${PREFIX}-sf-sent[data-aiw-enter="1"] .${PREFIX}-sf-sent-badge svg{transition:none}
+.${PREFIX}-site-form .${PREFIX}-form-err[data-aiw-enter="1"],.${PREFIX}-sf-sum[data-aiw-enter="1"]{transition:opacity 120ms var(--sf-enter)}
+.${PREFIX}-sf-ok{transition:opacity 120ms var(--sf-enter)}
+.${PREFIX}-sf-ok svg{clip-path:none;transition:none}
+.${PREFIX}-sf-progress-bar>i{transition:none}
+.${PREFIX}-site-form .${PREFIX}-lead-btn{transition:opacity 120ms var(--sf-enter)}
+.${PREFIX}-site-form .${PREFIX}-lead-btn:active:not(:disabled){transform:none;opacity:.85}
 }
 `;
   const style = document.createElement("style");

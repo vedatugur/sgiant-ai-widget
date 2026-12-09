@@ -355,8 +355,17 @@ export function drawFileField(o: {
   caption: () => HTMLElement;
   words: SiteFormFileWords;
   files: SiteFormFiles | null;
+  /** 3.14.0: a file attached, failed or removed (the form's tick and count). */
+  onChange?: () => void;
 }): FileFieldControl {
   const { field: f, id, words: w } = o;
+  const changed = () => {
+    try {
+      o.onChange?.();
+    } catch {
+      /* the form's feel is not the field's problem */
+    }
+  };
   const limits = fileLimits(f);
   const node = el("div", `${PREFIX}-file-field`);
   const cap = o.caption();
@@ -416,6 +425,7 @@ export function drawFileField(o: {
     if (e.handle && e.remove) void e.remove();
     e.li.remove();
     sync();
+    changed();
     // Focus stays in the list: the next file's button, else the one before,
     // else the picker.
     const next = entries[at] ?? entries[at - 1];
@@ -483,6 +493,7 @@ export function drawFileField(o: {
       err.hidden = false;
       err.textContent = message;
       announce(`${file.name} — ${message}`);
+      changed();
     };
     entry.done = (async () => {
       if (!o.files) return failed(w.failed);
@@ -503,6 +514,7 @@ export function drawFileField(o: {
       bar.hidden = true;
       state.textContent = w.attached;
       announce(`${file.name} — ${w.attached}`);
+      changed();
     })();
   };
 

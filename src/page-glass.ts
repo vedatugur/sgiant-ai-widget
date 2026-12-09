@@ -267,6 +267,10 @@ const NO_FROST = "@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdro
  *     the test computes each on those two tints over the most tinted wash.
  *     The ink is not chosen against them (no ink is drawn on Copy; its ring
  *     needs 3:1 and clears it).
+ *     A form the assistant opens (3.14.0) is a card of the box's glass, its
+ *     lines the glass's edge; its fields and words stay on the page's own
+ *     opaque colours. The test computes its words (text, muted, ink, the
+ *     error, the ok tick) on the box's tint over the most tinted wash.
  *  6. Send: a press, and a fade into and out of its busy state.
  *  7. Messages rise as they arrive: once, when the line is added (a stream
  *     only grows it, the animation never restarts mid-answer). Those drawn
@@ -336,6 +340,11 @@ export function pageGlassCss(): string {
     `${chat} .${P}-input{${BOX}}`,
     `${chat} .${P}-input::placeholder{color:var(--pg-muted)}`,
     `${chat} .${P}-input:focus{border-color:var(--pg-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pg-ink) 16%,transparent),var(--pg-glass-shadow)}`,
+    // 5b (3.14.0): a form the assistant opens is a card of the box's glass;
+    // its lines are the glass's edge.
+    `${chat} .${P}-lead.${P}-site-form{${BOX}}`,
+    `${chat} .${P}-sf-sent-sum>div{border-top-color:var(--pg-glass-edge)}`,
+    `${chat} .${P}-sf-progress-bar{background:var(--pg-glass-edge)}`,
     // 6
     `${chat} .${P}-form-row .${P}-send{${SEND("var(--pg-accent)")};transition:transform 120ms ${enter},opacity 160ms ${enter}}`,
     `${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:scale(.97)}`,

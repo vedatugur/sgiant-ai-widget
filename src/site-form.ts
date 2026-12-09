@@ -29,6 +29,7 @@ import {
   type SiteFormFileWords,
   type SiteFormFiles,
 } from "./site-form-files";
+import { formatDay } from "./availability";
 
 export const SITE_FORM_TAG = "site-form";
 
@@ -432,7 +433,21 @@ export interface SiteFormWords {
   thanks: string;
   /** 3.11.0: a file field's own words. */
   files?: SiteFormFileWords;
+  /** 3.14.0, the form's feel: how many required fields are done
+   *  ("2 / 5 zorunlu alan tamam"). */
+  progress?: (done: number, total: number) => string;
+  /** 3.14.0: the one sentence a held send says ("3 alanı düzeltin."). */
+  fix?: (n: number) => string;
+  /** 3.14.0: the sent card's heading ("Talebiniz gönderildi"). */
+  sentTitle?: string;
 }
+
+/** The form's feel words when a caller gave none (English). */
+const FEEL_WORDS_EN = {
+  progress: (done: number, total: number) => `Required fields done: ${done} / ${total}`,
+  fix: (n: number) => (n === 1 ? "Fix one field." : `Fix ${n} fields.`),
+  sentTitle: "Your request was sent",
+};
 
 /** A file field's words when a caller gave none (English). */
 const FILE_WORDS_EN: SiteFormFileWords = {
@@ -533,7 +548,93 @@ interface Control {
   settled?: () => Promise<void>;
   busy?: () => boolean;
   discard?: () => void;
+  /** Drawn by the page (a booking request's dates, guests, room). */
+  custom?: boolean;
 }
+
+/**
+ * 3.14.0, THE FORM'S FEEL (direction B of form-hissi-onerisi-2026-12):
+ * the same form, the same fields, rules and body, drawn with care.
+ *
+ *  - It ARRIVES ONCE: the card rises, then its fields one after another,
+ *    the consent and the buttons last (`enterOnce`). By transitions under an
+ *    attribute that is removed when they end, so a form moved, shown again
+ *    or drawn behind a closed window never plays it twice.
+ *  - A field that is right says so QUIETLY: a small tick beside its label
+ *    (a shape, not a colour alone), drawn when the visitor leaves it or
+ *    commits a choice. A shown error goes the moment the answer is right; a
+ *    new one never appears while typing, only on leaving a field whose
+ *    answer has the wrong form (an e-mail, a phone), or on Send.
+ *  - A line under the title counts the required fields done; a screen
+ *    reader hears it politely when a field is left, not on every key.
+ *  - A held send says ONE thing, once: "3 alanı düzeltin." at the top (the
+ *    only alert), with focus on the first field to fix; each field's own
+ *    line is tied to it by aria-describedby and read when it is reached.
+ *  - Send answers a press, says it is sending and cannot be pressed twice;
+ *    the sent state is a card: a drawn tick, a heading that takes focus, the
+ *    thanks and what was asked (choices, dates, times and numbers; never
+ *    anything typed in a box, never contact details, never a file).
+ *
+ * SEAMS FOR A STEPPED FORM (direction A, for long forms, next): every field
+ * is judged by `judgeOf` alone; what counts toward the progress is
+ * `progressItems`; `enterOnce` takes any list of nodes in order (a step's);
+ * `held` says the one sentence and focuses the first field to fix in what
+ * it is given; `drawSent` builds the card from the controls. None of them
+ * assumes every field is on screen at once.
+ */
+const OK_TICK =
+  '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+const SENT_TICK =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+
+/** The attribute under which a node's entrance is drawn: "0" its first
+ *  frame (nothing shown), "1" while it transitions in; then gone. */
+export const ENTER_ATTR = "data-aiw-enter";
+/** The most an entrance may take, delays included, before its attribute
+ *  goes (the stylesheet's longest: the seventh item's 40 ms steps, its
+ *  200 ms and the card's head start). */
+export const ENTER_MAX_MS = 700;
+
+/**
+ * Play a node's entrance once: its first frame with `ENTER_ATTR="0"`, the
+ * next with "1" (the transitions run), and the attribute removed after
+ * `ms`. Waits for the node to be in the document; a hidden tab, where no
+ * frame comes, gets the node as it stands, without the entrance.
+ */
+export function enterOnce(node: HTMLElement, ms = ENTER_MAX_MS): void {
+  if (typeof requestAnimationFrame !== "function") return;
+  node.setAttribute(ENTER_ATTR, "0");
+  let frames = 0;
+  let done = false;
+  const end = () => {
+    if (done) return;
+    done = true;
+    node.removeAttribute(ENTER_ATTR);
+  };
+  const tick = () => {
+    if (done) return;
+    if (!node.isConnected) {
+      if (++frames < 120) requestAnimationFrame(tick);
+      else end();
+      return;
+    }
+    // One frame drawn at "0", then "1": the transitions start from it.
+    requestAnimationFrame(() => {
+      if (done) return;
+      node.setAttribute(ENTER_ATTR, "1");
+      setTimeout(end, ms);
+    });
+  };
+  requestAnimationFrame(tick);
+  // No frame at all (a background tab): shown as it is.
+  setTimeout(() => {
+    if (node.getAttribute(ENTER_ATTR) === "0") end();
+  }, ms + 1000);
+}
+
+/** A field's entrance order: the first six one after another, the rest
+ *  together, then the consent, then the buttons. */
+const ENTER_LAST = 6;
 
 /** The forms drawn, each with how to put values in later. */
 const prefillers = new WeakMap<HTMLElement, (prefill: Record<string, unknown>) => void>();
@@ -582,9 +683,16 @@ export function buildSiteForm(input: {
   /** 3.11.0: how a file field's files reach the api; without it a file
    *  field says each file could not be attached. */
   files?: SiteFormFiles | null;
+  /** 3.14.0: the visitor's language, for the dates the sent card repeats. */
+  lang?: string;
 }): HTMLElement {
   const extras = input.extras ?? null;
   const { def, words: w } = input;
+  const feel = {
+    progress: w.progress ?? FEEL_WORDS_EN.progress,
+    fix: w.fix ?? FEEL_WORDS_EN.fix,
+    sentTitle: w.sentTitle ?? FEEL_WORDS_EN.sentTitle,
+  };
   const n = ++seq;
   // Kept out of a host's session recordings (3.8.0).
   const wrap = maskForRecording(el("div", `${PREFIX}-lead ${PREFIX}-site-form`));
@@ -592,17 +700,52 @@ export function buildSiteForm(input: {
   const title = el("div", `${PREFIX}-form-title`);
   title.textContent = def.name;
   wrap.appendChild(title);
+  // The required fields done, under the title: words and a line, both for
+  // the eye; a screen reader hears `polite` instead, when a field is left.
+  const progress = el("div", `${PREFIX}-sf-progress`);
+  progress.setAttribute("aria-hidden", "true");
+  const progressText = el("div", `${PREFIX}-sf-progress-t`);
+  const progressBar = el("div", `${PREFIX}-sf-progress-bar`);
+  const progressFill = el("i", "");
+  progressBar.appendChild(progressFill);
+  progress.appendChild(progressText);
+  progress.appendChild(progressBar);
+  wrap.appendChild(progress);
   const form = el("form", `${PREFIX}-lead-form`) as HTMLFormElement;
   form.noValidate = true;
   wrap.appendChild(form);
+  // What a screen reader is told: once, assertively, when a send is held;
+  // politely, how many required fields are done.
+  const alertLine = el("div", `${PREFIX}-sf-live`);
+  alertLine.setAttribute("role", "alert");
+  const politeLine = el("div", `${PREFIX}-sf-live`);
+  politeLine.setAttribute("role", "status");
+  politeLine.setAttribute("aria-live", "polite");
+  wrap.appendChild(alertLine);
+  wrap.appendChild(politeLine);
+  /** A new node each time, so the same words twice are said twice. */
+  const tell = (line: HTMLElement, text: string) => {
+    line.textContent = "";
+    if (!text) return;
+    const s = document.createElement("span");
+    s.textContent = text;
+    line.appendChild(s);
+  };
 
   const controls: Control[] = [];
   let anyPrefilled = false;
 
+  const okMark = (): HTMLElement => {
+    const m = el("span", `${PREFIX}-sf-ok`);
+    m.setAttribute("aria-hidden", "true");
+    m.innerHTML = OK_TICK;
+    return m;
+  };
   const caption = (f: SiteFormField, forId?: string): HTMLElement => {
     const lab = el(forId ? "label" : "span", `${PREFIX}-site-form-label`);
     if (forId) lab.setAttribute("for", forId);
     lab.textContent = f.required || coveredByContactRule(def, f) ? f.label : `${f.label} ${w.optional}`;
+    lab.appendChild(okMark());
     return lab;
   };
   const mkInput = (type: string, id: string): HTMLInputElement => {
@@ -612,11 +755,13 @@ export function buildSiteForm(input: {
     return i;
   };
 
-  for (const f of def.fields) {
+  for (const [at, f] of def.fields.entries()) {
     const id = `${PREFIX}-sf${n}-${f.id}`;
-    const box = el("div", `${PREFIX}-site-form-field`);
+    const box = el("div", `${PREFIX}-site-form-field ${PREFIX}-sf-in`);
+    box.style.setProperty("--sf-i", String(Math.min(at, ENTER_LAST - 1)));
+    // Not an alert (3.14.0): the held send's one sentence is; this line is
+    // tied to its field (aria-describedby) and read when the field is.
     const err = el("div", `${PREFIX}-form-err`);
-    err.setAttribute("role", "alert");
     err.id = `${id}-err`;
     err.hidden = true;
     const pre = prefillFor(f, input_prefill(input.prefill, f.id));
@@ -639,6 +784,8 @@ export function buildSiteForm(input: {
         caption: () => caption(f),
         words: w.files ?? FILE_WORDS_EN,
         files: input.files ?? null,
+        // A file attached, failed or removed: its mark and the count.
+        onChange: () => settle(),
       });
       box.appendChild(fileCtl.node);
       const ctl = fileCtl;
@@ -779,6 +926,7 @@ export function buildSiteForm(input: {
       node: box,
       err,
       read,
+      ...(custom ? { custom: true } : {}),
       ...(custom?.check ? { check: custom.check } : {}),
       ...(custom?.set ? { set: custom.set } : {}),
       ...(custom?.focus ? { focus: custom.focus } : {}),
@@ -798,6 +946,9 @@ export function buildSiteForm(input: {
     for (const c of controls)
       if (c.set && Object.prototype.hasOwnProperty.call(prefill, c.field.id))
         c.set(prefill[c.field.id]);
+    // What the card put in may be right, or may now be wrong.
+    for (const c of controls) recheck(c);
+    settle();
   });
 
   if (anyPrefilled) {
@@ -805,6 +956,10 @@ export function buildSiteForm(input: {
     note.textContent = w.prefilled;
     form.insertBefore(note, form.firstChild);
   }
+  // A held send's one sentence, at the top of the form (3.14.0).
+  const summary = el("div", `${PREFIX}-sf-sum`);
+  summary.hidden = true;
+  form.insertBefore(summary, form.firstChild);
 
   // The field no person sees: a script that fills every box fills it.
   const trap = el("input", `${PREFIX}-site-form-trap`) as HTMLInputElement;
@@ -815,7 +970,8 @@ export function buildSiteForm(input: {
   trap.setAttribute("aria-hidden", "true");
   form.appendChild(trap);
 
-  const consentRow = el("label", `${PREFIX}-field-check ${PREFIX}-site-form-consent`);
+  const consentRow = el("label", `${PREFIX}-field-check ${PREFIX}-site-form-consent ${PREFIX}-sf-in`);
+  consentRow.style.setProperty("--sf-i", String(Math.min(def.fields.length, ENTER_LAST)));
   const consentBox = el("input", `${PREFIX}-check`) as HTMLInputElement;
   consentBox.type = "checkbox";
   consentRow.appendChild(consentBox);
@@ -829,12 +985,31 @@ export function buildSiteForm(input: {
   consentCap.appendChild(link);
   consentRow.appendChild(consentCap);
   form.appendChild(consentRow);
+  // Tied to the box, not an alert (3.14.0).
   const consentErr = el("div", `${PREFIX}-form-err`);
-  consentErr.setAttribute("role", "alert");
+  consentErr.id = `${PREFIX}-sf${n}-consent-err`;
   consentErr.hidden = true;
   consentErr.textContent = w.consent;
   form.appendChild(consentErr);
+  const sayConsent = (wrong: boolean) => {
+    const was = consentErr.hidden;
+    consentErr.hidden = !wrong;
+    if (wrong) {
+      consentBox.setAttribute("aria-invalid", "true");
+      consentBox.setAttribute("aria-describedby", consentErr.id);
+      if (was) enterOnce(consentErr, 200);
+    } else {
+      consentBox.removeAttribute("aria-invalid");
+      consentBox.removeAttribute("aria-describedby");
+    }
+  };
+  consentBox.addEventListener("change", () => {
+    if (consentBox.checked && !consentErr.hidden) sayConsent(false);
+    recount();
+  });
 
+  // The send failed for a reason no field holds (the network, the
+  // server's sentence): said at once, the one alert of that moment.
   const failed = el("div", `${PREFIX}-form-err`);
   failed.setAttribute("role", "alert");
   failed.hidden = true;
@@ -854,10 +1029,22 @@ export function buildSiteForm(input: {
     form.appendChild(again);
   }
 
-  const row = el("div", `${PREFIX}-site-form-actions`);
+  const row = el("div", `${PREFIX}-site-form-actions ${PREFIX}-sf-in`);
+  row.style.setProperty("--sf-i", String(Math.min(def.fields.length + 1, ENTER_LAST + 1)));
   const submit = el("button", `${PREFIX}-lead-btn`) as HTMLButtonElement;
   submit.type = "submit";
-  submit.textContent = w.send;
+  // Its words in a span of their own, so a new state's words fade in
+  // (3.14.0); the button's text is still only them.
+  const submitText = el("span", `${PREFIX}-lead-btn-t`);
+  submit.appendChild(submitText);
+  const label = (text: string, busy = false) => {
+    const changed = submitText.textContent !== text;
+    submitText.textContent = text;
+    if (busy) submit.setAttribute("aria-busy", "true");
+    else submit.removeAttribute("aria-busy");
+    if (changed && submit.isConnected) enterOnce(submitText, 200);
+  };
+  label(w.send);
   const later = el("button", `${PREFIX}-site-form-later`) as HTMLButtonElement;
   later.type = "button";
   later.textContent = w.notNow;
@@ -873,6 +1060,7 @@ export function buildSiteForm(input: {
   });
 
   const say = (c: Control, p: SiteFormProblem | { text: string } | null) => {
+    const was = c.err.hidden;
     c.err.hidden = p === null;
     c.err.textContent =
       p !== null && typeof p === "object"
@@ -887,6 +1075,8 @@ export function buildSiteForm(input: {
               ? w[p]
               : "";
     c.node.classList.toggle(`${PREFIX}-field-invalid`, p !== null);
+    if (p !== null) c.node.classList.remove(`${PREFIX}-sf-valid`);
+    if (p !== null && was) enterOnce(c.err, 200);
     const wrong = p && c.invalid ? new Set(c.invalid()) : null;
     for (const x of c.node.querySelectorAll<HTMLElement>("input,select,textarea")) {
       if (p && (!wrong || wrong.has(x))) {
@@ -899,6 +1089,175 @@ export function buildSiteForm(input: {
         else x.removeAttribute("aria-describedby");
       }
     }
+  };
+
+  // ── 3.14.0: each field judged as the visitor goes ───────────────────
+  /** Every answer as it stands (what the contact rule reads). */
+  const answersNow = (): Record<string, SiteFormValue> => {
+    const out: Record<string, SiteFormValue> = {};
+    for (const c of controls) {
+      const v = c.read();
+      if (v !== undefined) out[c.field.id] = v;
+    }
+    return out;
+  };
+  /** One field's problem, by the same rules the send uses. */
+  const judgeOf = (
+    c: Control,
+    answers: Record<string, SiteFormValue> = answersNow()
+  ): SiteFormProblem | { text: string } | null => {
+    const v = c.read();
+    const own = c.check?.(v) ?? null;
+    const p = own ? { text: own } : checkValue(c.field, v);
+    return p ?? contactRuleProblems(def, answers)[c.field.id] ?? null;
+  };
+  /** Something in it: a box with words, a choice made, both dates. */
+  const filled = (c: Control): boolean => {
+    const v = c.read();
+    if (v === undefined || v === "" || v === "false") return false;
+    if (Array.isArray(v)) return v.length > 0;
+    if (isObj(v)) return !!v.from && !!v.to;
+    return true;
+  };
+  /** Shown to the visitor: not a field the page hid (a booking request's
+   *  children's ages with no children). */
+  const shown = (c: Control): boolean => !c.node.hidden;
+  const right = (c: Control, answers?: Record<string, SiteFormValue>): boolean =>
+    filled(c) && judgeOf(c, answers) === null;
+  /** A field's tick: on when it is right, off the moment it is not. A
+   *  single checkbox is its own mark and has none. */
+  const mark = (c: Control, on: boolean) => {
+    if (c.field.type === "checkbox") return;
+    c.node.classList.toggle(`${PREFIX}-sf-valid`, on);
+  };
+  /** While typing: a shown error goes once the answer is right; a tick
+   *  goes once it is not. Nothing new is said. */
+  const recheck = (c: Control, answers: Record<string, SiteFormValue> = answersNow()) => {
+    const ok = right(c, answers);
+    if (!c.err.hidden && judgeOf(c, answers) === null) say(c, null);
+    if (!ok) mark(c, false);
+  };
+  /** On leaving a field, or a choice made: right is ticked; an answer of
+   *  the wrong form (an e-mail, a phone, a number, the dates' order) is
+   *  said now. An empty field is not: it is said on Send. */
+  const commit = (c: Control, answers: Record<string, SiteFormValue> = answersNow()) => {
+    if (!filled(c)) {
+      recheck(c, answers);
+      return;
+    }
+    const p = judgeOf(c, answers);
+    if (p) say(c, p);
+    else if (!c.err.hidden) say(c, null);
+    mark(c, p === null);
+  };
+
+  /** What counts toward the progress: each required field shown, and a
+   *  contact rule's pair as one. */
+  const progressItems = (): Array<() => boolean> => {
+    const items: Array<() => boolean> = [];
+    const ruled = controls.filter((c) => coveredByContactRule(def, c.field));
+    for (const c of controls)
+      if (c.field.required && shown(c) && !ruled.includes(c)) items.push(() => right(c));
+    if (ruled.length) items.push(() => ruled.some((c) => right(c)));
+    return items;
+  };
+  let lastDone = -1;
+  /** The count and its line, now (for the eye). */
+  const recount = (): { done: number; total: number } => {
+    const items = progressItems();
+    const done = items.filter((x) => x()).length;
+    const total = items.length;
+    progress.hidden = total === 0;
+    progressText.textContent = total ? feel.progress(done, total) : "";
+    progressFill.style.transform = `scaleX(${total ? done / total : 0})`;
+    // The summary follows the fixes: fewer to fix, then gone.
+    if (!summary.hidden) {
+      const left = controls.filter((c) => !c.err.hidden).length + (consentErr.hidden ? 0 : 1);
+      if (left) summary.textContent = feel.fix(left);
+      else {
+        summary.hidden = true;
+        tell(alertLine, "");
+      }
+    }
+    return { done, total };
+  };
+  /** The count, said politely, only when it moved. */
+  const announce = () => {
+    const { done, total } = recount();
+    if (!total || done === lastDone) return;
+    const first = lastDone < 0;
+    lastDone = done;
+    if (!first) tell(politeLine, feel.progress(done, total));
+  };
+  /** After a change no event names (a file's upload, a card's prefill). */
+  const settle = () => {
+    const answers = answersNow();
+    for (const c of controls) {
+      recheck(c, answers);
+      if (right(c, answers)) mark(c, true);
+    }
+    announce();
+  };
+
+  for (const c of controls) {
+    const box = c.node;
+    const typed = () => {
+      const answers = answersNow();
+      recheck(c, answers);
+      // The rule's pair: one answered clears the other's error.
+      if (coveredByContactRule(def, c.field))
+        for (const o of controls) if (o !== c && coveredByContactRule(def, o.field)) recheck(o, answers);
+      recount();
+    };
+    box.addEventListener("input", typed);
+    box.addEventListener("change", (e) => {
+      typed();
+      // A choice, a date, a file is committed when it changes; a box of
+      // words when it is left.
+      const t = e.target as HTMLElement | null;
+      const words = t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && /^(text|email|tel|number|search|url)$/.test(t.type));
+      if (!words) {
+        commit(c);
+        announce();
+      }
+    });
+    box.addEventListener("focusout", (e) => {
+      const to = (e as FocusEvent).relatedTarget as Node | null;
+      if (to && box.contains(to)) return;
+      commit(c);
+      announce();
+    });
+    // A page's own controls (steppers, a calendar's days) change the
+    // answer with a click and no input event.
+    if (c.custom)
+      box.addEventListener("click", () =>
+        requestAnimationFrame(() => {
+          typed();
+          if (right(c)) mark(c, true);
+          announce();
+        })
+      );
+  }
+  // Prefilled and right from the start: ticked, and counted (not said).
+  {
+    const answers = answersNow();
+    for (const c of controls) if (right(c, answers)) mark(c, true);
+    announce();
+  }
+
+  /**
+   * A HELD SEND (3.14.0): one sentence at the top, the only thing said out
+   * loud; each field's own line waits for its field. `fields` is how many
+   * fields are wrong; the consent box counts as one more.
+   */
+  const held = (fields: number) => {
+    const count = fields + (consentErr.hidden ? 0 : 1);
+    if (!count) return;
+    const was = summary.hidden;
+    summary.textContent = feel.fix(count);
+    summary.hidden = false;
+    if (was) enterOnce(summary, 200);
+    tell(alertLine, feel.fix(count));
   };
   /**
    * 3.6.5: WHAT WENT WRONG, AND THE BUTTONS, IN VIEW. An error drawn above
@@ -939,25 +1298,28 @@ export function buildSiteForm(input: {
     if (controls.some((c) => c.busy?.())) {
       sending = true;
       submit.disabled = true;
-      submit.textContent = (w.files ?? FILE_WORDS_EN).uploading;
+      label((w.files ?? FILE_WORDS_EN).uploading, true);
       await Promise.all(controls.map((c) => c.settled?.()));
       sending = false;
       submit.disabled = false;
-      submit.textContent = w.send;
+      label(w.send);
       if (!wrap.isConnected) return;
     }
     failed.hidden = true;
     failed.textContent = w.failed;
     if (again) again.hidden = true;
-    let held = false;
-    let fieldsHeld = false;
+    let stop = false;
+    let fieldsHeld = 0;
     const answers: Record<string, SiteFormValue> = {};
     for (const c of controls) {
       const v = c.read();
       const own = c.check?.(v) ?? null;
       const p = own ? { text: own } : checkValue(c.field, v);
       say(c, p);
-      if (p) held = fieldsHeld = true;
+      if (p) {
+        stop = true;
+        fieldsHeld++;
+      } else if (filled(c)) mark(c, true);
       if (v !== undefined) answers[c.field.id] = v;
     }
     // E-mail or phone, at least one (3.11.0): as the server would refuse it.
@@ -965,23 +1327,30 @@ export function buildSiteForm(input: {
     for (const c of controls)
       if (rule[c.field.id] && c.err.hidden) {
         say(c, rule[c.field.id]!);
-        held = fieldsHeld = true;
+        stop = true;
+        fieldsHeld++;
       }
-    consentErr.hidden = consentBox.checked;
-    if (!consentBox.checked) held = true;
-    if (held) {
+    sayConsent(!consentBox.checked);
+    if (!consentBox.checked) stop = true;
+    if (stop) {
       try {
         input.onHeld?.(fieldsHeld ? "fields" : "consent");
       } catch {
         /* a listener is not the form's problem */
       }
+      recount();
+      held(fieldsHeld);
       focusFirst();
       return;
     }
+    summary.hidden = true;
+    tell(alertLine, "");
     sending = true;
     submit.disabled = true;
     later.disabled = true;
-    submit.textContent = w.sending;
+    label(w.sending, true);
+    // What the sent card repeats, read now, while the fields are drawn.
+    const asked = askedOf(controls, input.lang);
     let out: SiteFormOutcome;
     try {
       out = await input.send({
@@ -997,19 +1366,26 @@ export function buildSiteForm(input: {
     if (out.ok) {
       wrap.innerHTML = "";
       prefillers.delete(wrap);
-      const done = fillSent(
+      const more = out.plain ? null : (extras?.afterSent?.(answers) ?? null);
+      const heading = fillSent(
         wrap,
         out.thanks || def.thanks || w.thanks,
-        out.plain ? null : (extras?.afterSent?.(answers) ?? null)
+        more,
+        // An ALREADY_SENT said plainly is not a new send: no heading, no
+        // tick, the sentence alone (as 3.13 said it).
+        out.plain ? undefined : feel.sentTitle,
+        // The page's own summary (a booking request's) stands for ours.
+        out.plain || more ? null : asked,
+        true
       );
-      done.focus();
+      heading.focus();
       return;
     }
     if (out.refused) {
       // The server's own sentence, in the visitor's language; never ours.
       submit.disabled = false;
       later.disabled = false;
-      submit.textContent = w.send;
+      label(w.send);
       failed.textContent = out.refused.message || w.failed;
       failed.hidden = false;
       if (again) {
@@ -1023,7 +1399,7 @@ export function buildSiteForm(input: {
       // The api's sentence about the files; everything stays as it was.
       submit.disabled = false;
       later.disabled = false;
-      submit.textContent = w.send;
+      label(w.send);
       failed.textContent = out.said;
       failed.hidden = false;
       reveal(failed);
@@ -1040,20 +1416,72 @@ export function buildSiteForm(input: {
     }
     submit.disabled = false;
     later.disabled = false;
-    submit.textContent = w.send;
-    if (out.consent) consentErr.hidden = false;
+    label(w.send);
+    if (out.consent) sayConsent(true);
     const problems = out.problems ?? {};
-    let named = false;
+    let named = 0;
     for (const c of controls)
       if (c.field.id in problems) {
         say(c, problemFromServer(problems[c.field.id]));
-        named = true;
+        named++;
       }
     if (!named && !out.consent) failed.hidden = false;
+    else {
+      recount();
+      held(named);
+    }
     focusFirst();
   });
 
+  // It arrives once (3.14.0): the card, then its fields in order.
+  enterOnce(wrap);
   return wrap;
+}
+
+/**
+ * What a sent form asked for, as the visitor saw it, to repeat on its card:
+ * a choice, a date, a time, a number. Never a box of words (a name, a
+ * message, an e-mail, a phone), never a file, never a field the page drew
+ * its own way (its own summary says those). Read from the fields on screen,
+ * kept nowhere, sent nowhere.
+ */
+const ASKED_TYPES: readonly SiteFormFieldType[] = ["select", "radio", "multi", "date", "dateRange", "time", "number"];
+const ASKED_MAX = 6;
+function askedOf(controls: readonly Control[], lang?: string): HTMLElement | null {
+  const rows: Array<[string, string]> = [];
+  const day = (iso: string) =>
+    formatDay(iso, lang ?? "en", { day: "numeric", month: "short", year: "numeric" });
+  for (const c of controls) {
+    if (rows.length >= ASKED_MAX) break;
+    const f = c.field;
+    if (c.custom || !ASKED_TYPES.includes(f.type) || c.node.hidden) continue;
+    const v = c.read();
+    let shown = "";
+    if (f.type === "select") {
+      const s = c.node.querySelector("select");
+      shown = s && s.value ? (s.selectedOptions[0]?.textContent ?? "") : "";
+    } else if (f.type === "radio" || f.type === "multi") {
+      shown = [...c.node.querySelectorAll<HTMLInputElement>("input:checked")].map((x) => x.value).join(", ");
+    } else if (f.type === "dateRange") {
+      shown = isObj(v) && !Array.isArray(v) && v.from && v.to ? `${day(v.from)} – ${day(v.to)}` : "";
+    } else if (f.type === "date") {
+      shown = typeof v === "string" && DATE.test(v) ? day(v) : "";
+    } else shown = typeof v === "string" ? v : "";
+    if (shown.trim()) rows.push([f.label, shown.trim()]);
+  }
+  if (!rows.length) return null;
+  const dl = el("dl", `${PREFIX}-sf-sent-sum`);
+  for (const [k, v] of rows) {
+    const r = el("div", "");
+    const dt = el("dt", "");
+    dt.textContent = k;
+    const dd = el("dd", "");
+    dd.textContent = v;
+    r.appendChild(dt);
+    r.appendChild(dd);
+    dl.appendChild(r);
+  }
+  return dl;
 }
 
 /** The nearest box around `node` that scrolls up and down (the log). */
@@ -1066,26 +1494,77 @@ function scrollerOf(node: HTMLElement): HTMLElement | null {
 }
 
 /** A sent form's place: its thanks, and what the page adds under it. */
-function fillSent(wrap: HTMLElement, thanks: string, more: HTMLElement | null): HTMLElement {
-  const done = el("div", `${PREFIX}-lead-ok`);
-  done.setAttribute("role", "status");
+function fillSent(
+  wrap: HTMLElement,
+  thanks: string,
+  more: HTMLElement | null,
+  title?: string,
+  asked?: HTMLElement | null,
+  live = true
+): HTMLElement {
+  // 3.14.0: A CARD, NOT A LINE. A tick drawn in its circle, a heading that
+  // takes the focus (the thanks is its description, so both are heard), the
+  // thanks, what was asked, and what the page adds. It arrives once; one
+  // drawn again from a kept conversation stands still.
+  const card = el("div", `${PREFIX}-sf-sent`);
+  if (title) {
+    const badge = el("div", `${PREFIX}-sf-sent-badge`);
+    badge.setAttribute("aria-hidden", "true");
+    badge.innerHTML = SENT_TICK;
+    card.appendChild(badge);
+  }
+  const done = el("div", `${PREFIX}-lead-ok ${PREFIX}-sf-in`);
   done.textContent = thanks;
-  done.tabIndex = -1;
-  wrap.appendChild(done);
-  if (more) wrap.appendChild(more);
-  return done;
+  let target: HTMLElement = done;
+  if (title) {
+    const head = el("div", `${PREFIX}-sf-sent-title ${PREFIX}-sf-in`);
+    head.setAttribute("role", "heading");
+    head.setAttribute("aria-level", "3");
+    head.textContent = title;
+    head.style.setProperty("--sf-i", "0");
+    card.appendChild(head);
+    if (live) {
+      done.id = `${PREFIX}-sent-${++sentSeq}`;
+      head.setAttribute("aria-describedby", done.id);
+    }
+    target = head;
+  } else if (live) done.setAttribute("role", "status");
+  done.style.setProperty("--sf-i", "1");
+  target.tabIndex = -1;
+  card.appendChild(done);
+  if (asked) {
+    asked.classList.add(`${PREFIX}-sf-in`);
+    asked.style.setProperty("--sf-i", "2");
+    card.appendChild(asked);
+  }
+  if (more) {
+    more.classList.add(`${PREFIX}-sf-in`);
+    more.style.setProperty("--sf-i", asked ? "3" : "2");
+    card.appendChild(more);
+  }
+  wrap.appendChild(card);
+  if (live) enterOnce(card);
+  return target;
 }
+let sentSeq = 0;
 
 /**
  * A sent form as it stood after the send, drawn again from a kept
  * conversation (3.6.3): the same box, its thanks and what the page adds.
- * Not a live region: it was said when it was sent.
+ * Not a live region: it was said when it was sent. Still (3.14.0): the
+ * card is drawn as it ended, with no entrance.
  */
-export function sentSiteForm(formId: string, thanks: string, more: HTMLElement | null): HTMLElement {
+export function sentSiteForm(
+  formId: string,
+  thanks: string,
+  more: HTMLElement | null,
+  /** 3.14.0: the card's heading, in the page's language. */
+  title?: string
+): HTMLElement {
   const wrap = el("div", `${PREFIX}-lead ${PREFIX}-site-form`);
   wrap.setAttribute("data-site-form", formId);
   wrap.setAttribute("data-replay", "");
-  fillSent(wrap, thanks, more).removeAttribute("role");
+  fillSent(wrap, thanks, more, title, null, false);
   return wrap;
 }
 
