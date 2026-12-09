@@ -47,7 +47,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     passFailed:
       "We could not verify your connection. Reload the page and try again.",
     reload: "Reload the page",
-    demo: "This is a demo; nothing is booked.",
+    demo: "This is a demo; the requests you send are not processed.",
     checkingAvailability: "Checking availability…",
     writeAgainAt: "You can write again at {time}.",
     writeAgainOn: "You can write again on {date} at {time}.",

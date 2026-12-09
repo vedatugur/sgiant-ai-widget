@@ -45,7 +45,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     passFailed:
       "Bağlantınızı doğrulayamadık. Sayfayı yenileyip tekrar deneyin.",
     reload: "Sayfayı yenile",
-    demo: "Bu bir demo; hiçbir rezervasyon yapılmaz.",
+    demo: "Bu bir demo; gönderdiğiniz talepler işleme alınmaz.",
     checkingAvailability: "Müsaitliğe bakıyorum…",
     writeAgainAt: "Saat {time} sonrasında yeniden yazabilirsiniz.",
     writeAgainOn: "{date}, saat {time} sonrasında yeniden yazabilirsiniz.",

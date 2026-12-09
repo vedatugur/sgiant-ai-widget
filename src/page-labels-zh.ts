@@ -48,7 +48,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     busyContact: "我们现在比较忙，您可以直接联系我们：",
     passFailed: "我们无法验证您的连接。请刷新页面后重试。",
     reload: "刷新页面",
-    demo: "这是演示页面，不会产生任何预订。",
+    demo: "这是演示页面，您发送的请求不会被处理。",
     checkingAvailability: "正在查询空房…",
     writeAgainAt: "您可以在 {time} 之后再次发送消息。",
     writeAgainOn: "您可以在 {date} {time} 之后再次发送消息。",

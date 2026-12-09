@@ -52,7 +52,7 @@ export const PAGE_PACK_FR: PageLanguagePack = {
     passFailed:
       "Nous n’avons pas pu vérifier votre connexion. Rechargez la page et réessayez.",
     reload: "Recharger la page",
-    demo: "Ceci est une démo\u202f; aucune réservation n’est effectuée.",
+    demo: "Ceci est une démo\u202f; les demandes que vous envoyez ne sont pas traitées.",
     checkingAvailability: "Vérification des disponibilités…",
     writeAgainAt: "Vous pourrez écrire de nouveau à {time}.",
     writeAgainOn: "Vous pourrez écrire de nouveau le {date} à {time}.",

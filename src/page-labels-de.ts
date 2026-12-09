@@ -50,7 +50,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     passFailed:
       "Wir konnten Ihre Verbindung nicht überprüfen. Laden Sie die Seite neu und versuchen Sie es noch einmal.",
     reload: "Seite neu laden",
-    demo: "Dies ist eine Demo; es wird nichts gebucht.",
+    demo: "Dies ist eine Demo; die von Ihnen gesendeten Anfragen werden nicht bearbeitet.",
     checkingAvailability: "Ich prüfe die Verfügbarkeit …",
     writeAgainAt: "Sie können ab {time} Uhr wieder schreiben.",
     writeAgainOn: "Sie können ab {date}, {time} Uhr wieder schreiben.",
