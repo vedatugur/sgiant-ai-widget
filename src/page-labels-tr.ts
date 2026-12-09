@@ -143,4 +143,10 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     askAvailability: "{name} için müsaitliğe bakmak istiyorum.",
     askRequest: "{name} için talep bırakmak istiyorum.",
   },
+  helper: {
+    send: "Gönder",
+    from: "Başlangıç",
+    to: "Bitiş",
+    orType: "İsterseniz yanıtınızı yazarak da gönderebilirsiniz.",
+  },
 };

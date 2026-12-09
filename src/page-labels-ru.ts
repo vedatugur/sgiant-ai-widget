@@ -203,4 +203,11 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     askAvailability: "Хочу проверить наличие мест: {name}.",
     askRequest: "Хочу оставить заявку: {name}.",
   },
+  // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
+  helper: {
+    send: "Отправить",
+    from: "С",
+    to: "По",
+    orType: "Можно также написать ответ.",
+  },
 };

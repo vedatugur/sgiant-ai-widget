@@ -195,4 +195,11 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     askAvailability: "我想查看{name}的空房情况。",
     askRequest: "我想就{name}提交请求。",
   },
+  // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
+  helper: {
+    send: "发送",
+    from: "开始",
+    to: "结束",
+    orType: "您也可以直接输入回答。",
+  },
 };

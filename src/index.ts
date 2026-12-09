@@ -42,6 +42,16 @@ export {
   type CardPrice,
   type CardStay,
 } from "./availability";
+// The answer helper under a question (3.12.0): the directive's reader and
+// the words it sends, as the page reads and writes them.
+export {
+  ANSWER_TAG,
+  ANSWER_KINDS,
+  ANSWER_LIMITS,
+  readAnswerHelper,
+  type AnswerHelper,
+  type AnswerKind,
+} from "./answer-helper";
 // The cover's box, one contract for the page app's server and the page
 // (3.6.1): its numbers, its `sizes` and its CSS for the host's own markup.
 export {

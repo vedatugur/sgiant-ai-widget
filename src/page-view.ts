@@ -37,7 +37,8 @@ import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
 import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
-import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers } from "./availability";
+import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers, todayIn } from "./availability";
+import { ANSWER_TAG, answerPart, injectAnswerHelperStyles, watchAnswerHelpers } from "./answer-helper";
 import { askIntoHost, availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
 import { OFFERING_TAG, type Offering } from "./offering";
 import { buildRow, offeringPart, openOfferDetail, type OfferContext } from "./offering-card";
@@ -210,14 +211,16 @@ const PAGE_BG = { light: "#ffffff", dark: "#111317" } as const;
  * PARTS A PAGE DRAWS ITSELF (3.6.0): the availability card,
  * `[[availability:{"id":…}]]` (channel-calendar.yaml `stage_d`), and since
  * 3.8.0 the card of what the business offers, `[[offering:{"ids":[…]}]]`
- * (site-page.yaml `offerings`), which the server places after a reply. A part
+ * (site-page.yaml `offerings`), which the server places after a reply, and
+ * since 3.12.0 the answer helper under a question, `[[answer:{…}]]`
+ * (site-page.yaml `answer_helpers`, ./answer-helper). A part
  * named here is drawn by its renderer whether or not the window's parts
  * dictionary knows it, live and again from a kept conversation; the column
  * gives it the full width. Its renderer needs the page (its api, its
  * visitor pass, its language), so each page builds its own; the names are
  * fixed here.
  */
-export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG, OFFERING_TAG];
+export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG, OFFERING_TAG, ANSWER_TAG];
 
 /** Codes of a refusal that is not "we are busy". */
 const NOT_BUSY = new Set([
@@ -520,6 +523,7 @@ function build(
 ): Built {
   injectStyles();
   injectPageStyles();
+  injectAnswerHelperStyles();
   // Glass unless the host asked for the plain look by name: an unknown value
   // (a typo, a newer look this version does not know) is the default.
   const glass = o.look !== "plain";
@@ -1046,6 +1050,26 @@ function build(
     const parts: Record<string, (host: HTMLElement, spec: unknown) => (() => void) | void> = {
       [AVAILABILITY_TAG]: availabilityPart(cardCtx),
       [OFFERING_TAG]: offeringPart(offerCtx),
+      // The answer helper (3.12.0): what it sends is the visitor's own
+      // message, through the page's send, so a busy or offline page keeps
+      // it where it is.
+      [ANSWER_TAG]: answerPart({
+        lang: page.language,
+        words: pack.helper,
+        checks: {
+          required: pack.window.siteFormRequired,
+          phone: pack.window.siteFormPhone,
+          email: pack.window.siteFormEmail,
+          dateOrder: pack.window.siteFormDateOrder,
+          numberRange: pack.window.siteFormNumberRange,
+          checkIn: pack.window.siteFormCheckIn,
+          checkOut: pack.window.siteFormCheckOut,
+        },
+        booking: pack.booking,
+        send: (text) => controls?.send(text),
+        box: () => controls?.input ?? null,
+        today: () => todayIn(hotelZone),
+      }),
     };
     /** A check the page runs itself, drawn as a new card under the form. */
     const checkStay = (stay: { checkIn: string; checkOut: string; adults: number; childrenAges: number[] }) => {
@@ -1344,6 +1368,12 @@ function build(
         placeOpening();
         // Glass: the log's bottom fades only while there is more below.
         if (glass) cleanups.push(followLogEnd(c.log));
+        // One live answer helper, after the last visitor message (3.12.0).
+        cleanups.push(
+          watchAnswerHelpers(c.log, () => {
+            if (fine()) c.input.focus({ preventScroll: true });
+          })
+        );
         // The bar's "New conversation" and the root's opening-view class
         // follow the window's own -blank (nothing asked yet).
         const syncBlank = (): void => {

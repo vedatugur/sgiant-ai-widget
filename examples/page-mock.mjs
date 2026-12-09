@@ -626,6 +626,26 @@ export function createPageMock(o) {
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }
+    // An answer helper under a question (3.12.0): the server writes it last,
+    // as `[[answer:{…}]]`, and the page draws it under the reply. Ask
+    // "tarih sor" / "ask for dates", "kaç kişi" / "how many", "oda seç" /
+    // "which room" or "varış günü" / "arrival day" to see each kind.
+    const HELPER_ASKS = [
+      [/tarih sor|ask for dates/, { tr: ["Hangi tarihlerde gelmek istersiniz?", { kind: "date_range", label: "Giriş – çıkış tarihi", stay: true }], en: ["Which dates would you like to stay?", { kind: "date_range", label: "Check-in – check-out", stay: true }] }],
+      [/kaç kişi|how many/, { tr: ["Kaç kişi konaklayacaksınız?", { kind: "number", label: "Kişi sayısı", min: 1, max: 8, unit: "kişi" }], en: ["How many guests will stay?", { kind: "number", label: "Number of guests", min: 1, max: 8, unit: "guests", unitOne: "guest" }] }],
+      [/oda seç|which room/, { tr: ["Nasıl bir oda tercih edersiniz?", { kind: "choice", label: "Oda tercihi", options: ["Deniz manzaralı", "Bahçe katı", "Fark etmez"] }], en: ["Which kind of room do you prefer?", { kind: "choice", label: "Room", options: ["Sea view", "Garden level", "No preference"] }] }],
+      [/varış günü|arrival day/, { tr: ["Hangi gün varacaksınız?", { kind: "date", label: "Varış günü" }], en: ["Which day will you arrive?", { kind: "date", label: "Arrival day" }] }],
+    ];
+    const helperAsk = HELPER_ASKS.find(([re]) => re.test(q));
+    if (helperAsk) {
+      const [said, spec] = helperAsk[1][lang] ?? helperAsk[1].en;
+      const today = new Date().toISOString().slice(0, 10);
+      const helper = spec.kind.startsWith("date") ? { ...spec, min: today } : spec;
+      for (const w of words(said, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      frames.push({ type: "assistant_delta", text: `\n\n[[answer:${JSON.stringify(helper)}]]` });
+      frames.push({ type: "done", messageId: crypto.randomUUID() });
+      return stream(frames);
+    }
     // A callback request (3.11.0): the form with "e-mail or phone".
     if (/geri ara|callback|rückruf|rappel|перезвон|回电/.test(q)) {
       const reply = serverReply(`${r.form}\n\n[[site-form:${JSON.stringify({ id: FORM_CONTACT, prefill: {} })}]]`, []);

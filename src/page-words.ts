@@ -1,3 +1,4 @@
+import type { AnswerHelperWords } from "./answer-helper";
 import type { WidgetLabels } from "./labels";
 
 /**
@@ -313,6 +314,8 @@ export interface PageLanguagePack {
   booking: BookingWords;
   /** What the business offers (3.8.0). */
   offers: OfferWords;
+  /** The answer helper under a question (3.12.0, ./answer-helper). */
+  helper: AnswerHelperWords;
 }
 
 /** `{token}` filled from `params`; a token with no value is left as it is. */

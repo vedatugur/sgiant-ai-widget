@@ -137,4 +137,10 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     askAvailability: "I would like to check availability for {name}.",
     askRequest: "I would like to leave a request about {name}.",
   },
+  helper: {
+    send: "Send",
+    from: "From",
+    to: "To",
+    orType: "You can also type your answer.",
+  },
 };

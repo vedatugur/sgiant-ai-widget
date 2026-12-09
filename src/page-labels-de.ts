@@ -202,4 +202,11 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     askAvailability: "Ich möchte die Verfügbarkeit für {name} prüfen.",
     askRequest: "Ich möchte eine Anfrage zu {name} senden.",
   },
+  // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
+  helper: {
+    send: "Senden",
+    from: "Von",
+    to: "Bis",
+    orType: "Sie können Ihre Antwort auch schreiben.",
+  },
 };

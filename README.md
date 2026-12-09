@@ -761,6 +761,45 @@ detail. The card is read with `&lang=` and the page's own check sends
 A host that draws the opening view on its server draws the same strip;
 see "Upgrading to 3.8.0".
 
+### An answer helper under a question (3.12.0)
+
+When the assistant asks the visitor for a date, the dates of a stay, a
+number (the guests) or one of a few options, the api may end the reply with
+one directive, `[[answer:{"kind":…,"label":…}]]` (sgiant-platform,
+`docs/contracts/site-page.yaml` `answer_helpers`). The page draws it under
+the reply:
+
+| kind | drawn as | sends (tr / en) |
+| --- | --- | --- |
+| `date_range` | the page's own calendar, two ends (check-in and check-out when `stay`, else from and to), `min`/`max` | "18–21 Aralık" / "December 18–21" |
+| `date` | a date box with `min`/`max` | "18 Aralık" / "December 18" |
+| `number` | − / field / + (44px buttons, an editable field), `min`..`max` | "2 kişi" / "2 guests" (`unit`, `unitOne`), else "Label: 2" |
+| `choice` | 2-6 buttons, each sends at once | the option as written |
+| `phone` | `type=tel`, `inputmode=tel`, `autocomplete=tel`, the form's check | the number as typed |
+| `email` | `type=email`, `inputmode=email`, `autocomplete=email`, the form's check | the address as typed |
+
+What it sends is an ordinary visitor message in the page's language, shown
+as the visitor's own bubble; nothing else travels with it. The box never
+locks: a message sent in any way removes the helper, and only the newest
+reply's helper stays (a kept conversation drawn again keeps only the last,
+if nothing was said after it). A kind it does not know, or a spec outside
+its limits (a label over 80 characters, fewer than 2 or more than 6
+options, an option over 40), draws nothing, and no window ever shows the
+directive as text. The api writes back `date`, `date_range`, `number` and
+`choice` only: its assistant never asks for a phone or an e-mail in the
+chat.
+
+A labelled group (`aria-labelledby` its label, `aria-describedby` the
+question and a line saying typing works too), right after the reply in the
+Tab order; it never takes the focus, so a phone's keyboard stays down;
+Enter sends, Escape goes back to the box; the log announces it politely.
+No event is emitted for it: its message counts as any visitor message
+(`chat_message`). Its sheet is its own (`data-sgiant-aiw-answer`), so the
+plain and glass sheets are unchanged. `readAnswerHelper`, `ANSWER_KINDS`
+and `ANSWER_LIMITS` are exported. In `examples/page.html`, ask "tarih
+sor", "kaç kişi", "oda seç" or "varış günü" (en: "ask for dates", "how
+many", "which room", "arrival day").
+
 ### Handing over a server-drawn page (3.6.1)
 
 A page app that draws the page on its server first (so the first paint is
