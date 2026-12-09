@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pageCss } from "../dist/page-styles.js";
@@ -225,7 +226,7 @@ test("glass contrast: every word clears its floor on every glass surface, light 
   assert.match(glass, new RegExp(`--pg-glass-bar:color-mix\\(in srgb,var\\(--pg-bg\\) ${Math.round(GLASS.bar.light * 100)}%`));
 });
 
-test("the host's glass (pageGlassShellCss): colours, edges, shadows, a mask and the bar's blur only; nothing laid out, nothing moving", () => {
+test("the host's glass (pageGlassShellCss): colours, edges, shadows, a mask and the bar's blur only; nothing laid out but the scroller's empty end, nothing moving", () => {
   const css = pageGlassShellCss({
     root: ".r", bar: ".b", cover: ".c", scroller: ".s", question: ".q", request: ".rq", contact: ".ct", box: ".x", send: ".sd",
     dark: ".d", autoDark: ".ad",
@@ -233,8 +234,16 @@ test("the host's glass (pageGlassShellCss): colours, edges, shadows, a mask and 
     mutedVar: "--muted",
   });
   assert.doesNotMatch(css, /\/\*/);
+  // The one box it lays out: the scroller's empty end, below everything,
+  // as tall as the fade, so a server page with no script to drop the fade
+  // at the end of the scroll still draws its last line whole.
+  const end = rules(css).filter((r) => r.sel.endsWith("::after"));
+  assert.deepEqual(end.map((r) => [r.sel, r.body]), [[":is(.r) :is(.s)::after", 'content:"";display:block;flex:none;height:22px']]);
   const props = new Set(
-    rules(css).flatMap((r) => r.body.split(";").map((d) => d.split(":")[0]!.trim())).filter((p) => p && !p.startsWith("--"))
+    rules(css)
+      .filter((r) => !r.sel.endsWith("::after"))
+      .flatMap((r) => r.body.split(";").map((d) => d.split(":")[0]!.trim()))
+      .filter((p) => p && !p.startsWith("--"))
   );
   assert.deepEqual(
     [...props].sort(),
@@ -1125,5 +1134,256 @@ test(
     } finally {
       await api.close();
     }
+  }
+);
+
+/* ─── The log's fade follows what is below ────────────────────────────── */
+
+/**
+ * THE FADE IS A PROMISE OF MORE. The log's bottom 22px fade into the box's
+ * area only while it can scroll further down. On a phone the last line of
+ * the opening view (the demo pill, right above the box) was drawn half
+ * faded with nothing under it, which read as a rendering defect.
+ *
+ * Measured in pixels: the same frame drawn twice, once as it is and once
+ * with the scroller's mask taken off by hand. Where the two agree, the mask
+ * left the pixels whole; where they differ, the fade shows.
+ */
+
+/** RGBA rows of an 8-bit, non-interlaced PNG (what Chrome writes). */
+function readPng(file: string): { w: number; h: number; px: Uint8Array } {
+  const b = readFileSync(file);
+  let i = 8;
+  let w = 0, h = 0, type = 0;
+  const data: Buffer[] = [];
+  while (i < b.length) {
+    const len = b.readUInt32BE(i);
+    const kind = b.toString("ascii", i + 4, i + 8);
+    const body = b.subarray(i + 8, i + 8 + len);
+    if (kind === "IHDR") {
+      w = body.readUInt32BE(0);
+      h = body.readUInt32BE(4);
+      assert.equal(body[8], 8, "8-bit");
+      type = body[9]!;
+      assert.equal(body[12], 0, "not interlaced");
+    } else if (kind === "IDAT") data.push(body);
+    i += 12 + len;
+  }
+  const ch = type === 6 ? 4 : type === 2 ? 3 : 0;
+  assert.ok(ch, `colour type ${type}`);
+  const raw = inflateSync(Buffer.concat(data));
+  const stride = w * ch;
+  const out = new Uint8Array(w * h * 4);
+  const prev = new Uint8Array(stride);
+  const cur = new Uint8Array(stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)]!;
+    const row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= ch ? cur[x - ch]! : 0;
+      const up = prev[x]!;
+      const c = x >= ch ? prev[x - ch]! : 0;
+      let v = row[x]!;
+      if (f === 1) v += a;
+      else if (f === 2) v += up;
+      else if (f === 3) v += (a + up) >> 1;
+      else if (f === 4) {
+        const p = a + up - c;
+        const pa = Math.abs(p - a), pb = Math.abs(p - up), pc = Math.abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? up : c;
+      }
+      cur[x] = v & 255;
+    }
+    for (let x = 0; x < w; x++) {
+      out.set([cur[x * ch]!, cur[x * ch + 1]!, cur[x * ch + 2]!, ch === 4 ? cur[x * ch + 3]! : 255], (y * w + x) * 4);
+    }
+    prev.set(cur);
+  }
+  return { w, h, px: out };
+}
+
+/** The largest per-channel difference inside a rectangle (CSS px), in two shots. */
+function differ(a: ReturnType<typeof readPng>, b: ReturnType<typeof readPng>, r: number[], dpr: number): number {
+  const [x0, y0, x1, y1] = r.map((n) => Math.round(n * dpr));
+  let most = 0;
+  for (let y = Math.max(0, y0!); y < Math.min(a.h, y1!); y++)
+    for (let x = Math.max(0, x0!); x < Math.min(a.w, x1!); x++)
+      for (let k = 0; k < 3; k++) most = Math.max(most, Math.abs(a.px[(y * a.w + x) * 4 + k]! - b.px[(y * b.w + x) * 4 + k]!));
+  return most;
+}
+
+/**
+ * Two frames of a region: as drawn, and with `scroller`'s mask off. The
+ * first shot only settles the frame (a background tab draws on request:
+ * the scroll event and the observers run in it).
+ */
+async function withAndWithoutMask(page: Page, scroller: string, rect: string): Promise<{ diff: number; rect: number[]; more: boolean; mask: string }> {
+  const file = join(tmpdir(), `aiw-fade-${process.pid}`);
+  await page.shot(`${file}-0.png`);
+  const at = await page.evaluate<{ rect: number[]; dpr: number; more: boolean; mask: string }>(`(() => {
+    const s = document.querySelector(${JSON.stringify(scroller)});
+    const r = (${rect})(s);
+    const st = getComputedStyle(s);
+    return { rect: r, dpr: devicePixelRatio, more: s.classList.contains("${P}-log-more"), mask: st.maskImage || st.webkitMaskImage };
+  })()`);
+  await page.shot(`${file}-a.png`);
+  await page.evaluate(`(() => { const s = document.querySelector(${JSON.stringify(scroller)}); s.style.setProperty("mask-image", "none", "important"); s.style.setProperty("-webkit-mask-image", "none", "important"); })()`);
+  await page.shot(`${file}-b.png`);
+  await page.evaluate(`(() => { const s = document.querySelector(${JSON.stringify(scroller)}); s.style.removeProperty("mask-image"); s.style.removeProperty("-webkit-mask-image"); })()`);
+  const a = readPng(`${file}-a.png`);
+  const b = readPng(`${file}-b.png`);
+  for (const k of ["0", "a", "b"]) rmSync(`${file}-${k}.png`, { force: true });
+  return { diff: differ(a, b, at.rect, at.dpr), rect: at.rect, more: at.more, mask: at.mask };
+}
+
+/** The last thing drawn in the scroller: its bottom 6px, inside the scroller. */
+const LAST_BOTTOM = `(s) => {
+  const lr = s.getBoundingClientRect();
+  const drawn = [...s.querySelectorAll("*")].filter((e) => {
+    if (e.children.length) return false;
+    const r = e.getBoundingClientRect();
+    return r.height > 2 && r.width > 2 && r.bottom <= lr.bottom + 0.5 && r.top >= lr.top;
+  });
+  const last = drawn.reduce((m, e) => (e.getBoundingClientRect().bottom > m.getBoundingClientRect().bottom ? e : m));
+  const box = (last.closest(".${P}-page-demo, .${P}-page-link, .${P}-page-chip, .${P}-suggestion, .demo, .contacts a, .chip") || last).getBoundingClientRect();
+  return [box.left, box.bottom - 6, box.right, box.bottom];
+}`;
+
+/** Scroll so a long element straddles the fade, with more still below. */
+const STRADDLE = (sel: string) => `(() => {
+  const s = document.querySelector(${JSON.stringify(sel)});
+  const lr = s.getBoundingClientRect();
+  const e = [...s.querySelectorAll("p, .${P}-msg, .${P}-page-desc, .desc")].find((e) => e.getBoundingClientRect().height >= 40);
+  const r = e.getBoundingClientRect();
+  s.scrollTop += r.top + r.height / 2 - (lr.bottom - 8);
+  const now = e.getBoundingClientRect();
+  return { more: s.scrollHeight - s.scrollTop - s.clientHeight > 30, rect: [now.left, lr.bottom - 20, now.right, lr.bottom - 2] };
+})()`;
+
+const BAND = (rect: number[]) => `() => ${JSON.stringify(rect)}`;
+
+for (const how of ["own", "adopt"] as const)
+  test(
+    `in a browser, glass (${how === "own" ? "a page of its own" : "over a server-drawn page, adopt"}): the log's bottom fades only while there is more below; at rest with short content and at the end of the scroll its last line is whole`,
+    { skip: SKIP_WITHOUT_CHROME },
+    async () => {
+      await withBrowser(async (page) => {
+        const open = async (size: readonly [number, number]): Promise<void> => {
+          await page.open(size, { mobile: true });
+          if (how === "own") {
+            await mount(page, { patch: { demo: true } });
+            await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+          } else {
+            await hostPage(page, "#1f6f5c");
+            await page.evaluate(`(() => {
+              window.fetch = async () => new Response("{}", { status: 503 });
+              const page = { ...JSON.parse(${JSON.stringify(V1)}), demo: true };
+              window.__ready = false;
+              SgiantAiWidgetPage.createSitePage({
+                container: document.getElementById("aiw-root"),
+                apiBase: "https://api.example",
+                page,
+                adopt: { cover: document.querySelector(".ssr-page .cover img"), box: document.querySelector("[data-sgiant-aiw-box]") },
+                onReady: () => { document.body.classList.add("widget-on"); window.__ready = true; },
+              });
+            })()`);
+            assert.ok(await until(page, `window.__ready === true`), "handed over");
+          }
+        };
+        const log = `.${P}-log`;
+
+        // Short content, at rest: nothing to scroll, no fade, the last line whole.
+        await open([390, 2400]);
+        const short = await withAndWithoutMask(page, log, LAST_BOTTOM);
+        assert.equal(short.more, false, "nothing below");
+        assert.equal(short.mask, "none");
+        assert.ok(short.diff <= 2, `the last line's bottom pixels are whole (${short.diff})`);
+        // The last element at rest is the demo pill or a way to reach: drawn.
+        assert.ok(short.rect[3]! - short.rect[1]! >= 5);
+
+        // Overflowing content: a phone.
+        await open([390, 700]);
+        const top = await withAndWithoutMask(page, log, BAND([0, 0, 0, 0]));
+        assert.equal(top.more, true, "more below at the top of the opening view");
+        assert.match(top.mask, /linear-gradient/);
+        const placed = await page.evaluate<{ more: boolean; rect: number[] }>(STRADDLE(log));
+        assert.ok(placed.more, "a long line straddles the fade with more below");
+        const mid = await withAndWithoutMask(page, log, BAND(placed.rect));
+        assert.equal(mid.more, true);
+        assert.ok(mid.diff > 24, `the fade shows over a line with more below (${mid.diff})`);
+        // The end of the scroll: the fade goes, the last line is whole.
+        await page.evaluate(`(() => { const s = document.querySelector("${log}"); s.scrollTop = s.scrollHeight; })()`);
+        const end = await withAndWithoutMask(page, log, LAST_BOTTOM);
+        assert.equal(end.more, false, "at the end");
+        assert.equal(end.mask, "none");
+        assert.ok(end.diff <= 2, `the last line's bottom pixels are whole at the end (${end.diff})`);
+        // Back up: the fade comes back.
+        await page.evaluate(`document.querySelector("${log}").scrollTop = 0`);
+        const back = await withAndWithoutMask(page, log, BAND([0, 0, 0, 0]));
+        assert.equal(back.more, true, "the fade is back when scrolled up");
+      }, BROWSER);
+    }
+  );
+
+test(
+  "in a browser, glass: under the keyboard's hold the fade follows the log's new height (more below on the smaller log, none at its end)",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([375, 2400], { mobile: true });
+      await page.evaluate(`(() => {
+        const vv = new EventTarget();
+        vv.height = 2400; vv.offsetTop = 0; vv.width = 375; vv.scale = 1;
+        Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+        window.__vv = vv;
+      })()`);
+      await mount(page, { patch: { demo: true } });
+      await until(page, `!document.querySelector(".${P}-page-enter")`, GLASS_ENTER_MS + 1500);
+      const log = `.${P}-log`;
+      const rest = await withAndWithoutMask(page, log, LAST_BOTTOM);
+      assert.equal(rest.more, false, "the whole opening view fits");
+      // The keyboard comes up: the page is held to 420px, the log shrinks
+      // with no scroll of its own, and the fade must come with it.
+      await page.evaluate(`(async () => {
+        document.querySelector(".${P}-input").focus();
+        __vv.height = 420; __vv.dispatchEvent(new Event("resize"));
+        await new Promise((r) => setTimeout(r, 300));
+        document.querySelector("${log}").scrollTop = 0;
+      })()`);
+      const held = await withAndWithoutMask(page, log, BAND([0, 0, 0, 0]));
+      assert.equal(await page.evaluate(`document.querySelector(".${P}-page").classList.contains("${P}-page-kb")`), true);
+      assert.equal(held.more, true, "more below in what the keyboard leaves");
+      await page.evaluate(`(() => { const s = document.querySelector("${log}"); s.scrollTop = s.scrollHeight; })()`);
+      const end = await withAndWithoutMask(page, log, LAST_BOTTOM);
+      assert.equal(end.more, false);
+      assert.ok(end.diff <= 2, `whole at the end under the hold (${end.diff})`);
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser, glass: a server-drawn page with no script (pageGlassShellCss) keeps its fade, and its last line is whole at the end of the scroll",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([390, 600], { mobile: true });
+      await hostPage(page, "#1f6f5c");
+      // A host with no end padding of its own, and enough words to scroll.
+      await page.evaluate(`(() => {
+        const log = document.querySelector(".log");
+        log.style.paddingBottom = "0";
+        log.insertAdjacentHTML("afterbegin", "<p>" + "Odalarımız deniz manzaralı ve ferah. ".repeat(30) + "</p>");
+        log.insertAdjacentHTML("beforeend", '<p class="demo" style="display:inline-block;margin:0;padding:4px 10px;border-radius:999px;background:#f3c66b;color:#16181d">Bu bir demo; hiçbir rezervasyon yapılmaz.</p>');
+      })()`);
+      const overflow = await page.evaluate<number>(`(() => { const s = document.querySelector(".chat"); return s.scrollHeight - s.clientHeight; })()`);
+      assert.ok(overflow > 40, `the stand-in overflows (${overflow})`);
+      await page.evaluate(`(() => { const s = document.querySelector(".chat"); s.scrollTop = s.scrollHeight; })()`);
+      const end = await withAndWithoutMask(page, ".chat", LAST_BOTTOM);
+      assert.match(end.mask, /linear-gradient/, "no script: the fade stays");
+      assert.ok(end.diff <= 2, `the last line is above the fade at the end (${end.diff})`);
+      // The end it adds is the fade's height, below everything.
+      const after = await page.evaluate<string>(`getComputedStyle(document.querySelector(".chat"), "::after").height`);
+      assert.equal(after, "22px");
+    }, BROWSER);
   }
 );

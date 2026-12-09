@@ -31,7 +31,7 @@ import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
 import { injectPageStyles, injectPageTypeface } from "./page-styles";
-import { GLASS_ENTER_MS, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
+import { GLASS_ENTER_MS, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
 import { fontBasePath, typefaceStacks } from "./page-typefaces";
 import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
@@ -1334,6 +1334,8 @@ function build(
         c.form.before(offline);
         c.form.before(held);
         placeOpening();
+        // Glass: the log's bottom fades only while there is more below.
+        if (glass) cleanups.push(followLogEnd(c.log));
         // The bar's "New conversation" and the root's opening-view class
         // follow the window's own -blank (nothing asked yet).
         const syncBlank = (): void => {

@@ -222,8 +222,10 @@ const BAR = `background:var(--pg-glass-bar);${frost(GLASS.blur.bar, 1.6)};border
 /** The cover, on a wide screen: floating a little on its own light. */
 const COVER_WIDE = (accent: string): string =>
   `box-shadow:0 18px 44px -24px color-mix(in srgb,${accent} 55%,transparent),0 0 0 1px var(--pg-glass-edge)`;
+/** px of the fade at the bottom of the scrolling conversation. */
+export const GLASS_FADE_PX = 22;
 /** The bottom of the scrolling conversation fades into the box's area. */
-const FADE = "-webkit-mask-image:linear-gradient(to top,transparent,black 22px);mask-image:linear-gradient(to top,transparent,black 22px)";
+const FADE = `-webkit-mask-image:linear-gradient(to top,transparent,black ${GLASS_FADE_PX}px);mask-image:linear-gradient(to top,transparent,black ${GLASS_FADE_PX}px)`;
 /** A question, a request chip, a way to reach: a light glass tint. */
 const CHIP = "background:var(--pg-glass-chip);border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi)";
 const REQUEST = (ink: string): string =>
@@ -248,6 +250,10 @@ const NO_FROST = "@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdro
  *  3. The bar, frosted, and the conversation scrolls under it: the middle is
  *     pulled up by the bar's height and the log padded by as much, so at
  *     rest everything sits where the plain look puts it (the cover with it).
+ *     The log's bottom fades into the box's area only while there is more
+ *     of it below (-log-more, set by `followLogEnd`): at the end of the
+ *     scroll, or with nothing to scroll, the last line is drawn whole. A
+ *     fade over a line with nothing under it read as a rendering defect.
  *     A focus ring in the bar or on a knob is the text's colour: the ink
  *     cannot promise 3:1 over whatever passes under them; the text can.
  *  4. The language menu: solid (it opens inside the frosted bar), arriving
@@ -299,7 +305,8 @@ export function pageGlassCss(): string {
     // 3
     `${G} .${P}-page-top{${BAR}}`,
     `${G} .${P}-page-main{margin-top:calc(var(--pg-top-h) * -1)}`,
-    `${chat} .${P}-log{padding-block:calc(16px + var(--pg-top-h)) 28px;scroll-padding-block:calc(16px + var(--pg-top-h)) 28px;${FADE}}`,
+    `${chat} .${P}-log{padding-block:calc(16px + var(--pg-top-h)) 28px;scroll-padding-block:calc(16px + var(--pg-top-h)) 28px}`,
+    `${chat} .${P}-log.${P}-log-more{${FADE}}`,
     `${G} .${P}-page-top :focus-visible,${G} .${P}-offer-close:focus-visible,${G} .${P}-offer-gnav:focus-visible{outline-color:var(--pg-text)}`,
     `${G} .${P}-page-closed{padding-block-start:calc(32px + var(--pg-top-h))}`,
     `${G} .${P}-page-brand{transition:opacity 220ms ${enter}}`,
@@ -395,7 +402,8 @@ export function pageGlassCss(): string {
  * Inline it AFTER the host's own CSS (and after `pageCoverCss` /
  * `pageOffersCss`): it overrides the host's background, border colour and
  * shadow of the parts it names, nothing else. No layout property is set, and
- * nothing moves. And the host's link and ring colour must be
+ * nothing moves; the one box it adds is the scroller's empty end (see
+ * `scroller`), below everything, which moves nothing above it. And the host's link and ring colour must be
  * `pageGlassInk(accent, scheme)`, the window's ink on glass.
  *
  * Pure strings: no DOM, so the page app can call it on its server.
@@ -408,7 +416,11 @@ export interface PageGlassShell {
   /** The cover's box (the selector given to `pageCoverCss`). */
   cover?: string;
   /** The element that scrolls the opening view, under the bar and above
-   *  the box: its bottom 22px fade, as the window's log does. */
+   *  the box: its bottom 22px fade, as the window's log does while there
+   *  is more below. A server page has no script to tell, so the fade stays
+   *  and an empty 22px end (`::after`, the scroller's last box) is added
+   *  below everything: at the end of the scroll the last line sits above
+   *  the fade, whatever the host's own padding. */
   scroller?: string;
   /** A suggested question. */
   question?: string;
@@ -452,7 +464,11 @@ export function pageGlassShellCss(o: PageGlassShell): string {
   // its ink border, as the window's does.
   if (o.request) out.push(`:is(${r}) :is(${o.request}){${REQUEST(c.ink)}}`);
   if (o.contact) out.push(`:is(${r}) :is(${o.contact}){${LINK}}`);
-  if (o.scroller) out.push(`:is(${r}) :is(${o.scroller}){${FADE}}`);
+  if (o.scroller)
+    out.push(
+      `:is(${r}) :is(${o.scroller}){${FADE}}`,
+      `:is(${r}) :is(${o.scroller})::after{content:"";display:block;flex:none;height:${GLASS_FADE_PX}px}`
+    );
   if (o.cover) out.push(`@media (min-width:640px){:is(${r}) :is(${o.cover}){${COVER_WIDE(c.accent)}}}`);
   return out.join("\n");
 }
@@ -464,6 +480,49 @@ export function pageGlassShellCss(o: PageGlassShell): string {
  */
 export function pageGlassInk(accent: string, scheme: "light" | "dark"): string | null {
   return glassInk(accent, scheme);
+}
+
+/**
+ * THE LOG'S FADE FOLLOWS WHAT IS BELOW. `-log-more` is on the log while it
+ * can scroll further down, and only then. Read on a scroll (the layout is
+ * clean then) and from ResizeObservers on the log and on each of its
+ * children (after layout, never forcing one): what grows inside a child,
+ * a stream's words, a picture decoding, resizes the child; a keyboard's
+ * hold resizes the log. A child added is observed, which reports it at
+ * once; a child removed is read for once. Nothing is animated. Returns the
+ * cleanup.
+ */
+export function followLogEnd(log: HTMLElement): () => void {
+  const more = `${PREFIX}-log-more`;
+  const read = (): void => {
+    log.classList.toggle(more, log.scrollHeight - log.scrollTop - log.clientHeight > 1);
+  };
+  log.addEventListener("scroll", read, { passive: true });
+  const sizes = typeof ResizeObserver !== "undefined" ? new ResizeObserver(read) : null;
+  sizes?.observe(log);
+  for (const c of log.children) sizes?.observe(c);
+  const kids =
+    typeof MutationObserver !== "undefined"
+      ? new MutationObserver((list) => {
+          let gone = false;
+          for (const m of list) {
+            for (const n of m.addedNodes) if (n instanceof Element && n.parentElement === log) sizes?.observe(n);
+            for (const n of m.removedNodes) {
+              if (n instanceof Element) sizes?.unobserve(n);
+              gone = true;
+            }
+          }
+          if (gone) read();
+        })
+      : null;
+  kids?.observe(log, { childList: true });
+  read();
+  return () => {
+    log.removeEventListener("scroll", read);
+    sizes?.disconnect();
+    kids?.disconnect();
+    log.classList.remove(more);
+  };
 }
 
 let injected = false;

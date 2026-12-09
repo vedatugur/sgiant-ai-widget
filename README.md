@@ -842,14 +842,15 @@ markup the window's backdrop, bar, cover light, questions, box and Send,
 written from the same tokens as the window's own sheet; pure, so call it on
 the server. Inline it **after** your own CSS and after `pageCoverCss` and
 `pageOffersCss` (it overrides the background, border colour and shadow of
-the parts it names, and sets no layout property). Every selector is yours:
+the parts it names, and sets no layout property but one empty box at the
+scroller's end, below everything). Every selector is yours:
 
 | key | the element | what it gets |
 | --- | --- | --- |
 | `root` | the element the size of the screen holding the bar and the page (the size of the window's container: the backdrop is drawn on it) | the two washes on the page's background; the glass tokens; your muted words' variable (`mutedVar`) set to the glass's firmer grey |
 | `bar` | the 56px bar with its 1px bottom line | frosted (blur 20px), its line and a top highlight; solid without `backdrop-filter` |
 | `cover` | the cover's box (`pageCoverCss`'s selector) | from 640px, a soft shadow in the accent and a hairline |
-| `scroller` | what scrolls the opening view, between the bar and the box | its bottom 22px fade |
+| `scroller` | what scrolls the opening view, between the bar and the box | its bottom 22px fade, and (3.11.0) an empty 22px end (`::after`) so the last line clears the fade at the end of the scroll whatever your own padding (a server page has no script to drop the fade there, as the window does) |
 | `question` / `request` / `contact` | a suggested question / a request chip / a way to reach | the glass tint, a hairline (a request chip keeps its ink border) |
 | `box` / `send` | the question box (textarea) / Send | the box's tint, hairline and shadow / Send's shadow |
 | `dark`, `autoDark` | selectors for an ANCESTOR of `root` under which the page is dark always / when the device prefers dark | the dark tokens |
@@ -1241,6 +1242,16 @@ three points.
   of the 44 px text-box rule, and rules were added for the WeChat panel and
   the file field. A 3.10.0 plain page draws exactly as before; the test
   that holds the sheet's hash moved with it.
+- **Glass: the log's bottom fade promises more.** The conversation's
+  bottom 22px fade into the box's area only while it can scroll further
+  down (`-log-more` on the log, from its scroll and its sizes). At the end
+  of the scroll, or with nothing to scroll, the last line is drawn whole:
+  a demo pill right above the box was drawn half faded with nothing under
+  it. `pageGlassShellCss`'s `scroller` keeps its fade (no script) and adds
+  an empty 22px end (`::after`, a block, `flex:none`) below everything, so
+  its last line is whole at the end of the scroll; nothing above it moves.
+  Nothing to change in a server page whose scroller has no `::after` of its
+  own.
 - **A server-drawn page** (`pageGlassShellCss`): Telegram is a link, so the
   `contact` selector already covers it. WeChat has no link: if your server
   page draws its button, give it the `contact` selector too; its panel opens
