@@ -260,3 +260,74 @@ test("in a browser: the panel arrives by opacity and transform under 300ms, opac
     }
   }, BROWSER);
 });
+
+test("in a browser: the WeChat panel follows its button for the keyboard and a screen reader, drawn under the row as before", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    for (const [w, h, mobile] of [[390, 760, true], [1280, 900, false]] as const) {
+      await page.open([w, h], { mobile });
+      assert.ok(await mount(page, { clip: "ok" }));
+      assert.ok(await until(page, `${OPENING} !== null`));
+      const BTN = `${OPENING}.querySelector("button.${P}-page-link")`;
+      const at = `(() => { const a = document.activeElement; return a ? (a.matches(".${P}-page-wechat-copy") ? "Copy" : a.textContent.trim()) : ""; })()`;
+
+      // Closed: the panel is out of the way, Tab goes from WeChat to E-posta.
+      await page.evaluate(`${BTN}.focus()`);
+      await page.press("Tab");
+      assert.equal(await page.evaluate(at), "E-posta", `${w}: closed`);
+
+      // Opened from the keyboard: WeChat, Copy, E-posta, and back.
+      await page.evaluate(`${BTN}.focus()`);
+      await page.press("Enter");
+      assert.equal(await page.evaluate(`${BTN}.getAttribute("aria-expanded")`), "true");
+      const seen: string[] = [await page.evaluate<string>(at)];
+      for (let i = 0; i < 2; i++) {
+        await page.press("Tab");
+        seen.push(await page.evaluate<string>(at));
+      }
+      for (let i = 0; i < 2; i++) {
+        await page.press("Tab", true);
+        seen.push(await page.evaluate<string>(at));
+      }
+      assert.deepEqual(seen, ["WeChat", "Copy", "E-posta", "Copy", "WeChat"], `${w}: open`);
+
+      // What a screen reader is told: the button controls and expands the
+      // panel, which is the list item right after the button's own.
+      const sr = await page.evaluate<Record<string, unknown>>(`(() => {
+        const b = ${BTN};
+        const p = document.getElementById(b.getAttribute("aria-controls"));
+        const li = b.closest("li");
+        return {
+          controls: !!p && p.classList.contains("${P}-page-wechat"),
+          expanded: b.getAttribute("aria-expanded"),
+          next: li.nextElementSibling === p,
+          item: p.tagName,
+          list: p.parentElement === li.parentElement && li.parentElement.tagName,
+        };
+      })()`);
+      assert.deepEqual(sr, { controls: true, expanded: "true", next: true, item: "LI", list: "UL" }, `${w}`);
+
+      // The layout is as before: under the whole row of links, as wide as
+      // the row, 8px below it (the gap the block put between the row and the
+      // panel), and the links keep their places, open or closed.
+      const places = `[...${OPENING}.querySelectorAll(".${P}-page-links > li:not(.${P}-page-wechat)")].map((li) => { const r = li.getBoundingClientRect(); const u = li.parentElement.getBoundingClientRect(); return [Math.round(r.left - u.left), Math.round(r.top - u.top)]; })`;
+      await page.evaluate(`document.getAnimations().forEach((a) => a.finish())`);
+      const box = await page.evaluate<Record<string, unknown>>(`(() => {
+        const p = document.getElementById(${BTN}.getAttribute("aria-controls"));
+        const ul = p.parentElement;
+        const items = [...ul.children].filter((li) => li !== p).map((li) => li.getBoundingClientRect());
+        const r = p.getBoundingClientRect();
+        const u = ul.getBoundingClientRect();
+        return {
+          below: Math.round(r.top - Math.max(...items.map((l) => l.bottom))),
+          left: Math.round(r.left - u.left),
+          width: Math.round(r.width - u.width),
+          places: ${places},
+          pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      })()`);
+      await page.evaluate(`${BTN}.click()`);
+      const closed = await page.evaluate<number[][]>(places);
+      assert.deepEqual(box, { below: 8, left: 0, width: 0, places: closed, pageX: 0 }, `${w}: ${JSON.stringify(box)}`);
+    }
+  }, BROWSER);
+});

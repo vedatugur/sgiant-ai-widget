@@ -369,7 +369,10 @@ function wechatPanel(
   qr: string | undefined,
   w: ReturnType<typeof pagePack>["page"]
 ): HTMLElement {
-  const panel = node("div", "page-wechat");
+  // An item of the links' list, right after its button's (3.11.0): Tab goes
+  // from WeChat to Copy, and a screen reader reads the panel after the
+  // button that opens it. Drawn under the row all the same (`order`).
+  const panel = node("li", "page-wechat");
   panel.id = `${PREFIX}-wc-${Math.random().toString(36).slice(2, 8)}`;
   panel.hidden = true;
   const line = node("p", "page-wechat-line");
@@ -472,7 +475,7 @@ function contactBlock(
       }
     });
     li.append(b);
-    items.push(li);
+    items.push(li, wechat);
   }
   if (c.email) add(`mailto:${c.email}`, w.contactEmail, ICON.mail, false, "email");
   if (!direct && c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true, "maps");
@@ -489,7 +492,6 @@ function contactBlock(
     ul.append(...items);
     box.append(ul);
   }
-  if (wechat) box.append(wechat);
   if (c.address && !direct) box.append(node("p", "page-address", c.address));
   // WHEN IT IS OPEN (3.7.0), under the address and with the direct ways
   // too (when to call). Said as written; a screen reader hears what it is

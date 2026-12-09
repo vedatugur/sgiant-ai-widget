@@ -1143,7 +1143,9 @@ three points.
   (the clipboard; "Copied" for two seconds and to a screen reader; where
   the clipboard is refused the ID is selected to copy by hand) and, with
   `contact.wechatQr` (a picture on the api's own server, like the logo),
-  the QR code at 160px and one sentence on how to use it. Both are among
+  the QR code at 160px and one sentence on how to use it. The panel is the
+  list item right after the button's, so Tab goes from WeChat to Copy and a
+  screen reader reads it next; it is drawn under the whole row. Both are among
   the direct ways shown under a busy or daily-limit answer. Nothing of
   Telegram's or WeChat's loads. `contact_click` gains `telegram` (the link
   followed) and `wechat` (the panel first opened; a copy is not another

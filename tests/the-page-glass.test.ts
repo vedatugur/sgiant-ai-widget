@@ -76,17 +76,18 @@ const REDUCE = "@media (prefers-reduced-motion: reduce)";
 
 test("the plain look is untouched: its sheet has no glass, and no glass rule reaches a plain page", () => {
   const plain = pageCss();
-  // Byte for byte the sheet 3.11.0 ships (58914 characters): a change to
+  // Byte for byte the sheet 3.11.0 ships (59189 characters): a change to
   // the plain page is a change to every `look: "plain"` page, made on
   // purpose, with this hash moved in the same commit. Moved for 3.11.0
   // (from 247f9244…, 3.9.1's 55233 characters): the root's font is
   // `var(--pg-font-body, <the same system stack>)` (the typefaces), a file
   // input is left out of the 44px text-box rule, and rules were ADDED for
   // the WeChat panel, its keyframes (and their reduced variant) and the
-  // file field. Nothing a 3.10.0 plain page drew changed.
+  // file field (the WeChat panel is the list item after its button's,
+  // drawn under the row by `order`). Nothing a 3.10.0 plain page drew changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "46bbf687a622ea894780f9bc84c1b0a280371dbfeb7146c388eca3deb87e7d1c"
+    "88aa3ef1f2f03d5da61a81b24ccc39010cdd6660730ad93ab9ebf4ff98c9649e"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -963,9 +964,9 @@ for (const [look, scheme] of [["glass", "light"], ["glass", "dark"], [null, "dar
               // On glass the panel and Copy are see-through tints; on plain, solid.
               const bgs = await page.evaluate<string[]>(`[".${P}-page-wechat", ".${P}-page-wechat-copy"].map((s) => getComputedStyle(document.querySelector(s)).backgroundColor)`);
               for (const b of bgs) assert.equal(/(rgba\(.*, 0\.\d+\)|\/ 0\.\d+\))$/.test(b), glassy, b);
-              // The Copy button's ring, by keyboard. (The panel follows the
-              // whole row of links, so Copy comes after the last link.)
-              await page.evaluate(`[...document.querySelectorAll(".${P}-page-contact .${P}-page-links .${P}-page-link")].at(-1).focus()`);
+              // The Copy button's ring, by keyboard. (The panel is the list
+              // item after its button's, so Copy comes right after WeChat.)
+              await page.evaluate(`document.querySelector(".${P}-page-contact button.${P}-page-link").focus()`);
               await page.press("Tab");
               const ring = await page.evaluate<string[]>(`(() => { const a = document.activeElement; const s = getComputedStyle(a); return [a.className, s.outlineStyle, s.outlineWidth]; })()`);
               assert.deepEqual(ring, [`${P}-page-wechat-copy`, "solid", "2px"]);

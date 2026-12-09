@@ -210,11 +210,14 @@ ${pg} .${P}-page-link:hover{border-color:var(--pg-ink)}
 ${pg} .${P}-page-link svg{width:18px;height:18px;flex:0 0 auto;color:var(--pg-ink)}
 ${pg} .${P}-page-address{margin:0;color:var(--pg-muted);font-size:14px}
 /* WeChat (3.11.0): its button is drawn as the links are, and opens a panel
-   under them with the ID, a copy button and the QR code. */
+   under them with the ID, a copy button and the QR code. The panel is the
+   list item right after its button's, so Tab and a screen reader reach it
+   next; it is drawn under the whole row, a row of its own. */
 ${pg} button.${P}-page-link{background:transparent;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
 ${pg} .${P}-page-link[aria-expanded="true"]{border-color:var(--pg-ink)}
 ${pg} .${P}-page-wechat{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding-block:12px;padding-inline:14px;border:1px solid var(--pg-border);border-radius:12px;background:var(--pg-raised);animation:${P}-wechat-in 160ms var(--ease-out)}
 ${pg} .${P}-page-wechat[hidden]{display:none}
+${pg} .${P}-page-links > .${P}-page-wechat{order:1;flex:1 1 100%;box-sizing:border-box;min-width:0}
 ${pg} .${P}-page-wechat-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 ${pg} .${P}-page-wechat-line{margin:0;font-size:15px;color:var(--pg-text);overflow-wrap:anywhere}
 ${pg} .${P}-page-wechat-id{font-weight:650;user-select:all;-webkit-user-select:all}
