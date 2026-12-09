@@ -51,9 +51,11 @@ done
 #    it because IANA reserves it for documentation (RFC 2606) — it cannot
 #    resolve to anyone's real infrastructure, which is the property this check
 #    is actually protecting.
+#    t.me is Telegram's own public link host: the page builds a business's
+#    Telegram link on it (3.11.0), from a username the business saved.
 if grep -arhoE 'https?://[a-zA-Z0-9.-]+' "$pkg" \
    | sort -u \
-   | grep -vE '^https?://(github\.com|registry\.npmjs\.org|json\.schemastore\.org|[a-z-]+\.example\.com|www\.w3\.org|vedatugur\.github\.io|unpkg\.com|www\.npmjs\.com)$' \
+   | grep -vE '^https?://(github\.com|registry\.npmjs\.org|json\.schemastore\.org|[a-z-]+\.example\.com|www\.w3\.org|vedatugur\.github\.io|unpkg\.com|www\.npmjs\.com|t\.me)$' \
    | grep . ; then
   fail "the tarball links to a host that is not on the allowlist above"
 fi

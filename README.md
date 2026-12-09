@@ -1228,7 +1228,7 @@ three points.
   e-mail-or-phone sentence sit in the form's card, which is solid in both
   looks. Every word, ring and edge of the new parts clears WCAG's floor
   (4.5:1 words, 3:1 rings) for any accent, computed with the formula in
-  `tests/the-page-glass.test.ts` and measured on the drawn page at 320 and
+  the glass look's own test and measured on the drawn page at 320 and
   390 px, light and dark, glass and plain; every target is at least 44 px;
   nothing scrolls sideways at 320 px.
 - **The file picker is drawn on the page's background** (it was
