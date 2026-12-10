@@ -90,9 +90,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // and the date pair's font; and the chat's `--aiw-field-ring-fg` is now
   // the page's background, so a checked box's tick is drawn in it on the
   // ink (on a dark page the old light tick read about 2:1 on the light ink).
+  // Moved for 3.18.0 (from a841b7b0…, the host's own opening): rules were
+  // ADDED for an opening slot only (the log a size container, its padding
+  // and the hero's margins, the greeting and the row of questions hidden
+  // under it); no rule a page without one matches changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "a841b7b0aa4f73ca3423627a5c93dce7d14c65db4a3fdd0137144b43a6adb634"
+    "40c6d022c6f41965f050f6be3929e32235a7cb728b79f977fa7c4a84dc40fb2f"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

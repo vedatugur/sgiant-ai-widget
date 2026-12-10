@@ -144,6 +144,23 @@ export interface SitePageOptions {
      * `a[data-contact]` is a `contact_click` placed `"section"`. Put back
      * where each was, and its own style as it was, on `destroy()`. Ignored
      * on a switched-off page. Without it nothing is taken.
+     *
+     * 3.18.0: `"opening"`, the host's own opening (a full-screen cover, a
+     * split page, a deck of cards): the first one given stands IN PLACE of
+     * the page's own cover, mark, name, description and demo line, at the
+     * top of the opening view, the full width of the page and from its top
+     * edge (under the bar); the page draws no cover and takes none
+     * (`adopt.cover` is ignored), and waits for the opening's first picture
+     * as it waits for a cover; an opening with its own h1 makes the bar's
+     * name a line, not a second heading. While it is there, the greeting and the
+     * suggested questions are not drawn under it (the host's opening says
+     * them); after a question both are where they always are. The area
+     * that scrolls is a size container, so `100cqh` in the host's CSS is
+     * its height. A press on a `[data-sgiant-aiw-ask]` element in any taken
+     * section sends its value (or, empty, its text) as a suggested question
+     * does: a `suggestion_click` with `chipKind` "suggestion" and its
+     * `chipIndex` from `data-sgiant-aiw-ask-index` (else its place among
+     * the section's asks).
      */
     slots?: HTMLElement[];
   };
@@ -353,7 +370,7 @@ function adoptable(
 
 /** Where a host's own section may stand in the opening view (3.16.0,
  *  `adopt.slots`), named by its `data-sgiant-aiw-slot`. A closed list. */
-const SLOT_PLACES = ["hero-end", "before-contacts"] as const;
+const SLOT_PLACES = ["hero-end", "before-contacts", "opening"] as const;
 type SlotPlace = (typeof SLOT_PLACES)[number];
 const SLOT_ATTR = "data-sgiant-aiw-slot";
 
@@ -394,6 +411,8 @@ function slotsOf(given: unknown, root: HTMLElement): Array<{ el: HTMLElement; pl
     const place = el.getAttribute(SLOT_ATTR) as SlotPlace | null;
     if (!place || !SLOT_PLACES.includes(place)) continue;
     if (els.some((o) => o !== el && o.contains(el))) continue;
+    // One opening (3.18.0): the first given; any other is left where it is.
+    if (place === "opening" && out.some((s) => s.place === "opening")) continue;
     out.push({ el, place });
   }
   return out;
@@ -855,9 +874,23 @@ function build(
   let pass: VisitorPass | null = null;
   let controls: PageControls | null = null;
 
-  // THE SERVER'S COVER, TAKEN OVER (3.6.1): see `adopt`.
+  // THE HOST'S OWN SECTIONS, TAKEN OVER (3.16.0): see `adopt.slots`. Moved
+  // in at the hand-over with the cover, never before: until then the
+  // server's page shows them where they are.
+  const slots = !o.preview && page.state !== "off" ? slotsOf(o.adopt?.slots, root) : [];
+  /** The host's own opening (3.18.0), standing in for the page's hero. */
+  const openingSlot = slots.find((s) => s.place === "opening")?.el ?? null;
+  // The host's opening names the business in its own heading: the bar's
+  // name is then a line, not a second h1.
+  if (openingSlot && openingSlot.querySelector("h1")) {
+    const line = node("p", "page-name", name);
+    line.className = h1.className;
+    h1.replaceWith(line);
+  }
+  // THE SERVER'S COVER, TAKEN OVER (3.6.1): see `adopt`. Not with an
+  // opening of the host's own: it draws its own cover.
   const taken =
-    !o.preview && page.state !== "off" && page.cover
+    !o.preview && page.state !== "off" && page.cover && !openingSlot
       ? adoptable(
           o.adopt?.cover ??
             o.container.querySelector<HTMLElement>("[data-sgiant-aiw-cover]")
@@ -886,10 +919,6 @@ function build(
   /** Where the taken picture was, to put it back on destroy. */
   let home: { parent: Node; next: Node | null } | null = null;
 
-  // THE HOST'S OWN SECTIONS, TAKEN OVER (3.16.0): see `adopt.slots`. Moved
-  // in at the hand-over with the cover, never before: until then the
-  // server's page shows them where they are.
-  const slots = !o.preview && page.state !== "off" ? slotsOf(o.adopt?.slots, root) : [];
   /** Where each was (a comment in its place) and its own colours before. */
   const slotHomes: Array<{
     el: HTMLElement;
@@ -963,8 +992,8 @@ function build(
     }
 
     // The opening view, drawn into the top of the conversation.
-    const hero = node("div", "page-hero");
-    if (page.cover) {
+    const hero = node("div", openingSlot ? "page-hero page-hero-host" : "page-hero");
+    if (page.cover && !openingSlot) {
       const fig = node("figure", "page-cover");
       coverFig = fig;
       if (taken) {
@@ -999,9 +1028,12 @@ function build(
     // The bar's heading says it to a screen reader; this is for the eye.
     big.setAttribute("aria-hidden", "true");
     id.append(big);
-    hero.append(id);
-    if (page.description) hero.append(node("p", "page-desc", page.description));
-    if (page.demo) hero.append(node("p", "page-demo", w.demo));
+    // The host's opening (3.18.0) says who the business is itself.
+    if (!openingSlot) {
+      hero.append(id);
+      if (page.description) hero.append(node("p", "page-desc", page.description));
+      if (page.demo) hero.append(node("p", "page-demo", w.demo));
+    }
 
     // Under the greeting: the questions, the requests, the ways to reach it.
     const after = node("div", "page-after");
@@ -1080,6 +1112,8 @@ function build(
     // before the greeting; and before the ways to reach it. Inside the
     // opening view's own boxes, so they show and go with it.
     placeSlots = (): void => {
+      const own = slotAt("opening");
+      if (own.length) hero.append(...own);
       const first = slotAt("hero-end");
       if (first.length) hero.append(...first);
       const low = slotAt("before-contacts");
@@ -1513,6 +1547,25 @@ function build(
           const at = log.scrollTop + (to.getBoundingClientRect().top - box.top) - under - margin;
           log.scrollTop = Math.max(0, Math.min(at, log.scrollHeight - log.clientHeight));
         };
+        // A HOST'S QUESTION (3.18.0): `[data-sgiant-aiw-ask]` in a taken
+        // section is asked as a suggested question is.
+        const onHostAsk = (e: Event): void => {
+          const b = (e.target as Element | null)?.closest?.("[data-sgiant-aiw-ask]");
+          if (!b || !inSlot(b) || (b as HTMLButtonElement).disabled) return;
+          const text = (b.getAttribute("data-sgiant-aiw-ask") || b.textContent || "").trim().slice(0, 500);
+          if (!text || !hooks.maySend()) return;
+          e.preventDefault();
+          const own = inSlot(b)!;
+          const given = Number(b.getAttribute("data-sgiant-aiw-ask-index"));
+          const chipIndex =
+            b.hasAttribute("data-sgiant-aiw-ask-index") && Number.isInteger(given) && given >= 0
+              ? given
+              : [...own.querySelectorAll("[data-sgiant-aiw-ask]")].indexOf(b);
+          emit({ type: "suggestion_click", chipKind: "suggestion", chipIndex });
+          c.send(text);
+        };
+        c.log.addEventListener("click", onHostAsk);
+        cleanups.push(() => c.log.removeEventListener("click", onHostAsk));
         c.log.addEventListener("click", onSectionAnchor);
         cleanups.push(() => c.log.removeEventListener("click", onSectionAnchor));
         c.log.addEventListener("click", onAnswerLink);
@@ -1826,7 +1879,10 @@ function build(
     coverImg && typeof coverImg.decode === "function"
       ? coverImg.decode().catch(() => undefined)
       : Promise.resolve();
-  const paintedWhereItIs = (im: HTMLImageElement): Promise<void> =>
+  // The host's opening (3.18.0): its first picture, painted where it is
+  // first, as a taken cover is.
+  const openingImg = openingSlot?.querySelector<HTMLImageElement>("img") ?? null;
+  const paintedWhereItIs = (im: HTMLImageElement, dec: Promise<unknown> = decoded): Promise<void> =>
     new Promise<void>((done) => {
       let seen: PerformanceObserver | null = null;
       const finish = (): void => {
@@ -1842,9 +1898,18 @@ function build(
       } catch {
         /* no LCP entries here: the moment after decoding below */
       }
-      void decoded.then(() => setTimeout(finish, seen ? 250 : 0));
+      void dec.then(() => setTimeout(finish, seen ? 250 : 0));
     });
-  void (taken && coverImg ? paintedWhereItIs(coverImg) : decoded).then(() =>
+  void (
+    taken && coverImg
+      ? paintedWhereItIs(coverImg)
+      : openingImg
+        ? paintedWhereItIs(
+            openingImg,
+            typeof openingImg.decode === "function" ? openingImg.decode().catch(() => undefined) : Promise.resolve()
+          )
+        : decoded
+  ).then(() =>
     frame(() => {
       if (gone) return;
       if (taken && coverFig) {

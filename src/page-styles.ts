@@ -159,6 +159,18 @@ ${pg}[data-nav="keys"] .${P}-panel.${P}-pagechat .${P}-form-title:focus-visible{
    a question is sent; with reduced motion as without, it simply is not there. */
 ${pg} .${P}-page-hero{display:flex;flex-direction:column;gap:10px;margin-block-end:4px}
 ${chat}:not(.${P}-blank) .${P}-page-hero,${chat}:not(.${P}-blank) .${P}-page-after{display:none}
+/* A host's own opening (3.18.0, adopt.slots "opening"): from the page's top
+   edge (under the bar on glass) and its full width, in place of the cover,
+   the business and its words; the area that scrolls is a size container,
+   so the host sizes it with cqh. The greeting and the questions under it
+   are the host's own while it is there. */
+${chat} .${P}-log:has(> .${P}-page-hero-host){container-type:size;overflow-x:hidden}
+${chat}.${P}-blank .${P}-log:has(> .${P}-page-hero-host){padding-block:0}
+${chat}.${P}-blank .${P}-log > .${P}-page-hero-host ~ .${P}-page-after{padding-block-end:28px}
+${pg} .${P}-page-hero-host{display:block;margin:0 calc(50% - 50vw);gap:0}
+${chat}.${P}-blank .${P}-log > .${P}-page-hero-host + .${P}-msg.${P}-assistant{display:none}
+/* The window writes the row's display inline as it fills it. */
+${chat} .${P}-log > .${P}-page-hero-host ~ .${P}-page-after > .${P}-suggestions{display:none!important}
 ${pg} .${P}-page-cover{position:relative;flex:0 0 auto;margin:0;border-radius:${H.radius}px;overflow:hidden;background:var(--pg-raised);aspect-ratio:${H.wideRatio};max-height:${H.wideMaxHeight};width:100%}
 ${pg} .${P}-page-cover picture{display:contents}
 ${pg} .${P}-page-cover img{display:block;width:100%;height:100%;object-fit:cover}

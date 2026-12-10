@@ -987,6 +987,32 @@ adopt: { cover, slots: [...document.querySelectorAll(".ssr-page [data-sgiant-aiw
 - Without `slots`, nothing is taken: a marked element is never found by
   itself.
 
+**The host's own opening** (3.18.0, `adopt.slots`, place `"opening"`): a
+page app that draws the first screen its own way (a full-screen cover, a
+page split in two, a deck of cards) marks it
+`data-sgiant-aiw-slot="opening"` and hands it over with the others.
+
+- The first one given stands **in place of** the page's own cover, mark,
+  name, description and demo line, at the top of the opening view; any
+  other one is left where it is. The page draws no cover and takes none
+  (`adopt.cover` is ignored); `ready` waits for the opening's first
+  picture as it waits for a cover.
+- It spans the page's full width from its top edge (under the frosted bar
+  on glass). The area that scrolls is a size container while it is there,
+  so the host sizes it with `cqh` (`100cqh` is that area's height); the
+  same rule with the host's own scroller as the container keeps the box
+  the same before and after the hand-over.
+- While it is on screen the greeting and the suggested questions are not
+  drawn under it: the host's opening says them. After a question both are
+  where they always are (the greeting in the conversation, the questions
+  above the box), and a new conversation puts the opening back.
+- A press on a `[data-sgiant-aiw-ask]` element in any taken section asks
+  its value (empty: its text) as a suggested question does, and is a
+  `suggestion_click` with `chipKind` `suggestion` and `chipIndex` from
+  `data-sgiant-aiw-ask-index` (else its place among the section's asks).
+  A disabled one is not asked: a host that draws them disabled before the
+  hand-over enables them in `onReady`.
+
 ### The visitor's light or dark before the first paint (3.6.2)
 
 On an "auto" page a visitor who chose light or dark saw the server's page
