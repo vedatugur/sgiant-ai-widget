@@ -95,9 +95,15 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // and the hero's margins, the greeting and the row of questions hidden
   // under it, the bar keeping its brand); no rule a page without one
   // matches changed.
+  // Moved for 3.19.0 (from 2d503b73…, the page audit): rules were ADDED for
+  // the request row under the greeting (-page-lead, -page-chip-main), the
+  // phone's one-line notice and its tap, the foot drawn in the conversation
+  // on a phone, and a finger's 44px reach round the foot's links and the
+  // notice's link on touch screens; no rule a desktop with a mouse matches
+  // changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "2d503b73501c27ff7c06e76ab6912ebd1d09d55ba90751811d2e2bb048ca1f10"
+    "70438749c7605d4a12c0506fef5ed7287dec85e870409da11c0e8966388ecc1d"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -615,7 +621,9 @@ const PARTS = `(() => {
     scroller: pick("." + P + "-log", ["mask-image"]),
     desc: pick("." + P + "-page-desc", ["color"]),
     question: pick("." + P + "-page-after ." + P + "-suggestion", EDGE),
-    request: pick("." + P + "-page-chip-req", [...EDGE, "color"]),
+    // 3.19.0: the first request is the filled main button; the outlined
+    // one beside it is what a server page draws as its request chip.
+    request: pick("." + P + "-page-chip-req:not(." + P + "-page-chip-main)", [...EDGE, "color"]),
     contact: pick("." + P + "-page-link", ["background-color", "border-top-color"]),
     box: pick("." + P + "-input", EDGE),
     send: pick("." + P + "-send", ["box-shadow"]),

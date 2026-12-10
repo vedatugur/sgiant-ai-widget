@@ -1125,10 +1125,30 @@ function build(
       if (requests.childElementCount) after.append(requests);
       if (contacts) after.append(contacts);
       placeSlots();
+      placeFoot();
       // The opening view is read from its top; a conversation kept from
       // before, from its last line.
       log.scrollTop = controls.hasUserMessage() ? log.scrollHeight : 0;
     };
+    // THE FOOT ON A PHONE (3.19.0). Fixed under the box it took 42px of a
+    // 375x812 screen, beside the box and its notice. On a screen 480px wide
+    // or less it is moved into the conversation, after the opening view, and
+    // drawn last there (CSS `order`), so it is scrolled to like the rest; on
+    // a wider one, or when the screen grows, it goes back under the page.
+    // A cleared conversation (`onLogReset`) takes it in again.
+    const narrow =
+      !o.preview && typeof window !== "undefined" && window.matchMedia
+        ? window.matchMedia("(max-width:480px)")
+        : null;
+    const placeFoot = (): void => {
+      if (!controls) return;
+      if (narrow?.matches) {
+        if (after.parentNode === controls.log) after.after(foot);
+        else controls.log.append(foot);
+      } else if (foot.parentNode !== root) root.append(foot);
+    };
+    narrow?.addEventListener?.("change", placeFoot);
+    cleanups.push(() => narrow?.removeEventListener?.("change", placeFoot));
     // The host's sections (3.16.0): at the end of the business's block,
     // before the greeting; and before the ways to reach it. Inside the
     // opening view's own boxes, so they show and go with it.
@@ -1595,6 +1615,40 @@ function build(
         c.form.before(offline);
         c.form.before(held);
         placeOpening();
+        // THE NOTICE UNDER THE BOX ON A PHONE (3.19.0): one line, opened
+        // whole by a tap, or Enter or Space (./page-styles). Only where it is
+        // cut is it a button: a screen reader hears the whole sentence as its
+        // name, and whether it is open.
+        const note = c.form.querySelector<HTMLElement>(`.${PREFIX}-saved-note`);
+        const noteText = note?.querySelector<HTMLElement>(`.${PREFIX}-saved-text`) ?? null;
+        if (note && noteText && narrow) {
+          const syncNote = (): void => {
+            if (narrow.matches) {
+              noteText.setAttribute("role", "button");
+              noteText.tabIndex = 0;
+              noteText.setAttribute("aria-expanded", String(note.hasAttribute("data-open")));
+            } else {
+              note.removeAttribute("data-open");
+              for (const a of ["role", "tabindex", "aria-expanded"]) noteText.removeAttribute(a);
+            }
+          };
+          const toggle = (): void => {
+            if (!narrow.matches) return;
+            note.toggleAttribute("data-open");
+            syncNote();
+            c.relayout();
+          };
+          const onNoteKey = (e: KeyboardEvent): void => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            toggle();
+          };
+          noteText.addEventListener("click", toggle);
+          noteText.addEventListener("keydown", onNoteKey);
+          narrow.addEventListener?.("change", syncNote);
+          cleanups.push(() => narrow.removeEventListener?.("change", syncNote));
+          syncNote();
+        }
         // Glass: the log's bottom fades only while there is more below.
         if (glass) cleanups.push(followLogEnd(c.log), followBarWithLog(c.log, top));
         // One live answer helper, after the last visitor message (3.12.0).

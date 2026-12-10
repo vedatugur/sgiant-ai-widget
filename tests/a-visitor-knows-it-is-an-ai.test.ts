@@ -110,17 +110,19 @@ test(
       let n = await note(page);
       assert.equal(n.text, `${WORDS.tr![0].replace("{name}", "Örnek Koy Otel")} Aydınlatma metni`);
       assert.deepEqual(n.link, { href: V1.privacyUrl, target: "_blank", rel: "noopener noreferrer", cls: `${P}-saved-link`, text: "Aydınlatma metni" });
-      // Fits at 320px: wrapped, whole, under the box and above the foot.
+      // Fits at 320px, under the box. Since 3.19.0 a phone shows it on one
+      // line a finger high, the whole sentence in the page and opened by a
+      // tap (a-phones-first-screen-is-for-reading).
       const fit = await page.evaluate<Record<string, number | boolean>>(`(() => {
         const n = document.querySelector(".${P}-saved-note").getBoundingClientRect();
         const box = document.querySelector(".${P}-input").getBoundingClientRect();
         const send = document.querySelector(".${P}-send").getBoundingClientRect();
         const log = document.querySelector(".${P}-log").getBoundingClientRect();
-        return { inside: n.left >= 0 && n.right <= innerWidth, below: n.top >= box.bottom, sendIn: send.right <= innerWidth && send.bottom <= innerHeight, logAbove: log.bottom <= box.top, lines: Math.round(n.height / parseFloat(getComputedStyle(document.querySelector(".${P}-saved-note")).lineHeight)) };
+        return { inside: n.left >= 0 && n.right <= innerWidth, below: n.top >= box.bottom, sendIn: send.right <= innerWidth && send.bottom <= innerHeight, logAbove: log.bottom <= box.top, lines: Math.round(document.querySelector(".${P}-saved-text").getBoundingClientRect().height) };
       })()`);
       const { lines, ...where } = fit;
       assert.deepEqual(where, { inside: true, below: true, sendIn: true, logAbove: true });
-      assert.ok((lines as number) >= 2, "it wraps");
+      assert.equal(lines, 44, "one line, a finger high");
       // The host's address wins; an unsafe one is not taken.
       await page.open([1280, 800]);
       await mount(page, { privacyHref: "/privacy" });

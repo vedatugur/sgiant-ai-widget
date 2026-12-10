@@ -4219,9 +4219,13 @@ export function createAiChatWidget(
   if (opts.siteChat) {
     const savedNote = el("p", `${PREFIX}-saved-note`);
     const business = typeof opts.businessName === "string" ? opts.businessName.trim() : "";
-    savedNote.textContent = business
+    // The sentence in its own box (3.19.0): an assistant page on a phone
+    // shows it on one line and opens it whole on a tap (./page-view).
+    const savedText = el("span", `${PREFIX}-saved-text`);
+    savedText.textContent = business
       ? L("savedNotice", { name: business })
       : L("savedNoticeNoName");
+    savedNote.append(savedText);
     const href = privacyLink(opts.privacyHref);
     if (href) {
       const a = el("a", `${PREFIX}-saved-link`) as HTMLAnchorElement;

@@ -135,6 +135,34 @@ ${chat} .${P}-input:focus-visible{outline:none}
 ${chat} .${P}-form-row{min-height:var(--pg-hit)}
 ${chat} .${P}-form-row .${P}-send{margin-left:0;margin-inline-start:auto;min-height:46px;min-width:var(--pg-hit);border-radius:23px;padding-inline:20px}
 ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
+/* 3.19.0, A PHONE'S FIRST SCREEN. The notice under the box took four lines
+   of a 375px screen. There it is one line and its link: the sentence is
+   whole in the page (a screen reader reads all of it) and a tap on it opens
+   it whole (data-open, ./page-view). Wider screens are as they were. */
+@media (max-width:480px){
+  ${chat} .${P}-form > .${P}-saved-note{display:flex;justify-content:center;align-items:baseline;gap:6px;min-width:0}
+  ${chat} .${P}-saved-note:not([data-open]) .${P}-saved-text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+  ${chat} .${P}-form > .${P}-saved-note[data-open]{display:block}
+  ${chat} .${P}-saved-note .${P}-saved-link{flex:0 0 auto}
+}
+/* A finger's 44px round the notice's link, its words the same size: on a
+   phone the one line is 44px tall itself (the row the box's padding was);
+   on a wider touch screen the link reaches into room made above and below
+   it, short of the box, Send and the foot. */
+@media (pointer:coarse) and (max-width:480px){
+  ${chat} .${P}-form{row-gap:0;padding-block-end:env(safe-area-inset-bottom,0px)}
+  ${chat} .${P}-form > .${P}-saved-note{align-items:stretch}
+  ${chat} .${P}-saved-note:not([data-open]) .${P}-saved-text,${chat} .${P}-saved-note:not([data-open]) .${P}-saved-link{line-height:var(--pg-hit)}
+  ${chat} .${P}-saved-note[data-open]{padding-block:8px}
+  ${chat} .${P}-saved-note[data-open] .${P}-saved-link{position:relative}
+  ${chat} .${P}-saved-note[data-open] .${P}-saved-link::after{content:"";position:absolute;inset:-14px -8px}
+}
+@media (pointer:coarse) and (min-width:481px){
+  ${chat} .${P}-form{padding-block-end:22px}
+  ${chat} .${P}-form > .${P}-saved-note{padding-block-start:10px}
+  ${chat} .${P}-saved-link{position:relative}
+  ${chat} .${P}-saved-link::after{content:"";position:absolute;inset:-15px -8px}
+}
 ${chat} .${P}-lead,${chat} .${P}-error{align-self:stretch}
 ${chat} .${P}-custom{align-self:stretch}
 ${chat} .${P}-lead-btn,${chat} .${P}-site-form-later,${chat} .${P}-error-btn{min-height:var(--pg-hit)}
@@ -285,6 +313,19 @@ ${pg} .${P}-page-foot a{color:var(--pg-muted);text-decoration:underline;text-und
 /* A host's own button in the foot (3.7.0, footLinks): drawn as the links beside it. */
 ${pg} .${P}-page-foot-btn{appearance:none;margin:0;padding:0;border:0;background:none;font:inherit;color:var(--pg-muted);text-decoration:underline;text-underline-offset:2px;display:inline-flex;align-items:center;min-height:32px;cursor:pointer}
 ${pg}.${P}-page-kb .${P}-page-foot{display:none}
+/* 3.19.0: on a phone the foot is not fixed: it is the last thing in the
+   conversation, scrolled to like the rest (./page-view moves it there and
+   back). Drawn last whatever is added after it; at the bottom while the
+   conversation is short. */
+${chat} .${P}-log > .${P}-page-foot{order:1;margin-block-start:auto;padding-block:8px 0;padding-inline:0}
+/* A finger's 44px round each foot link and button, their words and boxes
+   the same size: 6px more above and below, and rows 12px apart so two
+   rows' reaches do not meet. */
+@media (pointer:coarse){
+  ${pg} .${P}-page-foot{row-gap:12px}
+  ${pg} .${P}-page-foot a,${pg} .${P}-page-foot-btn{position:relative}
+  ${pg} .${P}-page-foot a::after,${pg} .${P}-page-foot-btn::after{content:"";position:absolute;inset:-6px -7px}
+}
 /* 3.9.1: with the keyboard up a phone has under half its screen, and the
    cover took all of it: the name, the greeting and the questions were
    pushed out of sight. The cover waits for the keyboard to go. */
