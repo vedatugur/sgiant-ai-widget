@@ -313,7 +313,7 @@ test(
       assert.equal(seen.people, "2");
       assert.equal(seen.room, "", "a choice the form does not have was put in");
       assert.equal(seen.prefilled, "Sohbetinizden dolduruldu; değiştirebilirsiniz.");
-      assert.equal(seen.consent, `${CONSENT_TR} Gizlilik metni`);
+      assert.equal(seen.consent, `${CONSENT_TR} Aydınlatma metni`);
       assert.equal(seen.privacy, "https://bluebay.example/gizlilik");
       // Five fields (one of them two dates), the hidden field, the consent box.
       assert.equal(seen.inputs, 8);
