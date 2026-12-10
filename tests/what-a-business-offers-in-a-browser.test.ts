@@ -159,7 +159,7 @@ const rect = (page: Page, sel: string) =>
   page.evaluate<Box | null>(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
 
 test(
-  "in a browser: the opening view's strip, after the questions and before the requests, told once",
+  "in a browser: the opening view's strip, after the requests and the questions, told once",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -171,7 +171,7 @@ test(
         const img = strip.querySelector(".${P}-offer-photo img");
         const boxes = [...strip.querySelectorAll(".${P}-offer-photo")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), b.classList.contains("${P}-offer-nophoto")]; });
         return {
-          order: [...after.children].map((c) => c.classList.contains("${P}-suggestions") ? "questions" : c.matches("[data-sgiant-aiw-offers]") ? "offers" : c.classList.contains("${P}-page-chips") ? "requests" : c.classList.contains("${P}-page-contact") ? "contact" : c.className),
+          order: [...after.children].map((c) => c.classList.contains("${P}-suggestions") ? "questions" : c.matches("[data-sgiant-aiw-offers]") ? "offers" : c.classList.contains("${P}-page-chips") || c.classList.contains("${P}-page-lead") ? "requests" : c.classList.contains("${P}-page-contact") ? "contact" : c.className),
           tag: strip.tagName,
           heading: strip.querySelector("h2").textContent,
           labelled: strip.querySelector("ul").getAttribute("aria-labelledby") === strip.querySelector("h2").id,
@@ -187,7 +187,8 @@ test(
           column: Math.round(strip.getBoundingClientRect().width),
         };
       })()`);
-      assert.deepEqual(shape.order, ["questions", "offers", "requests", "contact"]);
+      // 3.19.0: the requests lead, under the greeting.
+      assert.deepEqual(shape.order, ["requests", "questions", "offers", "contact"]);
       assert.equal(shape.tag, "SECTION");
       assert.equal(shape.heading, "Sunduklarımız");
       assert.ok(shape.labelled);

@@ -225,6 +225,16 @@ ${chat} .${P}-suggestion[aria-pressed="true"]::before{content:"\\2713";content:"
 }
 ${pg} .${P}-page-chip-req{border-color:color-mix(in srgb,var(--pg-ink) 45%,transparent);color:var(--pg-ink);background:transparent}
 ${pg} .${P}-page-chip svg{width:18px;height:18px;flex:0 0 auto}
+/* 3.19.0: the business's request(s), first under the greeting, in one row:
+   the first filled with the accent, a second outlined beside it. A long
+   name ends in an ellipsis rather than taking a second row. */
+${pg} .${P}-page-lead{display:flex;flex-wrap:nowrap;gap:8px;min-width:0}
+${pg} .${P}-page-lead .${P}-page-chip{flex:0 1 auto;min-width:0;font-weight:600}
+${pg} .${P}-page-lead .${P}-page-chip-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main{background:var(--pg-accent);border-color:var(--pg-accent);color:var(--pg-on-accent);box-shadow:none}
+@media (hover:hover) and (pointer:fine){
+  ${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main:hover{border-color:var(--pg-accent);filter:brightness(1.06)}
+}
 /* How to reach the business. */
 ${pg} .${P}-page-contact{display:flex;flex-direction:column;gap:8px}
 ${pg} .${P}-page-h2{margin:0;font-size:13px;font-weight:650;letter-spacing:.02em;text-transform:none;color:var(--pg-muted)}

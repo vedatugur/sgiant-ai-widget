@@ -130,7 +130,7 @@ test(
         await mount(page, ["s-about", "s-pay", "s-faq", "s-bad", "s-none"]);
         assert.deepEqual(await opening(page), {
           hero: [`${P}-page-cover`, `${P}-page-id`, `${P}-page-desc`, "s-about"],
-          after: [`${P}-suggestions`, `${P}-offers`, `${P}-page-chips`, "s-pay", "s-faq", `${P}-page-contact`],
+          after: [`${P}-page-lead`, `${P}-suggestions`, `${P}-offers`, "s-pay", "s-faq", `${P}-page-contact`],
         });
         // Moved, not copied: one of each in the document, and the server's
         // page keeps the two it was not given, a comment where each went.
@@ -247,7 +247,7 @@ test(
         assert.ok(await until(page, `${shown("s-about")} && ${shown("s-faq")}`), "back with a new conversation");
         assert.deepEqual(await opening(page), {
           hero: [`${P}-page-cover`, `${P}-page-id`, `${P}-page-desc`, "s-about"],
-          after: [`${P}-suggestions`, `${P}-offers`, `${P}-page-chips`, "s-pay", "s-faq", `${P}-page-contact`],
+          after: [`${P}-page-lead`, `${P}-suggestions`, `${P}-offers`, "s-pay", "s-faq", `${P}-page-contact`],
         });
         await page.evaluate(`window.__h.destroy()`);
         const home = await page.evaluate(`(() => ({

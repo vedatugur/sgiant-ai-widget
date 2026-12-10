@@ -1035,18 +1035,39 @@ function build(
       if (page.demo) hero.append(node("p", "page-demo", w.demo));
     }
 
-    // Under the greeting: the questions, the requests, the ways to reach it.
+    // Under the greeting: the requests, the questions, the ways to reach it.
     const after = node("div", "page-after");
+    /** A business form asked for: said as a message, so the assistant opens
+     *  it. A page cannot open a form before the conversation's first turn:
+     *  the api takes a form only within a conversation (`threadId`). */
+    const askForm = (f: { name: string }, chipIndex: number) => (): void => {
+      emit({ type: "suggestion_click", chipKind: "request", chipIndex });
+      controls?.send(fill(w.leaveRequest, { form: f.name }));
+    };
+    // THE MAIN ACTION FIRST (3.19.0). On a phone the request chips came
+    // after four or five questions and the offerings, some 1100px down. Now
+    // the business's own request(s) open the view, right under the greeting,
+    // as one row of buttons named by the form itself ("Masa ayırt"), never
+    // by a word of the window's: the first filled, a second beside it. With
+    // more than two forms the first leads and the next two are chips where
+    // they always were. Its name is the form's name, as seen.
+    const lead = node("div", "page-lead");
+    const leading = page.forms.length > 2 ? page.forms.slice(0, 1) : page.forms.slice(0, 2);
+    leading.forEach((f, chipIndex) => {
+      const b = node("button", `page-chip page-chip-req${chipIndex === 0 ? " page-chip-main" : ""}`);
+      b.type = "button";
+      b.innerHTML = ICON.form;
+      b.append(node("span", "page-chip-t", f.name));
+      b.addEventListener("click", askForm(f, chipIndex));
+      lead.append(b);
+    });
     const requests = node("div", "page-chips");
-    page.forms.slice(0, 2).forEach((f, chipIndex) => {
+    page.forms.slice(leading.length, 3).forEach((f, i) => {
       const chip = node("button", "page-chip page-chip-req");
       chip.type = "button";
       chip.innerHTML = ICON.form;
       chip.append(document.createTextNode(fill(w.leaveRequest, { form: f.name })));
-      chip.addEventListener("click", () => {
-        emit({ type: "suggestion_click", chipKind: "request", chipIndex });
-        controls?.send(fill(w.leaveRequest, { form: f.name }));
-      });
+      chip.addEventListener("click", askForm(f, leading.length + i));
       requests.append(chip);
     });
     const contacts = contactBlock(page.contact, w, undefined, false, reached("opening"));
@@ -1098,7 +1119,7 @@ function build(
       const anchor =
         greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
       anchor.after(after);
-      after.replaceChildren(suggestionsEl);
+      after.replaceChildren(...(lead.childElementCount ? [lead] : []), suggestionsEl);
       suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
