@@ -649,8 +649,30 @@ const page = createSitePage({
   that throws or returns something other than an object adds nothing.
 - **The host's foot buttons** (3.7.0): `footLinks: [{ label, onClick }]`,
   at most two, drawn in the page's foot beside the privacy link and like it
-  (`button.sgiant-aiw-page-foot-btn`, 32px high, reached by Tab). The label
-  is shown as given: pass it in the page's language.
+  (`button.sgiant-aiw-page-foot-btn`, 32px high, reached by Tab; on a touch
+  screen its reach is 44px, 3.19.0). The label is shown as given: pass it
+  in the page's language. On a screen 480px wide or less (3.19.0) the foot
+  is not fixed: it is the last thing in the conversation, scrolled to like
+  the rest, and the notice under the box is one line and its link, the
+  whole sentence in the page and opened by a tap.
+- **What the offerings are called** (3.19.0): `offeringsTitle: string`,
+  the heading of the opening view's strip ("Menü", "İlanlar") in the page's
+  language, up to 60 characters. Wins over the page answer's own
+  `offeringsTitle`; without either, the page's "What we offer".
+- **The requests first** (3.19.0): the business's forms open the opening
+  view, right under the greeting, as one row of buttons named by each
+  form's own name, the first filled with the accent; the suggested
+  questions follow. With more than two forms the first leads and the next
+  two are chips where they were. A press is the same message and
+  `suggestion_click` (`chipKind` `request`) as before. A server page that
+  draws the opening view draws it in this order too.
+- **A reload** (3.19.0): a last question that never got an answer (and no
+  turn still running for it) goes back in the box, and the opening view is
+  drawn again, rather than a bubble on an empty page; a conversation that
+  ended on a reply with a business form offers that form again as a button
+  named by it. `ready` comes at most 1.5 s after the page is built, whatever
+  its cover or opening picture does (a tab that draws nothing never decodes
+  one).
 - **While the answer is coming** (3.6.2) a status line over the box says
   "Thinking…" until the first frame, and "Checking availability…" (in the
   page's language) when the stream sends `{type:"status",
