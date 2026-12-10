@@ -187,3 +187,30 @@ test(
     );
   }
 );
+
+test(
+  "in a browser: a tab that draws no frame still takes the opening (3.18.1)",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    // Seen live on the first page that opened this way: a tab opened in the
+    // background runs timers but no animation frame, the hand-over waited
+    // for a frame, and the host hid its page with the opening still in it.
+    await withBrowser(
+      async (page) => {
+        await page.open([390, 800]);
+        await page.evaluate(`(() => { window.requestAnimationFrame = () => 0; })()`);
+        const ready = await Promise.race([
+          mount(page, ["op"]).then(() => "ready"),
+          new Promise<string>((r) => setTimeout(() => r("never"), 5000)),
+        ]);
+        assert.equal(ready, "ready", "the page is ready without a frame");
+        assert.equal(
+          await page.evaluate(`document.querySelector(".${P}-page-hero").contains(document.getElementById("op"))`),
+          true,
+          "the opening is in the page"
+        );
+      },
+      { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" }
+    );
+  }
+);

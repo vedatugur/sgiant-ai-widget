@@ -1871,9 +1871,23 @@ function build(
   carryBox();
   let markReady: () => void = () => {};
   const ready = new Promise<void>((r) => (markReady = r));
+  // A FRAME, OR A MOMENT (3.18.1). A tab that draws nothing (opened in the
+  // background, a covered window) runs timers but no animation frame, so a
+  // hand-over that waited for a frame never came: the host's ceiling then
+  // hid its page with the opening still in it, and the page opened at the
+  // cards (seen live, about half of unattended loads). Whichever comes
+  // first, once.
   const frame = (f: () => void): void => {
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(f);
-    else setTimeout(f, 0);
+    let ran = false;
+    const once = (): void => {
+      if (ran) return;
+      ran = true;
+      f();
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(once);
+      setTimeout(once, 120);
+    } else setTimeout(once, 0);
   };
   const decoded: Promise<unknown> =
     coverImg && typeof coverImg.decode === "function"
