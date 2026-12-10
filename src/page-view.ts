@@ -247,6 +247,10 @@ export interface SitePageHandle {
   destroy(): void;
 }
 
+/** The longest the hand-over waits for its picture, from the page's build
+ *  (3.19.0): see the ceiling in `build`. */
+export const READY_CEILING_MS = 1500;
+
 /** The company's name, for the foot's signature: in Latin letters in every
  *  language (the owner's choice, 2026-12-01). */
 const BRAND = "Sleeping Giant";
@@ -2003,7 +2007,23 @@ function build(
       }
       void dec.then(() => setTimeout(finish, seen ? 250 : 0));
     });
-  void (
+  // A CEILING ON THE WAIT (3.19.0). A tab that draws nothing never resolves
+  // a picture's decode() nor reports a largest paint, so the wait above
+  // never ended: 6 of 6 loads in a tab with no frames, and one in a visible
+  // window, still had the host's opening in the server's page after 10 s
+  // (3.18.1, live). However the picture fares, the hand-over comes at most
+  // READY_CEILING_MS after the page was built: under the host's own
+  // 2500 ms, with room for the frame's 120 ms, and well over what a cover
+  // takes to decode on a phone that is drawing.
+  let ceilingTimer: ReturnType<typeof setTimeout> | null = null;
+  const ceiling = new Promise<void>((done) => {
+    ceilingTimer = setTimeout(done, READY_CEILING_MS);
+  });
+  cleanups.push(() => {
+    if (ceilingTimer) clearTimeout(ceilingTimer);
+  });
+  void Promise.race([
+    ceiling,
     taken && coverImg
       ? paintedWhereItIs(coverImg)
       : openingImg
@@ -2011,8 +2031,9 @@ function build(
             openingImg,
             typeof openingImg.decode === "function" ? openingImg.decode().catch(() => undefined) : Promise.resolve()
           )
-        : decoded
-  ).then(() =>
+        : decoded,
+  ]).then(() => {
+    if (ceilingTimer) clearTimeout(ceilingTimer);
     frame(() => {
       if (gone) return;
       if (taken && coverFig) {
@@ -2032,8 +2053,8 @@ function build(
       giveOffers();
       root.dispatchEvent(new CustomEvent(`${PREFIX}:ready`, { bubbles: true }));
       markReady();
-    })
-  );
+    });
+  });
 
   return {
     handle: {
