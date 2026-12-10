@@ -244,7 +244,8 @@ for (const [w, h, mobile] of [[375, 812, true], [1280, 800, false]] as const)
           // of the browser: a headless one on a CI runner reports no mouse.
           assert.equal(look.focused, look.fine);
           if (mobile) assert.equal(look.fine, false);
-          assert.match(look.foot, /Sleeping Giant ile/);
+          // The name alone since 3.14.1 (the owner, 2026-12-10).
+          assert.match(look.foot, /Sleeping Giant(?! ile)/);
           assert.doesNotMatch(look.foot, /sgiant/);
           // The language button says what it is, and on a phone its code.
           assert.deepEqual(look.langBtn, { name: "Dil: Türkçe", code: mobile ? "TR" : null });

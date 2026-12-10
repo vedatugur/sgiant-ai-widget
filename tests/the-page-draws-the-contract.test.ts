@@ -220,12 +220,13 @@ test("every language file is listed, complete, and keeps the tokens", () => {
   assert.equal(tr.skipToChat, "Sohbete geç");
   assert.equal(tr.demo, "Bu bir demo; gönderdiğiniz talepler işleme alınmaz.");
   // The foot's signature, the owner's words (2026-12-01): the company's full
-  // name, in Latin letters in every language.
+  // name, in Latin letters in every language; and the name alone, with no
+  // "powered by" around it, since 3.14.1 (the owner, 2026-12-10).
   const brand = { brand: "Sleeping Giant" };
-  assert.equal(fill(tr.poweredBy, brand), "Sleeping Giant ile");
-  assert.equal(fill(en.page.poweredBy, brand), "Powered by Sleeping Giant");
+  assert.equal(fill(tr.poweredBy, brand), "Sleeping Giant");
+  assert.equal(fill(en.page.poweredBy, brand), "Sleeping Giant");
   for (const pack of PAGE_LANGUAGE_PACKS)
-    assert.ok(pack.page.poweredBy.includes("{brand}"), `${pack.code} poweredBy names the company`);
+    assert.equal(pack.page.poweredBy, "{brand}", `${pack.code} poweredBy is the company's name`);
 });
 
 const zeroBits = (text: string): number => {

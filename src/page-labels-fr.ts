@@ -43,7 +43,7 @@ export const PAGE_PACK_FR: PageLanguagePack = {
     wechatQrAlt: "Code QR WeChat",
     wechatHow: "Scannez le code avec WeChat sur votre téléphone, ou recherchez l’identifiant dans WeChat.",
     privacy: "Politique de confidentialité",
-    poweredBy: "Propulsé par {brand}",
+    poweredBy: "{brand}",
     closedTitle: "L’assistant ne répond pas pour le moment.",
     closedBody: "Vous pouvez toujours joindre {name} directement\u202f:",
     offline:

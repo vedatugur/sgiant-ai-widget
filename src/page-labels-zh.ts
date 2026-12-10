@@ -41,7 +41,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     wechatQrAlt: "微信二维码",
     wechatHow: "请用手机微信扫描二维码，或在微信中搜索该微信号。",
     privacy: "隐私声明",
-    poweredBy: "由 {brand} 提供支持",
+    poweredBy: "{brand}",
     closedTitle: "助手暂时无法回复。",
     closedBody: "您仍可直接联系 {name}：",
     offline: "没有网络连接。您的消息会保留在这里，联网后即可发送。",

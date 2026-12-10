@@ -456,7 +456,7 @@ test("the page's box asks for the question in every language, and Turkish says s
   assert.equal(by.tr.page.newConversation, "Yeni sohbet");
   assert.equal(by.tr.booking.sendRequest, "Rezervasyon talebi gönder");
   assert.equal(by.tr.page.checkingAvailability, "Müsaitliğe bakıyorum…");
-  assert.equal(by.tr.page.poweredBy, "{brand} ile");
+  assert.equal(by.tr.page.poweredBy, "{brand}");
   const tr = JSON.stringify(by.tr);
   assert.ok(!/konuşma|isteği/i.test(tr.replace(/isteğe bağlı/g, "")), "no konuşma, no isteği on the page");
   // The window a website loads keeps its own words.
