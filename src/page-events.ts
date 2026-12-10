@@ -35,6 +35,16 @@ export type SitePageFormRefusal =
 
 export type SitePageFormKind = "general" | "booking_request";
 
+/**
+ * WHAT OPENED A BUSINESS'S FORM (3.20.0). "opening": a request button under
+ * the greeting; "offering": an item's "leave a request"; "reoffer": the
+ * button that offers a form again after a reload; "availability": a room's
+ * request button on an availability card; "assistant": the assistant's own
+ * reply. The first two open it with no model turn and send it from the
+ * page's visit (no conversation needed).
+ */
+export type SitePageFormPlacement = "opening" | "offering" | "reoffer" | "availability" | "assistant";
+
 export type SitePageEvent =
   /** A visitor's message accepted for sending in this page load (index
    *  from 1). Messages restored from a kept conversation are not counted. */
@@ -74,6 +84,8 @@ export type SitePageEvent =
       refilled: boolean;
       /** The item the request is about (3.8.0): opened from its card. */
       offeringId?: string;
+      /** What opened it (3.20.0). */
+      placement: SitePageFormPlacement;
     }
   /** THE CONVERSION: the server answered 201 with the submission's id. */
   | {
@@ -91,6 +103,8 @@ export type SitePageEvent =
       currency?: string;
       /** The item the request was about (3.8.0). */
       offeringId?: string;
+      /** What opened the form (3.20.0). */
+      placement: SitePageFormPlacement;
     }
   | {
       type: "form_refused";
@@ -99,6 +113,8 @@ export type SitePageEvent =
       reason: SitePageFormRefusal;
       /** The item the request was about (3.8.0). */
       offeringId?: string;
+      /** What opened the form (3.20.0). */
+      placement: SitePageFormPlacement;
     }
   | {
       type: "contact_click";
@@ -153,12 +169,13 @@ export const SITE_PAGE_EVENT_KEYS: Readonly<Record<SitePageEvent["type"], readon
     "anyAvailable", "roomsAvailable", "priceShown",
   ],
   select_item: ["type", "roomId", "roomName", "price", "currency"],
-  form_open: ["type", "formId", "formKind", "formName", "refilled", "offeringId"],
+  form_open: ["type", "formId", "formKind", "formName", "refilled", "offeringId", "placement"],
   form_sent: [
     "type", "submissionId", "formId", "formKind", "formName", "nights",
     "adults", "children", "roomId", "value", "currency", "offeringId",
+    "placement",
   ],
-  form_refused: ["type", "formId", "formKind", "reason", "offeringId"],
+  form_refused: ["type", "formId", "formKind", "reason", "offeringId", "placement"],
   contact_click: ["type", "method", "placement"],
   language_switch: ["type", "from", "to"],
   suggestion_click: ["type", "chipKind", "chipIndex"],

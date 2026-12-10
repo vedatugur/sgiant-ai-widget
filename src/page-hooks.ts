@@ -15,7 +15,7 @@
  * finds no hooks and runs exactly as before.
  */
 import type { SiteFormDef, SiteFormExtras } from "./site-form";
-import type { SitePageFormRefusal } from "./page-events";
+import type { SitePageFormPlacement, SitePageFormRefusal } from "./page-events";
 
 /**
  * What became of a business's form, as the page hears it (3.7.0: the page
@@ -27,15 +27,28 @@ import type { SitePageFormRefusal } from "./page-events";
  * nothing). `answers` stay in the page: only what it chooses leaves it.
  */
 export type PageFormEvent =
-  | { kind: "open"; def: SiteFormDef; refilled: boolean; offeringId?: string }
+  | {
+      kind: "open";
+      def: SiteFormDef;
+      refilled: boolean;
+      offeringId?: string;
+      placement: SitePageFormPlacement;
+    }
   | {
       kind: "sent";
       def: SiteFormDef;
       id: string | null;
       answers: Readonly<Record<string, unknown>>;
       offeringId?: string;
+      placement: SitePageFormPlacement;
     }
-  | { kind: "refused"; def: SiteFormDef; reason: SitePageFormRefusal; offeringId?: string };
+  | {
+      kind: "refused";
+      def: SiteFormDef;
+      reason: SitePageFormRefusal;
+      offeringId?: string;
+      placement: SitePageFormPlacement;
+    };
 
 /** The item a form is opened about (3.8.0): its id, sent with the form as
  *  `offeringId`, and the line the form shows ("About: …"). */
@@ -106,7 +119,13 @@ export interface PageControls {
     prefill: Record<string, unknown>,
     roomId?: string,
     /** The item the request is about (3.8.0, an item's card). */
-    about?: FormAbout
+    about?: FormAbout,
+    /** What opened it (3.20.0). The page's own buttons ("opening",
+     *  "offering") open it with no model turn, and it is sent from the
+     *  page's visit, with or without a conversation; "failed" for a form
+     *  with a file field there, whose uploads need a conversation. Unset:
+     *  "assistant". */
+    placement?: SitePageFormPlacement
   ): Promise<"opened" | "failed">;
 }
 
@@ -160,8 +179,10 @@ export interface PageHooks {
    *  (3.19.0), or null when the page cannot name that form. `open` draws
    *  it as the assistant's own did. */
   drawReoffer?(formId: string, open: () => Promise<"opened" | "failed">): HTMLElement | null;
-  /** What the page adds to one form (a booking request's own controls). */
-  formExtras?(def: SiteFormDef): SiteFormExtras | null;
+  /** What the page adds to one form (a booking request's own controls).
+   *  `inConversation` false (3.20.0): sent from the page's visit, where no
+   *  availability check can be made, so none is offered. */
+  formExtras?(def: SiteFormDef, inConversation: boolean): SiteFormExtras | null;
   /** The core's nodes, once. */
   mount(controls: PageControls): void;
   /** The log was emptied and the greeting drawn again. */

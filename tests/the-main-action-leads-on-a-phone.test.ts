@@ -107,7 +107,9 @@ test(
         // Measured: 1071px down (glass) before; on the first screen now.
         assert.ok(v.leadBottom <= v.boxTop, `on the first screen, above the box (${v.leadTop}px down the conversation)`);
       }
-      // Pressed: the same message and the same event as the chip was.
+      // Pressed with the forms unreadable (the stand-in answers 503): asked
+      // as a message, as before 3.20.0, with the same event. A form that
+      // can be read opens at once (a-page-button-opens-its-form-without-a-turn).
       await page.evaluate(`document.querySelector(".${P}-page-chip-main").click()`);
       assert.deepEqual(await page.evaluate("window.__sent"), [`Talep bırak: ${FORMS[0]!.name}`]);
       assert.deepEqual(

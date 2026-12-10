@@ -1050,12 +1050,22 @@ function build(
 
     // Under the greeting: the requests, the questions, the ways to reach it.
     const after = node("div", "page-after");
-    /** A business form asked for: said as a message, so the assistant opens
-     *  it. A page cannot open a form before the conversation's first turn:
-     *  the api takes a form only within a conversation (`threadId`). */
-    const askForm = (f: { name: string }, chipIndex: number) => (): void => {
+    /** A BUSINESS FORM ASKED FOR (3.20.0): opened at once, in the
+     *  conversation, with no model turn and before any question (the api
+     *  takes it from the page's visit). Only when it cannot be drawn here (a
+     *  form with a file field, whose uploads need a conversation, or the
+     *  forms could not be read) is it asked for as a message, as before. */
+    const askForm = (f: { id: string; name: string }, chipIndex: number) => (e: Event): void => {
+      if (o.preview || !controls) return;
+      const c = controls;
       emit({ type: "suggestion_click", chipKind: "request", chipIndex });
-      controls?.send(fill(w.leaveRequest, { form: f.name }));
+      const b = e.currentTarget instanceof HTMLButtonElement ? e.currentTarget : null;
+      if (b?.disabled) return;
+      if (b) b.disabled = true;
+      void c.openForm(f.id, {}, undefined, undefined, "opening").then((out) => {
+        if (b) b.disabled = false;
+        if (out !== "opened") c.send(fill(w.leaveRequest, { form: f.name }));
+      });
     };
     // THE MAIN ACTION FIRST (3.19.0). On a phone the request chips came
     // after four or five questions and the offerings, some 1100px down. Now
@@ -1221,7 +1231,9 @@ function build(
         return p ? { visitorPass: p } : {};
       },
       openForm: (formId, prefill, roomId) =>
-        controls ? controls.openForm(formId, prefill, roomId) : Promise.resolve("failed"),
+        controls
+          ? controls.openForm(formId, prefill, roomId, undefined, "availability")
+          : Promise.resolve("failed"),
       scrollDown: () => controls?.scrollDown(),
       memoryKey: o.preview
         ? null
@@ -1285,20 +1297,22 @@ function build(
     /**
      * AN ITEM'S BUTTON (3.8.0). "Check availability": the page's own stay
      * check, its dates to choose, no model turn; the answer is drawn in the
-     * conversation as a visitor's own check. "Leave a request": the
-     * business's form, saying what it is about, and sent with the item's
-     * id. Both need a conversation (the api checks and takes a form only
-     * in one): before the first question there is none, and the visitor's
-     * wish is sent as a message instead, as a request chip does.
+     * conversation as a visitor's own check. It needs a conversation (the
+     * api checks only in one): before the first question there is none,
+     * and the visitor's wish is sent as a message instead. "Leave a
+     * request": the business's form, saying what it is about, and sent with
+     * the item's id, at once, with or without a conversation (3.20.0: sent
+     * from the page's visit); asked as a message only when the form cannot
+     * be drawn here before a conversation (a file field).
      */
     actOn = (item: Offering, from) => {
       if (o.preview || !controls || !item.action) return;
       const c = controls;
       const action = item.action;
       emit({ type: "item_action", itemId: item.id, itemName: item.name, action: action.kind });
-      if (!c.threadId()) {
+      if (action.kind === "availability" && !c.threadId()) {
         from.closeDetail?.();
-        c.send(fill(action.kind === "availability" ? ow.askAvailability : ow.askRequest, { name: item.name }));
+        c.send(fill(ow.askAvailability, { name: item.name }));
         return;
       }
       const back = from.returnTo ?? from.button;
@@ -1325,9 +1339,20 @@ function build(
       from.button.disabled = true;
       from.msg.hidden = true;
       void c
-        .openForm(action.formId, {}, undefined, { offeringId: item.id, line: fill(ow.about, { name: item.name }) })
+        .openForm(
+          action.formId,
+          {},
+          undefined,
+          { offeringId: item.id, line: fill(ow.about, { name: item.name }) },
+          "offering"
+        )
         .then((out) => {
           from.button.disabled = false;
+          if (out !== "opened" && !c.threadId()) {
+            from.closeDetail?.();
+            c.send(fill(ow.askRequest, { name: item.name }));
+            return;
+          }
           if (out !== "opened") {
             from.msg.textContent = pack.booking.formFailed;
             from.msg.hidden = false;
@@ -1489,22 +1514,32 @@ function build(
         const form = { formId: e.def.id, formKind };
         // The item a request is about (3.8.0), last, only when there is one.
         const about = e.offeringId ? { offeringId: e.offeringId } : {};
+        // What opened it (3.20.0), last.
+        const placement = { placement: e.placement };
         if (e.kind === "open") {
           setState("form");
-          emit({ type: "form_open", ...form, formName: e.def.name, refilled: e.refilled, ...about });
+          emit({ type: "form_open", ...form, formName: e.def.name, refilled: e.refilled, ...about, ...placement });
           return;
         }
         if (e.kind === "refused") {
           // The same request again is thanked in the server's sentence, as
           // before; the other refusals leave the form open.
           if (e.reason === "already_sent") setState("submitted");
-          emit({ type: "form_refused", ...form, reason: e.reason, ...about });
+          emit({ type: "form_refused", ...form, reason: e.reason, ...about, ...placement });
           return;
         }
         setState("submitted");
         // The hidden field's 200 has no id: nothing reached the business.
         if (!e.id) return;
-        emit({ type: "form_sent", submissionId: e.id, ...form, formName: e.def.name, ...sentFacts(e.def, e.answers), ...about });
+        emit({
+          type: "form_sent",
+          submissionId: e.id,
+          ...form,
+          formName: e.def.name,
+          ...sentFacts(e.def, e.answers),
+          ...about,
+          ...placement,
+        });
       },
       submitExtras: () => hostExtras(o.submitExtras, SUBMIT_KEYS),
       turnExtras: () => hostExtras(o.turnExtras, TURN_KEYS),
@@ -1547,7 +1582,7 @@ function build(
         row.append(b);
         return row;
       },
-      formExtras(def) {
+      formExtras(def, inConversation) {
         if (def.kind !== "booking_request") return null;
         return bookingExtras(
           def,
@@ -1559,13 +1594,18 @@ function build(
             timeZone: () => hotelZone,
             demo: () => demo,
           },
-          {
-            label: pack.booking.checkAgain,
-            run(answers) {
-              const stay = stayOfAnswers(def.fields, answers);
-              if (stay) checkStay(stay);
-            },
-          }
+          // "Check again" checks in a conversation; sent from the visit
+          // (3.20.0) there is none to check in, so the server's sentence
+          // stands alone.
+          inConversation
+            ? {
+                label: pack.booking.checkAgain,
+                run(answers) {
+                  const stay = stayOfAnswers(def.fields, answers);
+                  if (stay) checkStay(stay);
+                },
+              }
+            : undefined
         );
       },
       mount(c) {

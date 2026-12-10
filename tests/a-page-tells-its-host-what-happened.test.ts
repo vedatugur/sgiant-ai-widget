@@ -247,7 +247,7 @@ test(
         priceShown: true,
       });
       assert.deepEqual(ev[2], { type: "select_item", roomId: "r-sea", roomName: "Deniz manzaralı oda", price: "812.40", currency: "EUR" });
-      assert.deepEqual(ev[3], { type: "form_open", formId: FORM, formKind: "booking_request", formName: "Rezervasyon talebi", refilled: false });
+      assert.deepEqual(ev[3], { type: "form_open", formId: FORM, formKind: "booking_request", formName: "Rezervasyon talebi", refilled: false, placement: "availability" });
       assert.deepEqual(ev[4], {
         type: "form_sent",
         submissionId: SUBMISSION,
@@ -260,6 +260,7 @@ test(
         roomId: "r-sea",
         value: "812.40",
         currency: "EUR",
+        placement: "availability",
       });
       // A room with no total shown: picked, and no price in its event.
       await page.next();
@@ -298,7 +299,7 @@ test(
         ev.filter((e) => e.type === "form_refused").map((e) => e.reason),
         ["fields", "consent", "already_sent"]
       );
-      assert.deepEqual(ev.at(-1), { type: "form_refused", formId: FORM, formKind: "booking_request", reason: "already_sent" });
+      assert.deepEqual(ev.at(-1), { type: "form_refused", formId: FORM, formKind: "booking_request", reason: "already_sent", placement: "availability" });
       assert.equal(ev.filter((e) => e.type === "form_sent").length, 0);
 
       // The field no person sees: the server answers 200 with no id.
@@ -403,17 +404,21 @@ test(
         { type: "chat_message", index: 1 },
       ]);
 
-      // A request chip, and a busy answer's contact links.
+      // A request chip opens its form with no turn (3.20.0); a busy
+      // answer's contact links.
       await page.open([1280, 800]);
       await mount(page, { replies: [{ say: "", error: "site_busy" }] });
       assert.ok(await until(page, `document.querySelector(".${P}-page-chip-req")`));
       await page.evaluate(`document.querySelectorAll(".${P}-page-chip-req")[0].click()`);
+      assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "the form, at once");
+      await ask(page, TYPED[3]);
       assert.ok(await until(page, `document.querySelector(".${P}-error .${P}-page-contact a")`), "the busy card's links");
       await page.evaluate(`document.querySelector(".${P}-error .${P}-page-contact a[href*='wa.me']").click()`);
       ev = await events(page);
       await collect(page);
       assert.deepEqual(ev, [
         { type: "suggestion_click", chipKind: "request", chipIndex: 0 },
+        { type: "form_open", formId: FORM, formKind: "booking_request", formName: "Rezervasyon talebi", refilled: false, placement: "opening" },
         { type: "chat_message", index: 1 },
         { type: "contact_click", method: "whatsapp", placement: "error" },
       ]);
@@ -541,8 +546,8 @@ test(
       assert.deepEqual(ev[1], { type: "view_item_list", itemIds: [SEA, TRANSFER], itemNames: ["Deniz Odası", "Havalimanı transferi"], placement: "reply" });
       assert.deepEqual(ev[2], { type: "view_item", itemId: TRANSFER, itemName: "Havalimanı transferi", placement: "reply" });
       assert.deepEqual(ev[3], { type: "item_action", itemId: TRANSFER, itemName: "Havalimanı transferi", action: "request" });
-      assert.deepEqual(ev[4], { type: "form_open", formId: FORM_TRANSFER, formKind: "general", formName: "Transfer talebi", refilled: false, offeringId: TRANSFER });
-      assert.deepEqual(ev[5], { type: "form_sent", submissionId: SUBMISSION, formId: FORM_TRANSFER, formKind: "general", formName: "Transfer talebi", offeringId: TRANSFER });
+      assert.deepEqual(ev[4], { type: "form_open", formId: FORM_TRANSFER, formKind: "general", formName: "Transfer talebi", refilled: false, offeringId: TRANSFER, placement: "offering" });
+      assert.deepEqual(ev[5], { type: "form_sent", submissionId: SUBMISSION, formId: FORM_TRANSFER, formKind: "general", formName: "Transfer talebi", offeringId: TRANSFER, placement: "offering" });
     }, BROWSER);
   }
 );

@@ -30,6 +30,7 @@ export {
   SITE_PAGE_EVENT_KEYS,
   type SitePageEvent,
   type SitePageFormKind,
+  type SitePageFormPlacement,
   type SitePageFormRefusal,
 } from "./page-events";
 // The availability card a hotel's page draws (3.6.0, sgiant-platform#725

@@ -184,7 +184,7 @@ test("in a browser: neither given, nothing is sent and both fields say why; one 
       }
       assert.deepEqual(
         await page.evaluate(`window.__events.filter((e) => e.type === "form_refused")`),
-        [{ type: "form_refused", formId: FORM_CONTACT, formKind: "general", reason: "fields" }]
+        [{ type: "form_refused", formId: FORM_CONTACT, formKind: "general", reason: "fields", placement: "assistant" }]
       );
       // The refusal, seen.
       const where = await page.evaluate<{ inside: boolean; pageX: number }>(`(() => {

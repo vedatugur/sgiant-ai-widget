@@ -129,7 +129,12 @@ import {
 } from "./site-chat";
 import { readSiteSettings, type SiteSettings } from "./site-chat";
 import { pageOf, type FormAbout, type SentRecord } from "./page-hooks";
-import { refusalOfCode, submissionIdOf, type SitePageFormRefusal } from "./page-events";
+import {
+  refusalOfCode,
+  submissionIdOf,
+  type SitePageFormPlacement,
+  type SitePageFormRefusal,
+} from "./page-events";
 import {
   buildSiteForm,
   parseSiteFormDirective,
@@ -3478,7 +3483,7 @@ export function createAiChatWidget(
     if (!spec?.id) return;
     const ask = spec;
     const button = page.drawReoffer(ask.id, () =>
-      openSiteForm(ask).then((out) => {
+      openSiteForm(ask, undefined, undefined, "reoffer").then((out) => {
         if (out === "opened") button?.remove();
         return out;
       })
@@ -3487,6 +3492,11 @@ export function createAiChatWidget(
   }
   function paintOpeningView(): void {
     if (history.length) {
+      // A REQUEST SENT BEFORE ANY QUESTION (3.20.0, the page's own button):
+      // what is kept is its thanks alone. The greeting it followed is drawn
+      // before it again, so the page opens as it did, not on a bare thanks.
+      if (opts.greeting && page && !history.some((m) => m.role === "user"))
+        addAssistantMessage(opts.greeting);
       // Restore a prior conversation (survives refresh) — text only at first.
       for (const m of history)
         if (m.sent) drawKeptSent(m.sent);
@@ -5336,16 +5346,24 @@ export function createAiChatWidget(
     /** From a page's card: the room the guest chose (a room type id). */
     room?: { ref: string },
     /** From an item's card (3.8.0): the item the request is about. */
-    about?: FormAbout
+    about?: FormAbout,
+    /** What opened it (3.20.0); the assistant's own reply when unset. */
+    placement: SitePageFormPlacement = "assistant"
   ): Promise<"opened" | "failed"> {
     const aboutId = about ? { offeringId: about.offeringId } : {};
     const sf = opts.siteForms;
     const from = threadId;
+    // THE PAGE'S OWN BUTTON (3.20.0): a website's main action must not wait
+    // for a model. A request button under the greeting, or an item's, opens
+    // the form at once, with or without a conversation, and it is sent from
+    // the page's visit (the host's `attribution`); the server takes it so
+    // (sgiant-platform site-page.yaml `form_without_a_conversation`).
+    const pageOpened = Boolean(page) && (placement === "opening" || placement === "offering");
     // A VISITOR MAY SEND MORE THAN ONE REQUEST (3.6.4, the owner's rule):
     // other dates, another room. Only the server refuses the same request
     // twice (409 ALREADY_SENT). Until 3.6.3 the window drew no second form
     // in a conversation, and forgot that on a reload: two rules at once.
-    if (!sf || !from) return "failed";
+    if (!sf || (!from && !pageOpened)) return "failed";
     let list: ReturnType<typeof readSiteForms> = null;
     try {
       const res = await fetch(
@@ -5358,6 +5376,14 @@ export function createAiChatWidget(
     }
     const def = list?.forms.find((f) => f.id === spec.id);
     if (!list || !def) return "failed";
+    // A file field's uploads belong to a conversation: such a form is sent
+    // from one. An item's, in a conversation, still is (its card is there);
+    // otherwise the page's button says "failed" and asks the assistant.
+    const hasFiles = def.fields.some((f) => f.type === "file");
+    if (pageOpened && hasFiles && !(placement === "offering" && from)) return "failed";
+    /** Sent from the page's visit, with no conversation id. */
+    const viaVisit = pageOpened && !hasFiles;
+    const placed = { placement };
     let prefill = spec.prefill;
     if (room) {
       const field = def.fields.find((f) => f.role === "room_type");
@@ -5377,7 +5403,7 @@ export function createAiChatWidget(
     ) {
       openNow.scrollIntoView?.({ block: "nearest" });
       openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
-      page.onForm({ kind: "open", def, refilled: true, ...aboutId });
+      page.onForm({ kind: "open", def, refilled: true, ...aboutId, ...placed });
       return "opened";
     }
     // On an assistant page: the consent sentence in the page's language, and
@@ -5391,7 +5417,7 @@ export function createAiChatWidget(
           text: own === WIDGET_LABELS_TR ? sentences.tr : sentences.en,
           language: null,
         };
-    const extras = page?.formExtras?.(def) ?? null;
+    const extras = page?.formExtras?.(def, !viaVisit) ?? null;
     const node = buildSiteForm({
       def,
       prefill,
@@ -5459,7 +5485,7 @@ export function createAiChatWidget(
           }
         : null,
       // The window's own check held the form back (3.7.0: the page says so).
-      onHeld: (why) => page?.onForm({ kind: "refused", def, reason: why, ...aboutId }),
+      onHeld: (why) => page?.onForm({ kind: "refused", def, reason: why, ...aboutId, ...placed }),
       send: async (s): Promise<SiteFormOutcome> => {
         const post = async (fresh: boolean) =>
           fetch(sf.submitUrl, {
@@ -5473,8 +5499,9 @@ export function createAiChatWidget(
               formId: def.id,
               // The conversation's id NOW: the server may have named a new
               // one since the form opened (a conversation quiet for 30
-              // minutes), and it links the two by this (3.6.4).
-              threadId: threadId ?? from,
+              // minutes), and it links the two by this (3.6.4). None for a
+              // form the page's own button opened (3.20.0): the visit.
+              ...(viaVisit ? {} : { threadId: threadId ?? from }),
               answers: s.answers,
               consent: true,
               consentText: s.consentText,
@@ -5492,7 +5519,7 @@ export function createAiChatWidget(
           message?: string;
         };
         const refused = (reason: SitePageFormRefusal): void =>
-          page?.onForm({ kind: "refused", def, reason, ...aboutId });
+          page?.onForm({ kind: "refused", def, reason, ...aboutId, ...placed });
         let res: Response;
         let body: Said;
         try {
@@ -5552,6 +5579,7 @@ export function createAiChatWidget(
               id: res.status === 201 ? submissionIdOf(body) : null,
               answers: s.answers,
               ...aboutId,
+              ...placed,
             });
           return { ok: true, thanks: body.thanks ?? null };
         }
@@ -5599,7 +5627,7 @@ export function createAiChatWidget(
     log.appendChild(node);
     showFromItsStart(node);
     if (page) {
-      page.onForm({ kind: "open", def, refilled: false, ...aboutId });
+      page.onForm({ kind: "open", def, refilled: false, ...aboutId, ...placed });
       // On a page the form takes the visitor's attention: its first field
       // with a mouse; its title on a touch screen, where a focused field
       // would open the keyboard over the form before it was read.
@@ -6282,11 +6310,12 @@ export function createAiChatWidget(
       scrollDown,
       threadId: () => threadId ?? null,
       syncBox: () => syncBusy(),
-      openForm: (formId, prefill, roomId, about) =>
+      openForm: (formId, prefill, roomId, about, placement) =>
         openSiteForm(
           { id: formId, prefill: { ...prefill } },
           roomId !== undefined ? { ref: roomId } : undefined,
-          about
+          about,
+          placement
         ),
     });
   }

@@ -627,9 +627,9 @@ const page = createSitePage({
   | `chat_message` | a visitor's message accepted for sending in this page load (not one restored from a kept conversation) | `index` (from 1; 1 is the chat's start) |
   | `check_availability` | a live availability card drawn with an answer (`status: "checked"`); never a kept card drawn again, a past one, or one that could not check | `origin` (`assistant`: from a reply; `visitor`: the page's own "other dates" or "check again"), `leadTimeDays` (whole days from the hotel's today to check-in), `nights`, `adults`, `children`, `anyAvailable`, `roomsAvailable`, `priceShown` |
   | `select_item` | a room's request button on a card pressed | `roomId`, `roomName`, and `price`, `currency` when the card showed a total for that room |
-  | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card), `offeringId` (3.8.0: opened from an item's card) |
-  | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room; `offeringId` (3.8.0) |
-  | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error`; `offeringId` (3.8.0) |
+  | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card), `offeringId` (3.8.0: opened from an item's card), `placement` (3.20.0: `opening` the opening view's request buttons, `offering` an item's "leave a request", `reoffer` the button a reload offers, `availability` a room on a card, `assistant` a form the assistant opened) |
+  | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room; `offeringId` (3.8.0); `placement` (3.20.0) |
+  | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error`; `offeringId` (3.8.0); `placement` (3.20.0) |
   | `contact_click` | a contact link followed, or (3.11.0) the WeChat panel first opened | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`, and since 3.11.0 `telegram`, `wechat`), `placement` (`opening`, `error`, `closed`, and since 3.15.0 `reply`: an e-mail address, phone number or web address in an assistant's answer, with `method` `email`, `phone` or `website`; since 3.16.0 `section`: an `a[data-contact]` in a host's section the page took over, `adopt.slots`) |
   | `language_switch` | a language in the menu chosen, before the browser leaves | `from`, `to` |
   | `suggestion_click` | a suggested question or a "leave a request" chip pressed | `chipKind` (`suggestion` or `request`), `chipIndex` (from 0) |
@@ -663,9 +663,21 @@ const page = createSitePage({
   view, right under the greeting, as one row of buttons named by each
   form's own name, the first filled with the accent; the suggested
   questions follow. With more than two forms the first leads and the next
-  two are chips where they were. A press is the same message and
-  `suggestion_click` (`chipKind` `request`) as before. A server page that
-  draws the opening view draws it in this order too.
+  two are chips where they were. A press is `suggestion_click` (`chipKind`
+  `request`). A server page that draws the opening view draws it in this
+  order too.
+- **A request without the assistant** (3.20.0): a request button in the
+  opening view, and an item's "leave a request", open the form at once,
+  under the opening view (still there to scroll back to), with no model
+  turn: the only request is the forms read. It is sent with no `threadId`,
+  from the page's visit, which the host gives in `submitExtras`'
+  `attribution.visitId` (sgiant-platform 3.20.0 server, site-page.yaml
+  `form_without_a_conversation`); a chat that is down does not matter. Its
+  thanks and refusals are the form's own. A reload draws the greeting, the
+  opening view and the thanks; a form opened and not sent is not kept. A
+  form with a file field (its uploads need a conversation), or forms that
+  cannot be read, are asked for as a message, as before. A form the
+  assistant opens mid-conversation is sent with the conversation, as ever.
 - **A reload** (3.19.0): a last question that never got an answer (and no
   turn still running for it) goes back in the box, and the opening view is
   drawn again, rather than a bubble on an empty page; a conversation that
