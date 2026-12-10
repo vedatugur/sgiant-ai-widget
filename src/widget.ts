@@ -3453,6 +3453,38 @@ export function createAiChatWidget(
    * A render is not startup work. Do it once the state it renders against
    * exists.
    */
+  /**
+   * A BUSINESS'S FORM THE CONVERSATION ENDED ON, OFFERED AGAIN (3.19.0).
+   * The kept reply still says "with the form below", but a form is drawn
+   * only by the live turn: after a reload the line had nothing under it.
+   * What was typed into the form is not kept (a name, an e-mail), and a
+   * form the visitor put away is not known, so the form is not drawn again
+   * by itself: the page offers a button, named by the form, that opens it
+   * afresh, as the assistant's own opened it. Only when the conversation
+   * ends on that reply (nothing asked after it) and no thanks for that form
+   * followed it; only on a page that draws such a button.
+   */
+  function reofferSiteForm(): void {
+    if (!page?.drawReoffer || !opts.siteForms || !threadId) return;
+    const last = history[history.length - 1];
+    if (!last || last.role !== "assistant" || last.sent) return;
+    let spec: SiteFormDirective | null = null;
+    for (let t = last.content, i = 0; i < 4; i++) {
+      const d = parseSiteFormDirective(t);
+      if (!d) break;
+      spec ??= d.spec;
+      t = d.stripped;
+    }
+    if (!spec?.id) return;
+    const ask = spec;
+    const button = page.drawReoffer(ask.id, () =>
+      openSiteForm(ask).then((out) => {
+        if (out === "opened") button?.remove();
+        return out;
+      })
+    );
+    if (button) log.appendChild(button);
+  }
   function paintOpeningView(): void {
     if (history.length) {
       // Restore a prior conversation (survives refresh) — text only at first.
@@ -3460,6 +3492,7 @@ export function createAiChatWidget(
         if (m.sent) drawKeptSent(m.sent);
         else if (m.role === "assistant") addAssistantMessage(m.content);
         else addMsg(log, m.role, m.content, m.attachments);
+      reofferSiteForm();
     } else if (opts.greeting) {
       addAssistantMessage(opts.greeting);
     }

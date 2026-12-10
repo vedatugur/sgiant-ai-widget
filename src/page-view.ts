@@ -1528,6 +1528,25 @@ function build(
         );
       },
       partNames: new Set(PAGE_PART_NAMES),
+      // The form a kept conversation ended on (3.19.0): a button named by
+      // the form, as the opening view's requests are.
+      drawReoffer(formId, open) {
+        const f = page.forms.find((x) => x.id === formId);
+        if (!f) return null;
+        const row = node("div", "page-chips page-reoffer");
+        const b = node("button", "page-chip page-chip-req");
+        b.type = "button";
+        b.innerHTML = ICON.form;
+        b.append(document.createTextNode(f.name));
+        b.addEventListener("click", () => {
+          b.disabled = true;
+          void open().then(() => {
+            b.disabled = false;
+          });
+        });
+        row.append(b);
+        return row;
+      },
       formExtras(def) {
         if (def.kind !== "booking_request") return null;
         return bookingExtras(

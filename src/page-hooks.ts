@@ -156,6 +156,10 @@ export interface PageHooks {
   /** A sent form's thanks from a kept conversation (3.6.3), or null when
    *  the record is not one the page can draw. */
   drawSent?(sent: SentRecord): HTMLElement | null;
+  /** A button that opens again a form a kept conversation ended on
+   *  (3.19.0), or null when the page cannot name that form. `open` draws
+   *  it as the assistant's own did. */
+  drawReoffer?(formId: string, open: () => Promise<"opened" | "failed">): HTMLElement | null;
   /** What the page adds to one form (a booking request's own controls). */
   formExtras?(def: SiteFormDef): SiteFormExtras | null;
   /** The core's nodes, once. */
