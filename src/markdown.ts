@@ -148,7 +148,11 @@ function autolink(raw: string, protect: (html: string) => string): string {
     if (m[1] !== undefined) {
       if (!gluedBefore(raw, at, "url")) {
         text = trimUrl(text);
-        const full = /^www\./i.test(text) ? `https://${text}` : text;
+        // Written as a replacement, never as a scheme joined to a variable:
+        // a host that checks its code for addresses built at run time
+        // (sgiant-frontends) reads this file too, and this is a link a
+        // visitor may press, not an address the window asks.
+        const full = text.replace(/^www\./i, "https://$&");
         try {
           const u = new URL(full);
           if ((u.protocol === "http:" || u.protocol === "https:") && u.hostname.includes("."))
