@@ -435,9 +435,12 @@ type ContactMethod = Extract<SitePageEvent, { type: "contact_click" }>["method"]
  * screen reader; where the browser refuses the clipboard, the ID is
  * selected so the visitor can copy it by hand. Nothing of WeChat's loads:
  * the QR code is a picture on the api's own server, like the logo.
+ * A QR code ALONE (3.17.0; a personal WeChat code carries no readable ID):
+ * the same button and panel, with the code and a sentence that says only
+ * to scan it (`wechatHowQr`); no ID line, no Copy.
  */
 function wechatPanel(
-  id: string,
+  id: string | undefined,
   qr: string | undefined,
   w: ReturnType<typeof pagePack>["page"]
 ): HTMLElement {
@@ -447,6 +450,25 @@ function wechatPanel(
   const panel = node("li", "page-wechat");
   panel.id = `${PREFIX}-wc-${Math.random().toString(36).slice(2, 8)}`;
   panel.hidden = true;
+  if (id) panel.append(...wechatIdRow(id, w));
+  if (qr) {
+    // `loading` BEFORE `src`: an image given its address first starts its
+    // fetch at once, lazy or not, and the code is fetched only when the
+    // panel is opened.
+    const im = node("img", "page-wechat-qr");
+    im.loading = "lazy";
+    im.decoding = "async";
+    im.width = 160;
+    im.height = 160;
+    im.alt = w.wechatQrAlt;
+    im.src = qr;
+    panel.append(im, node("p", "page-wechat-how", id ? w.wechatHow : w.wechatHowQr));
+  }
+  return panel;
+}
+
+/** The ID, its Copy button and the live region that says "Copied". */
+function wechatIdRow(id: string, w: ReturnType<typeof pagePack>["page"]): HTMLElement[] {
   const line = node("p", "page-wechat-line");
   const [before, after = ""] = w.wechatId.split("{id}");
   const idEl = node("span", "page-wechat-id", id);
@@ -491,21 +513,7 @@ function wechatPanel(
   });
   const row = node("div", "page-wechat-row");
   row.append(line, copy);
-  panel.append(row, said);
-  if (qr) {
-    // `loading` BEFORE `src`: an image given its address first starts its
-    // fetch at once, lazy or not, and the code is fetched only when the
-    // panel is opened.
-    const im = node("img", "page-wechat-qr");
-    im.loading = "lazy";
-    im.decoding = "async";
-    im.width = 160;
-    im.height = 160;
-    im.alt = w.wechatQrAlt;
-    im.src = qr;
-    panel.append(im, node("p", "page-wechat-how", w.wechatHow));
-  }
-  return panel;
+  return [row, said];
 }
 
 function contactBlock(
@@ -532,7 +540,8 @@ function contactBlock(
   if (c.whatsapp) add(c.whatsapp, w.contactWhatsapp, ICON.chat, true, "whatsapp");
   if (c.telegram) add(c.telegram, w.contactTelegram, ICON.telegram, true, "telegram");
   let wechat: HTMLElement | null = null;
-  if (c.wechat) {
+  // An ID, a QR code, or both (3.17.0: the code alone is enough).
+  if (c.wechat || c.wechatQr) {
     wechat = wechatPanel(c.wechat, c.wechatQr, w);
     const li = node("li");
     const b = node("button", "page-link");

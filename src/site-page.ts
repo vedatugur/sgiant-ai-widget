@@ -57,7 +57,9 @@ export interface SitePageContact {
    *  to copy, and the QR code below when there is one. */
   wechat?: string;
   /** The business's WeChat QR code (3.11.0): a picture on the api's own
-   *  server, like the logo. Only with a `wechat` ID. */
+   *  server, like the logo. With or without a `wechat` ID (3.17.0): a
+   *  personal WeChat QR code carries no ID a person can read, so the code
+   *  alone is a way to reach the business. */
   wechatQr?: string;
 }
 
@@ -230,11 +232,9 @@ function readContact(v: unknown, apiBase: string): SitePageContact {
   const telegram = telegramLink(v.telegram);
   if (telegram) out.telegram = telegram;
   const wechat = wechatId(v.wechat);
-  if (wechat) {
-    out.wechat = wechat;
-    const qr = apiImage(v.wechatQr, apiBase);
-    if (qr) out.wechatQr = qr;
-  }
+  if (wechat) out.wechat = wechat;
+  const qr = apiImage(v.wechatQr, apiBase);
+  if (qr) out.wechatQr = qr;
   return out;
 }
 

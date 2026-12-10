@@ -63,22 +63,35 @@ test("wechat: an ID of 6 to 20 characters, a letter first; its QR only from the 
   assert.equal(c.telegram, "https://t.me/ornekkoyotel");
   assert.equal(c.wechat, "ornek_koy_otel");
   assert.equal(c.wechatQr, QR);
-  // A QR code on another server is not taken; nor one without an ID.
+  // A QR code on another server is not taken.
   assert.equal(read({ ...CONTACT, wechatQr: "https://cdn.example/qr.png" }).wechatQr, undefined);
   assert.equal(read({ ...CONTACT, wechatQr: "http://api.example/qr.png" }).wechatQr, undefined);
-  assert.equal("wechatQr" in read({ ...CONTACT, wechat: undefined }), false);
   assert.equal(read(CONTACT, "https://other.example").wechatQr, undefined);
+  // 3.17.0: a QR code alone is taken (a personal WeChat QR carries no
+  // readable ID); a bad ID beside it is dropped, the QR code kept.
+  const alone = read({ ...CONTACT, wechat: undefined });
+  assert.equal(alone.wechatQr, QR);
+  assert.equal("wechat" in alone, false);
+  assert.deepEqual(
+    { wechat: read({ ...CONTACT, wechat: "1bad" }).wechat, qr: read({ ...CONTACT, wechat: "1bad" }).wechatQr },
+    { wechat: undefined, qr: QR }
+  );
+  assert.equal("wechatQr" in read({ ...CONTACT, wechat: undefined, wechatQr: "https://cdn.example/qr.png" }), false);
   assert.equal(read({ ...CONTACT, telegram: "https://t.me/x?start=1", wechat: "1bad" }).telegram, undefined);
 });
 
 test("every page language has the new words; the event names the two methods", () => {
-  const keys = ["contactTelegram", "contactWechat", "wechatId", "wechatCopy", "wechatCopied", "wechatQrAlt", "wechatHow"];
+  const keys = ["contactTelegram", "contactWechat", "wechatId", "wechatCopy", "wechatCopied", "wechatQrAlt", "wechatHow", "wechatHowQr"];
   for (const p of PAGE_LANGUAGE_PACKS as Array<{ code: string; page: Record<string, string> }>)
     for (const k of keys) assert.ok(p.page[k]?.trim(), `${p.code} ${k}`);
   for (const p of PAGE_LANGUAGE_PACKS as Array<{ code: string; page: Record<string, string> }>)
     assert.ok(p.page.wechatId!.includes("{id}"), p.code);
   assert.equal(pagePack("tr").page.wechatCopy, "Kopyala");
   assert.equal(pagePack("tr").page.wechatCopied, "Kopyalandı");
+  // 3.17.0: with the QR code alone there is no ID to search for, so its
+  // sentence says only to scan, and differs from the one beside an ID.
+  for (const p of PAGE_LANGUAGE_PACKS as Array<{ code: string; page: Record<string, string> }>)
+    assert.notEqual(p.page.wechatHowQr, p.page.wechatHow, p.code);
   assert.deepEqual(SITE_PAGE_EVENT_KEYS.contact_click, ["type", "method", "placement"]);
 });
 
@@ -328,6 +341,71 @@ test("in a browser: the WeChat panel follows its button for the keyboard and a s
       await page.evaluate(`${BTN}.click()`);
       const closed = await page.evaluate<number[][]>(places);
       assert.deepEqual(box, { below: 8, left: 0, width: 0, places: closed, pageX: 0 }, `${w}: ${JSON.stringify(box)}`);
+    }
+  }, BROWSER);
+});
+
+test("in a browser: a QR code alone opens the same panel with the code only, not fetched before it opens", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    for (const [w, h, mobile] of [[390, 760, true], [1280, 900, false]] as const) {
+      await page.open([w, h], { mobile });
+      assert.ok(await mount(page, { clip: "ok", patch: { contact: { ...CONTACT, wechat: undefined } } }));
+      assert.ok(await until(page, `${OPENING} !== null`));
+      const texts = await page.evaluate<string[]>(`[...${OPENING}.querySelectorAll(".${P}-page-link")].map((a) => a.textContent.trim())`);
+      assert.deepEqual(texts, ["Ara", "WhatsApp", "Telegram", "WeChat", "E-posta", "Yol tarifi", "Web sitesi"]);
+      const BTN = `${OPENING}.querySelector("button.${P}-page-link")`;
+      const PANEL = `document.getElementById(${BTN}.getAttribute("aria-controls"))`;
+      assert.equal(await page.evaluate(`${BTN}.getAttribute("aria-expanded")`), "false");
+      assert.equal(await page.evaluate(`${PANEL}.hidden`), true);
+      const fetched = `performance.getEntriesByType("resource").some((r) => r.name.includes("wechat-qr"))`;
+      assert.equal(await page.evaluate(fetched), false, "nothing fetched before the panel opens");
+      assert.equal(await page.evaluate(`document.querySelector('link[rel=preload][href*="wechat-qr"]')`), null);
+
+      // Opened from the keyboard: the code and the scan sentence, no ID line,
+      // no Copy; Tab goes from WeChat to E-posta, and back.
+      await page.evaluate(`${BTN}.focus()`);
+      await page.press("Enter");
+      assert.equal(await page.evaluate(`${BTN}.getAttribute("aria-expanded")`), "true");
+      const panel = await page.evaluate<Record<string, unknown>>(`(() => {
+        const p = ${PANEL};
+        const img = p.querySelector("img");
+        return {
+          line: p.querySelector(".${P}-page-wechat-line"),
+          copy: p.querySelector(".${P}-page-wechat-copy"),
+          status: p.querySelector("[role=status]"),
+          alt: img.alt, src: img.getAttribute("src"), w: img.width, h: img.height,
+          how: p.querySelector(".${P}-page-wechat-how").textContent,
+          item: p.tagName,
+          next: ${BTN}.closest("li").nextElementSibling === p,
+        };
+      })()`);
+      assert.deepEqual(panel, {
+        line: null,
+        copy: null,
+        status: null,
+        alt: "WeChat QR kodu",
+        src: QR,
+        w: 160,
+        h: 160,
+        how: pagePack("tr").page.wechatHowQr,
+        item: "LI",
+        next: true,
+      });
+      // Now shown, the lazy code is asked for (not awaited: the test host
+      // api.example answers nothing).
+      assert.equal(await page.evaluate(`${PANEL}.querySelector("img").loading`), "lazy");
+      assert.equal(await page.evaluate(`getComputedStyle(${PANEL}).display`), "flex");
+      const at = `document.activeElement ? document.activeElement.textContent.trim() : ""`;
+      await page.press("Tab");
+      assert.equal(await page.evaluate(at), "E-posta");
+      await page.press("Tab", true);
+      assert.equal(await page.evaluate(at), "WeChat");
+
+      // One event for the first opening, the method only.
+      await page.evaluate(`${BTN}.click(); ${BTN}.click();`);
+      assert.deepEqual(await page.evaluate(`window.__events.filter((e) => e.type === "contact_click")`), [
+        { type: "contact_click", method: "wechat", placement: "opening" },
+      ]);
     }
   }, BROWSER);
 });

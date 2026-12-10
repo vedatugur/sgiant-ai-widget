@@ -42,6 +42,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     wechatCopied: "Скопировано",
     wechatQrAlt: "QR-код WeChat",
     wechatHow: "Отсканируйте код в WeChat на телефоне или найдите этот ID через поиск в WeChat.",
+    wechatHowQr: "Отсканируйте код в WeChat на телефоне.",
     privacy: "Политика конфиденциальности",
     poweredBy: "{brand}",
     closedTitle: "Помощник сейчас не отвечает.",

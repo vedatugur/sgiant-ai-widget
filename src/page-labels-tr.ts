@@ -35,6 +35,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     wechatCopied: "Kopyalandı",
     wechatQrAlt: "WeChat QR kodu",
     wechatHow: "Kodu telefonunuzdaki WeChat ile okutun ya da bu kimliği WeChat'te aratın.",
+    wechatHowQr: "Kodu telefonunuzdaki WeChat ile okutun.",
     privacy: "Aydınlatma metni",
     poweredBy: "{brand}",
     closedTitle: "Asistan şu anda yanıt vermiyor.",

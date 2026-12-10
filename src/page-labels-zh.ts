@@ -40,6 +40,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     wechatCopied: "已复制",
     wechatQrAlt: "微信二维码",
     wechatHow: "请用手机微信扫描二维码，或在微信中搜索该微信号。",
+    wechatHowQr: "请用手机微信扫描二维码。",
     privacy: "隐私声明",
     poweredBy: "{brand}",
     closedTitle: "助手暂时无法回复。",

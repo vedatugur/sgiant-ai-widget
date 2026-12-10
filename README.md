@@ -680,6 +680,15 @@ const page = createSitePage({
   `<p class="sgiant-aiw-page-hours"><span class="sgiant-aiw-page-sr">Opening
   hours: </span>…</p>` (the label for a screen reader only, in the page's
   language), styled as the address. A block with only the hours is drawn.
+- **WeChat with a QR code alone** (3.17.0): a personal WeChat QR code
+  carries no ID a person can read, so `contact.wechatQr` (a picture on the
+  api's own server, like the logo) is now taken with or without
+  `contact.wechat`. With the code alone the "WeChat" button opens the same
+  panel with the code and one sentence that says only to scan it (new page
+  word `wechatHowQr`, in every pack); no ID line and no Copy, so Tab goes
+  from WeChat to the next way. The code is fetched only once the panel is
+  opened, and the first opening is one `contact_click` with `method`
+  `wechat`, as before. An ID alone, or both, draw as in 3.11.0.
 - The page draws its own `header`, `main` and `footer`, sets `lang` and
   `dir` on its root and is laid out with logical properties, so a
   right-to-left language needs no change here. Give it a plain element at
@@ -1225,7 +1234,8 @@ three points.
   followed) and `wechat` (the panel first opened; a copy is not another
   event). New page words in every pack: `contactTelegram`,
   `contactWechat`, `wechatId`, `wechatCopy`, `wechatCopied`, `wechatQrAlt`,
-  `wechatHow`.
+  `wechatHow`. (Since 3.17.0 a QR code alone is drawn too; see "WeChat with
+  a QR code alone".)
 - **Up to six suggested questions** on a page (four before): `readSitePage`
   keeps six, and the page's window draws six (`keepSuggestions`; a window
   on a website still draws four). On the opening view they wrap; once a

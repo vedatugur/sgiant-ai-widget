@@ -41,7 +41,9 @@ export interface PageWords {
    *  has none: its button opens a panel with the ID (`wechatId`, `{id}`),
    *  a copy button (`wechatCopy`, then `wechatCopied` for a moment, also
    *  said to a screen reader), the QR code when there is one (its `alt`,
-   *  `wechatQrAlt`) and one sentence on how to use them (`wechatHow`). */
+   *  `wechatQrAlt`) and one sentence on how to use them (`wechatHow`).
+   *  With the QR code alone (3.17.0) there is no ID to search for: its
+   *  sentence says only to scan it (`wechatHowQr`). */
   contactTelegram: string;
   contactWechat: string;
   wechatId: string;
@@ -49,6 +51,7 @@ export interface PageWords {
   wechatCopied: string;
   wechatQrAlt: string;
   wechatHow: string;
+  wechatHowQr: string;
   privacy: string;
   poweredBy: string;
   /** The page of a business whose assistant is switched off. */

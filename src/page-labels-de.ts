@@ -40,6 +40,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     wechatCopied: "Kopiert",
     wechatQrAlt: "WeChat-QR-Code",
     wechatHow: "Scannen Sie den Code mit WeChat auf Ihrem Handy, oder suchen Sie in WeChat nach der ID.",
+    wechatHowQr: "Scannen Sie den Code mit WeChat auf Ihrem Handy.",
     privacy: "Datenschutzhinweis",
     poweredBy: "{brand}",
     closedTitle: "Der Assistent antwortet gerade nicht.",
