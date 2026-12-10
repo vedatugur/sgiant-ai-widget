@@ -1636,6 +1636,27 @@ export function createAiChatWidget(
     ) {
       inflight = { threadId: f.threadId, content: f.content, at: f.at };
     }
+    // A VISITOR'S QUESTION THAT NEVER GOT AN ANSWER IS NOT A CONVERSATION
+    // (3.19.0). A first turn whose request failed left the tab holding the
+    // question alone, and the reload drew it as a sent bubble on an empty
+    // screen: the page's opening view (cover, offerings, contact) gone,
+    // because the conversation counted as started, and in the old language
+    // after a switch. A last question with no reply after it, and no turn
+    // still running for it on the server (`inflight`, which a page load
+    // waits for), goes back into the box, where it is plainly not sent and
+    // can be sent again; a conversation it leaves empty is a new one. The
+    // tab's record is rewritten to match, so it is said once.
+    if (!opts.siteChat) return;
+    const last = history[history.length - 1];
+    const running = inflight !== null && inflight.threadId === threadId;
+    if (!last || last.role !== "user" || running) return;
+    history.pop();
+    if (last.content.trim() && !loadDraft().trim()) saveDraft(last.content);
+    if (!history.length) threadId = undefined;
+    writeJson(
+      storeKey,
+      history.length ? { threadId, messages: history, savedAt: s.savedAt } : null
+    );
   }
   /**
    * The person's question that is on screen and has NOT been sent, because
