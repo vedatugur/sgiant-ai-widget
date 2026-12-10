@@ -1002,6 +1002,9 @@ page split in two, a deck of cards) marks it
   so the host sizes it with `cqh` (`100cqh` is that area's height); the
   same rule with the host's own scroller as the container keeps the box
   the same before and after the hand-over.
+- The bar keeps the page's logo and name while it is shown (the page's
+  own mark is not drawn), and an opening with its own `h1` makes the
+  bar's name a line, so the page has one heading.
 - While it is on screen the greeting and the suggested questions are not
   drawn under it: the host's opening says them. After a question both are
   where they always are (the greeting in the conversation, the questions

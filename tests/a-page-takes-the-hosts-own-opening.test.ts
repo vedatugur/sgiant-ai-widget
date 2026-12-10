@@ -107,6 +107,7 @@ test(
             container: getComputedStyle(log).containerType,
             h1s: [...document.querySelectorAll(".${P}-page h1")].map((e) => e.textContent),
             barName: document.querySelector(".${P}-page-name").tagName,
+            brand: getComputedStyle(document.querySelector(".${P}-page-brand")).opacity,
             greetingShown: greet.getClientRects().length > 0,
             chipsShown: ${shown(`.${P}-page-after .${P}-suggestions`)},
           };
@@ -122,6 +123,7 @@ test(
         assert.equal(got.container, "size");
         assert.equal(got.barName, "P", "the opening's h1 is the page's one heading");
         assert.deepEqual(got.h1s, ["Örnek Koy Otel"]);
+        assert.equal(got.brand, "1", "the opening has no mark: the bar keeps the brand");
         assert.equal(got.height, got.logH, "100cqh is the area that scrolls");
         assert.equal(got.greetingShown, false);
         assert.equal(got.chipsShown, false);

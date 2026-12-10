@@ -169,6 +169,8 @@ ${chat}.${P}-blank .${P}-log:has(> .${P}-page-hero-host){padding-block:0}
 ${chat}.${P}-blank .${P}-log > .${P}-page-hero-host ~ .${P}-page-after{padding-block-end:28px}
 ${pg} .${P}-page-hero-host{display:block;margin:0 calc(50% - 50vw);gap:0}
 ${chat}.${P}-blank .${P}-log > .${P}-page-hero-host + .${P}-msg.${P}-assistant{display:none}
+/* The host's opening has no mark of its own: the bar keeps the brand. */
+${pg}.${P}-page-blank:has(.${P}-page-hero-host) .${P}-page-brand{opacity:1}
 /* The window writes the row's display inline as it fills it. */
 ${chat} .${P}-log > .${P}-page-hero-host ~ .${P}-page-after > .${P}-suggestions{display:none!important}
 ${pg} .${P}-page-cover{position:relative;flex:0 0 auto;margin:0;border-radius:${H.radius}px;overflow:hidden;background:var(--pg-raised);aspect-ratio:${H.wideRatio};max-height:${H.wideMaxHeight};width:100%}

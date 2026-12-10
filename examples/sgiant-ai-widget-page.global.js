@@ -1376,6 +1376,8 @@ ${i}.${e}-blank .${e}-log:has(> .${e}-page-hero-host){padding-block:0}
 ${i}.${e}-blank .${e}-log > .${e}-page-hero-host ~ .${e}-page-after{padding-block-end:28px}
 ${t} .${e}-page-hero-host{display:block;margin:0 calc(50% - 50vw);gap:0}
 ${i}.${e}-blank .${e}-log > .${e}-page-hero-host + .${e}-msg.${e}-assistant{display:none}
+/* The host's opening has no mark of its own: the bar keeps the brand. */
+${t}.${e}-page-blank:has(.${e}-page-hero-host) .${e}-page-brand{opacity:1}
 /* The window writes the row's display inline as it fills it. */
 ${i} .${e}-log > .${e}-page-hero-host ~ .${e}-page-after > .${e}-suggestions{display:none!important}
 ${t} .${e}-page-cover{position:relative;flex:0 0 auto;margin:0;border-radius:${r.radius}px;overflow:hidden;background:var(--pg-raised);aspect-ratio:${r.wideRatio};max-height:${r.wideMaxHeight};width:100%}

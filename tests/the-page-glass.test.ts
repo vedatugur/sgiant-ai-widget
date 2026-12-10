@@ -93,10 +93,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.18.0 (from a841b7b0…, the host's own opening): rules were
   // ADDED for an opening slot only (the log a size container, its padding
   // and the hero's margins, the greeting and the row of questions hidden
-  // under it); no rule a page without one matches changed.
+  // under it, the bar keeping its brand); no rule a page without one
+  // matches changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "40c6d022c6f41965f050f6be3929e32235a7cb728b79f977fa7c4a84dc40fb2f"
+    "2d503b73501c27ff7c06e76ab6912ebd1d09d55ba90751811d2e2bb048ca1f10"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
