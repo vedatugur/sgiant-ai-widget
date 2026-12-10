@@ -123,6 +123,11 @@ export interface SitePage {
    *  photo adds `&p=&w=&v=` (./page-offers `offeringPhotoSrc`). Null when
    *  the answer had none, or it was not on the api's own server. */
   offeringImage: string | null;
+  /** What the offerings are called above their strip (3.19.0), in the
+   *  page's language: "Menü", "İlanlar", "Tedaviler". Up to 60 characters;
+   *  null when the answer has none, and the page's own "What we offer" is
+   *  used. */
+  offeringsTitle: string | null;
   visitorPass: { required: boolean };
   indexable: boolean;
   demo: boolean;
@@ -360,6 +365,7 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
     forms,
     offerings: off ? [] : readOfferings(body.offerings, new Set(forms.map((f) => f.id))),
     offeringImage: off ? null : apiImage(body.offeringImage, apiBase),
+    offeringsTitle: off ? null : text(body.offeringsTitle, 60),
     // Asked for unless the page says, with a real false, that it needs none:
     // a pass sent where it is not needed is ignored, a missing one refused.
     visitorPass: { required: pass.required !== false },

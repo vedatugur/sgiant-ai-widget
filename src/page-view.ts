@@ -223,6 +223,15 @@ export interface SitePageOptions {
    * draws it in glass too: `pageGlassShellCss`.
    */
   look?: PageLook;
+  /**
+   * What the business's offerings are called (3.19.0), in the page's
+   * language: the heading above the opening view's strip and the name a
+   * screen reader hears for a row of them in a reply. "Menü" for a
+   * restaurant, "İlanlar" for an estate agent. Wins over the answer's own
+   * `offeringsTitle`; without either, the page's "What we offer". Trimmed,
+   * up to 60 characters; an empty or non-string value is ignored.
+   */
+  offeringsTitle?: string;
 }
 
 export interface SitePageHandle {
@@ -1073,7 +1082,12 @@ function build(
     const contacts = contactBlock(page.contact, w, undefined, false, reached("opening"));
 
     // ── What the business offers (3.8.0) ──────────────────────────────────
-    const ow = pack.offers;
+    // What the offerings are called (3.19.0): the host's word, else the
+    // answer's, else the page's own "What we offer". The window never
+    // guesses a business's word.
+    const hostTitle = typeof o.offeringsTitle === "string" ? o.offeringsTitle.trim().slice(0, 60) : "";
+    const ownTitle = hostTitle || page.offeringsTitle;
+    const ow = ownTitle ? { ...pack.offers, title: ownTitle } : pack.offers;
     let actOn: OfferContext["act"] = () => {};
     const offerCtx: OfferContext = {
       offerings: () => page.offerings,
