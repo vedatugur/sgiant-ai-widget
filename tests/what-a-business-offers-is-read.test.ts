@@ -199,7 +199,9 @@ test("the strip's CSS is one: the window's sheet is written with the host's call
   assert.ok(!/transition|animation/.test(css), "the shared box carries no motion: nothing moves at the hand-over");
   assert.deepEqual([PAGE_OFFERS.tileMax, PAGE_OFFERS.tileShare, PAGE_OFFERS.gap], [260, 78, 12]);
   const sheet = readFileSync(join(import.meta.dirname, "..", "src", "page-styles.ts"), "utf8");
-  assert.match(sheet, /pageOffersCss\(pg, \{/);
+  // 3.16.0: the tokens are one constant, PAGE_TOKENS, that a host's taken
+  // sections (adopt.slots) read too.
+  assert.match(sheet, /pageOffersCss\(pg, PAGE_TOKENS\)/);
 });
 
 test("an availability card's room carries its item's photo, read like an item's", () => {

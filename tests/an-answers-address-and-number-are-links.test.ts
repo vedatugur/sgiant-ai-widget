@@ -176,7 +176,8 @@ test("addresses in a list, a heading and a table cell all become links", () => {
 test("the event: contact_click keeps its keys and gains the placement 'reply'", () => {
   assert.deepEqual(SITE_PAGE_EVENT_KEYS.contact_click, ["type", "method", "placement"]);
   const src = readFileSync(join(import.meta.dirname, "..", "src", "page-events.ts"), "utf8");
-  assert.match(src, /placement: "opening" \| "error" \| "closed" \| "reply";/);
+  // 3.16.0 adds "section" after it (a host's own section, adopt.slots).
+  assert.match(src, /placement: "opening" \| "error" \| "closed" \| "reply"( \| "section")?;/);
 });
 
 test("the style: a link in a bubble is underlined and wraps a long address", () => {

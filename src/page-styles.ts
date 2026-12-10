@@ -1,6 +1,6 @@
 import { PREFIX } from "./prefix";
 import { PAGE_HERO } from "./page-hero";
-import { PAGE_OFFERS, PAGE_OFFERS_CLASS, pageOffersCss } from "./page-offers";
+import { PAGE_OFFERS, PAGE_OFFERS_CLASS, pageOffersCss, type PageOffersTokens } from "./page-offers";
 import { motionCssVars } from "./limits";
 import { SYSTEM_STACK, typefaceCss, type TypefaceId } from "./page-typefaces";
 
@@ -23,6 +23,22 @@ import { SYSTEM_STACK, typefaceCss, type TypefaceId } from "./page-typefaces";
  * WARNING, as in styles.ts: this is a template literal. No backtick in any
  * comment below.
  */
+/**
+ * The page's colours as the parts it shares with a host read them: the
+ * offerings strip (`pageOffersCss`) and, since 3.16.0, a host's own
+ * sections taken over (`adopt.slots`, as `--aiw-*`). References to the
+ * page's own tokens, so light, dark and glass follow without a repaint.
+ */
+export const PAGE_TOKENS: Readonly<PageOffersTokens> = {
+  bg: "var(--pg-bg)",
+  raised: "var(--pg-raised)",
+  border: "var(--pg-border)",
+  text: "var(--pg-text)",
+  muted: "var(--pg-muted)",
+};
+/** The accent as the page writes links in (contrast-guarded on --pg-bg). */
+export const PAGE_ACCENT_INK = "var(--pg-ink)";
+
 export function pageCss(): string {
   const P = PREFIX;
   const pg = `.${P}-page`;
@@ -33,13 +49,7 @@ export function pageCss(): string {
   // a host's server page draws its copy with, in the page's own tokens.
   const O = PAGE_OFFERS;
   const OC = PAGE_OFFERS_CLASS;
-  const offers = pageOffersCss(pg, {
-    bg: "var(--pg-bg)",
-    raised: "var(--pg-raised)",
-    border: "var(--pg-border)",
-    text: "var(--pg-text)",
-    muted: "var(--pg-muted)",
-  });
+  const offers = pageOffersCss(pg, PAGE_TOKENS);
   return `
 ${pg}{--pg-bg:#ffffff;--pg-text:#16181d;--pg-muted:#596070;--pg-border:#e3e5ea;--pg-raised:#f4f5f7;--pg-col:${H.column}px;--pg-hit:44px;--pg-ink:var(--pg-ink-light,#4a3fd1);--pg-accent:#6d28d9;--pg-on-accent:#ffffff;--pg-ok-bg:#e6f5ec;--pg-ok-ink:#17703a;--pg-warn-bg:#fff7e6;--pg-warn-border:#f3d19c;--pg-warn-ink:#9a5b00;--pg-err:#b23b18;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--pg-bg);color:var(--pg-text);font-family:var(--pg-font-body,${SYSTEM_STACK});font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;text-size-adjust:100%;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top)}
 ${pg}{color-scheme:light}

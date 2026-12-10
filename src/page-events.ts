@@ -108,8 +108,10 @@ export type SitePageEvent =
       /** The opening view, under an error, or the closed page; or (3.15.0)
        *  "reply": an e-mail address, phone number or web address an
        *  assistant's answer named, pressed in the conversation
-       *  (`email`, `phone` or `website`). */
-      placement: "opening" | "error" | "closed" | "reply";
+       *  (`email`, `phone` or `website`); or (3.16.0) "section": a link
+       *  marked `data-contact` in a host's own section the page took over
+       *  (`adopt.slots`). */
+      placement: "opening" | "error" | "closed" | "reply" | "section";
     }
   /** Before the browser leaves for the page in another language. */
   | { type: "language_switch"; from: string; to: string }

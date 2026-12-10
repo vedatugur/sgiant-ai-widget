@@ -630,7 +630,7 @@ const page = createSitePage({
   | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card), `offeringId` (3.8.0: opened from an item's card) |
   | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room; `offeringId` (3.8.0) |
   | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error`; `offeringId` (3.8.0) |
-  | `contact_click` | a contact link followed, or (3.11.0) the WeChat panel first opened | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`, and since 3.11.0 `telegram`, `wechat`), `placement` (`opening`, `error`, `closed`, and since 3.15.0 `reply`: an e-mail address, phone number or web address in an assistant's answer, with `method` `email`, `phone` or `website`) |
+  | `contact_click` | a contact link followed, or (3.11.0) the WeChat panel first opened | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`, and since 3.11.0 `telegram`, `wechat`), `placement` (`opening`, `error`, `closed`, and since 3.15.0 `reply`: an e-mail address, phone number or web address in an assistant's answer, with `method` `email`, `phone` or `website`; since 3.16.0 `section`: an `a[data-contact]` in a host's section the page took over, `adopt.slots`) |
   | `language_switch` | a language in the menu chosen, before the browser leaves | `from`, `to` |
   | `suggestion_click` | a suggested question or a "leave a request" chip pressed | `chipKind` (`suggestion` or `request`), `chipIndex` (from 0) |
   | `view_item_list` | 3.8.0: items drawn live: the opening view's strip (once a page load, the first time the opening view is on screen with it) or a reply's card (one item or a row); never a card drawn again from a kept conversation | `itemIds`, `itemNames` (the business's own names), `placement` (`opening` or `reply`) |
@@ -942,6 +942,41 @@ drawn in a **wide box: 200x72 (176x64 up to 639px)**, padding 8px 12px
 (`object-fit: contain`), its dark version in a dark scheme. Every box is
 `box-sizing: border-box`, and the name sits beside it, 14px away. (3.6.1
 squeezed the wide logo into the phone's 64px square.)
+
+**The host's own sections** (3.16.0, `adopt.slots`): an "About", payment
+and cancellation terms, a FAQ, a gallery, drawn by the server as plain
+HTML. Mark each with `data-sgiant-aiw-slot` and hand them over:
+
+```html
+<section id="about" data-sgiant-aiw-slot="hero-end">…</section>
+<section id="faq" data-sgiant-aiw-slot="before-contacts">…</section>
+```
+
+```js
+adopt: { cover, slots: [...document.querySelectorAll(".ssr-page [data-sgiant-aiw-slot]")] }
+```
+
+- `hero-end`: after the business's name and description, before the
+  greeting. `before-contacts`: after the offerings strip and the request
+  chips, before the ways to reach the business. Any other value, or none:
+  left where it is. Several at one place keep the order given.
+- At the hand-over (`ready`, with the cover) each is **moved**, never
+  copied or rewritten; it is on screen whenever the opening view is (after
+  "New conversation" too) and goes with it while a conversation is.
+  `destroy()` puts each back in its place, its `style` as it was.
+- The window adds no style inside. It sets the page's colours on each as
+  `--aiw-bg`, `--aiw-raised`, `--aiw-border`, `--aiw-text`, `--aiw-muted`
+  (the strip's own tokens) and `--aiw-accent` (the accent as the page
+  writes links, readable on `--aiw-bg`); they follow light and dark. Write
+  the sections' CSS against them.
+- A link `href="#id"` to an element in any section scrolls the conversation
+  (the element that scrolls) there, below the bar; give the target a
+  `scroll-margin-top` for room above it. The address bar is not changed.
+- A press on `a[data-contact]` (`phone`, `whatsapp`, `email`, `maps`,
+  `website`, `telegram`, `wechat`) in a section is a `contact_click` placed
+  `section`.
+- Without `slots`, nothing is taken: a marked element is never found by
+  itself.
 
 ### The visitor's light or dark before the first paint (3.6.2)
 

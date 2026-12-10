@@ -30,7 +30,7 @@ import { attachPage, type PageControls, type PageHooks } from "./page-hooks";
 import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
-import { injectPageStyles, injectPageTypeface } from "./page-styles";
+import { PAGE_ACCENT_INK, PAGE_TOKENS, injectPageStyles, injectPageTypeface } from "./page-styles";
 import { GLASS_ENTER_MS, followBarWithLog, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
 import { fontBasePath, typefaceStacks } from "./page-typefaces";
 import { PREFIX } from "./prefix";
@@ -125,6 +125,27 @@ export interface SitePageOptions {
      * first element so marked outside this page is read.
      */
     offers?: HTMLElement | null;
+    /**
+     * The server-drawn page's own sections (3.16.0): an "About", a FAQ, a
+     * gallery, a trust strip. Each element carries
+     * `data-sgiant-aiw-slot="hero-end"` (after the name and the description,
+     * before the greeting) or `"before-contacts"` (after the offerings strip
+     * and the request chips, before the ways to reach the business). At the
+     * hand-over (`ready`) each is MOVED, never copied or rewritten, into its
+     * place of the opening view, in the order given; it is there whenever
+     * the opening view is, and goes with it while a conversation is on
+     * screen. An element with no place, or one this version does not know,
+     * is left where it is. On it the page sets its colours as `--aiw-bg`,
+     * `--aiw-raised`, `--aiw-border`, `--aiw-text`, `--aiw-muted` and
+     * `--aiw-accent` (the accent as the page writes links in, readable on
+     * `--aiw-bg`), following light and dark; it adds no other style. A link
+     * to an id inside a section scrolls the conversation there, below the
+     * bar (the host's `scroll-margin-top` is added); a press on
+     * `a[data-contact]` is a `contact_click` placed `"section"`. Put back
+     * where each was, and its own style as it was, on `destroy()`. Ignored
+     * on a switched-off page. Without it nothing is taken.
+     */
+    slots?: HTMLElement[];
   };
   /**
    * Called once, when the opening view is drawn with its cover decoded and
@@ -328,6 +349,54 @@ function adoptable(
   if (!im) return null;
   const parent = im.parentElement;
   return { node: parent && parent.tagName === "PICTURE" ? parent : im, img: im };
+}
+
+/** Where a host's own section may stand in the opening view (3.16.0,
+ *  `adopt.slots`), named by its `data-sgiant-aiw-slot`. A closed list. */
+const SLOT_PLACES = ["hero-end", "before-contacts"] as const;
+type SlotPlace = (typeof SLOT_PLACES)[number];
+const SLOT_ATTR = "data-sgiant-aiw-slot";
+
+/** The colours set on a taken section, from the strip's own tokens. */
+const SLOT_VARS: ReadonlyArray<readonly [string, string]> = [
+  ["--aiw-bg", PAGE_TOKENS.bg],
+  ["--aiw-raised", PAGE_TOKENS.raised],
+  ["--aiw-border", PAGE_TOKENS.border],
+  ["--aiw-text", PAGE_TOKENS.text],
+  ["--aiw-muted", PAGE_TOKENS.muted],
+  ["--aiw-accent", PAGE_ACCENT_INK],
+];
+
+/** The ways to reach a business a press in a section may name. */
+const CONTACT_METHODS: ReadonlySet<string> = new Set<ContactMethod>([
+  "phone",
+  "whatsapp",
+  "email",
+  "maps",
+  "website",
+  "telegram",
+  "wechat",
+]);
+
+/** The host's sections a page takes (`adopt.slots`): elements with a known
+ *  place, each once, in the order given, none inside another or the page. */
+function slotsOf(given: unknown, root: HTMLElement): Array<{ el: HTMLElement; place: SlotPlace }> {
+  if (!Array.isArray(given)) return [];
+  const els: HTMLElement[] = [];
+  for (const el of given as unknown[]) {
+    if (!el || (el as Node).nodeType !== 1 || typeof (el as HTMLElement).getAttribute !== "function") continue;
+    const e = el as HTMLElement;
+    if (els.includes(e) || e.contains(root) || root.contains(e)) continue;
+    els.push(e);
+  }
+  const out: Array<{ el: HTMLElement; place: SlotPlace }> = [];
+  for (const el of els) {
+    const place = el.getAttribute(SLOT_ATTR) as SlotPlace | null;
+    if (!place || !SLOT_PLACES.includes(place)) continue;
+    if (els.some((o) => o !== el && o.contains(el))) continue;
+    out.push({ el, place });
+  }
+  return out;
 }
 
 /** Keys that move focus or work a control: after one, focus is shown even
@@ -808,6 +877,25 @@ function build(
   /** Where the taken picture was, to put it back on destroy. */
   let home: { parent: Node; next: Node | null } | null = null;
 
+  // THE HOST'S OWN SECTIONS, TAKEN OVER (3.16.0): see `adopt.slots`. Moved
+  // in at the hand-over with the cover, never before: until then the
+  // server's page shows them where they are.
+  const slots = !o.preview && page.state !== "off" ? slotsOf(o.adopt?.slots, root) : [];
+  /** Where each was (a comment in its place) and its own colours before. */
+  const slotHomes: Array<{
+    el: HTMLElement;
+    mark: Comment | null;
+    had: Array<[string, string, string]>;
+    styled: boolean;
+  }> = [];
+  let slotsIn = false;
+  /** Puts the taken sections in their places of the opening view (set with it). */
+  let placeSlots: () => void = () => {};
+  const slotAt = (place: SlotPlace): HTMLElement[] =>
+    slotsIn ? slots.filter((s) => s.place === place).map((s) => s.el) : [];
+  const inSlot = (n: Element): HTMLElement | null =>
+    slotsIn ? (slots.find((s) => s.el.contains(n))?.el ?? null) : null;
+
   // ── The closed view ──────────────────────────────────────────────────────
   if (page.state === "off") {
     const closed = node("div", "page-closed");
@@ -974,9 +1062,21 @@ function build(
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
       if (contacts) after.append(contacts);
+      placeSlots();
       // The opening view is read from its top; a conversation kept from
       // before, from its last line.
       log.scrollTop = controls.hasUserMessage() ? log.scrollHeight : 0;
+    };
+    // The host's sections (3.16.0): at the end of the business's block,
+    // before the greeting; and before the ways to reach it. Inside the
+    // opening view's own boxes, so they show and go with it.
+    placeSlots = (): void => {
+      const first = slotAt("hero-end");
+      if (first.length) hero.append(...first);
+      const low = slotAt("before-contacts");
+      if (!low.length) return;
+      if (contacts && contacts.parentNode === after) contacts.before(...low);
+      else after.append(...low);
     };
 
     /** THE SUGGESTED QUESTIONS STAY (3.9.0). On the opening view they sit
@@ -1367,13 +1467,45 @@ function build(
         // number or a web address the renderer made a link in an assistant's
         // bubble is the same contact as the page's own buttons, so it is the
         // same event, placed "reply". The kind only, never the address.
+        // 3.16.0: in a host's section, the same event placed "section".
         const onAnswerLink = (e: Event): void => {
           const a = (e.target as Element | null)?.closest?.("a[data-contact]");
-          if (!a || !a.closest(`.${PREFIX}-msg.${PREFIX}-assistant`)) return;
+          if (!a) return;
           const kind = a.getAttribute("data-contact");
-          if (kind === "email" || kind === "phone" || kind === "website")
-            emit({ type: "contact_click", method: kind, placement: "reply" });
+          if (a.closest(`.${PREFIX}-msg.${PREFIX}-assistant`)) {
+            if (kind === "email" || kind === "phone" || kind === "website")
+              emit({ type: "contact_click", method: kind, placement: "reply" });
+          } else if (kind && CONTACT_METHODS.has(kind) && inSlot(a))
+            emit({ type: "contact_click", method: kind as ContactMethod, placement: "section" });
         };
+        // A SECTION'S IN-PAGE LINK (3.16.0): `#id` of an element in a taken
+        // section scrolls the conversation, the box that scrolls, to it,
+        // below the bar where the bar lies over it (glass) and by the
+        // element's own scroll-margin-top. The address is left as it is.
+        const onSectionAnchor = (e: MouseEvent): void => {
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          const a = (e.target as Element | null)?.closest?.("a[href]");
+          if (!a || !inSlot(a)) return;
+          const href = a.getAttribute("href") ?? "";
+          if (!href.startsWith("#") || href.length < 2) return;
+          let id = href.slice(1);
+          try {
+            id = decodeURIComponent(id);
+          } catch {
+            /* the id as written */
+          }
+          const to = (a.ownerDocument ?? document).getElementById(id);
+          if (!to || !inSlot(to) || !c.log.contains(to)) return;
+          e.preventDefault();
+          const log = c.log;
+          const box = log.getBoundingClientRect();
+          const under = Math.max(0, top.offsetTop + top.offsetHeight - (box.top - root.getBoundingClientRect().top));
+          const margin = parseFloat(getComputedStyle(to).scrollMarginTop) || 0;
+          const at = log.scrollTop + (to.getBoundingClientRect().top - box.top) - under - margin;
+          log.scrollTop = Math.max(0, Math.min(at, log.scrollHeight - log.clientHeight));
+        };
+        c.log.addEventListener("click", onSectionAnchor);
+        cleanups.push(() => c.log.removeEventListener("click", onSectionAnchor));
         c.log.addEventListener("click", onAnswerLink);
         cleanups.push(() => c.log.removeEventListener("click", onAnswerLink));
         paintScheme();
@@ -1628,6 +1760,31 @@ function build(
     };
   };
   const carryBox = (): void => readBox()();
+  /** The host's sections moved in (3.16.0): a comment kept in each one's
+   *  place, its colours set, the focus kept if one of them had it. */
+  const takeSlots = (): void => {
+    const doc = o.container.ownerDocument ?? document;
+    const focused = doc.activeElement;
+    for (const { el } of slots) {
+      let mark: Comment | null = null;
+      if (el.parentNode) {
+        mark = doc.createComment(" sgiant-aiw-slot ");
+        el.parentNode.insertBefore(mark, el);
+      }
+      const had: Array<[string, string, string]> = SLOT_VARS.map(([k]) => [
+        k,
+        el.style.getPropertyValue(k),
+        el.style.getPropertyPriority(k),
+      ]);
+      const styled = el.hasAttribute("style");
+      for (const [k, v] of SLOT_VARS) el.style.setProperty(k, v);
+      slotHomes.push({ el, mark, had, styled });
+    }
+    slotsIn = true;
+    placeSlots();
+    if (focused instanceof HTMLElement && slots.some((s) => s.el.contains(focused)) && root.contains(focused))
+      focused.focus({ preventScroll: true });
+  };
   // THE STRIP'S SCROLL IS NOT LOST EITHER (3.8.0): read before `onReady`
   // (a host may hide its page there, and a hidden list says 0), given after.
   const readOffers = (): (() => void) => {
@@ -1686,6 +1843,7 @@ function build(
         if (parent) home = { parent, next: taken.node.nextSibling };
         coverFig.append(taken.node);
       }
+      if (slots.length && !slotsIn) takeSlots();
       const give = readBox();
       const giveOffers = readOffers();
       try {
@@ -1726,6 +1884,17 @@ function build(
           else parent.appendChild(taken.node);
           home = null;
         }
+        // The host's sections go back where each was, as they were.
+        for (const { el, mark, had, styled } of slotHomes.splice(0)) {
+          for (const [k, v, p] of had) {
+            if (v) el.style.setProperty(k, v, p);
+            else el.style.removeProperty(k);
+          }
+          if (!styled && !el.getAttribute("style")) el.removeAttribute("style");
+          if (mark?.parentNode) mark.parentNode.replaceChild(el, mark);
+          else el.remove();
+        }
+        slotsIn = false;
         root.remove();
       },
     },
