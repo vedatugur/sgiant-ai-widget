@@ -1363,6 +1363,19 @@ function build(
         c.suggestionsEl.setAttribute("aria-label", w.suggestions);
         c.suggestionsEl.addEventListener("click", onChip, true);
         cleanups.push(() => c.suggestionsEl.removeEventListener("click", onChip, true));
+        // AN ANSWER'S CONTACT LINK (3.15.0): an e-mail address, a phone
+        // number or a web address the renderer made a link in an assistant's
+        // bubble is the same contact as the page's own buttons, so it is the
+        // same event, placed "reply". The kind only, never the address.
+        const onAnswerLink = (e: Event): void => {
+          const a = (e.target as Element | null)?.closest?.("a[data-contact]");
+          if (!a || !a.closest(`.${PREFIX}-msg.${PREFIX}-assistant`)) return;
+          const kind = a.getAttribute("data-contact");
+          if (kind === "email" || kind === "phone" || kind === "website")
+            emit({ type: "contact_click", method: kind, placement: "reply" });
+        };
+        c.log.addEventListener("click", onAnswerLink);
+        cleanups.push(() => c.log.removeEventListener("click", onAnswerLink));
         paintScheme();
         c.form.before(offline);
         c.form.before(held);

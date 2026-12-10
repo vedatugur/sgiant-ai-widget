@@ -29,7 +29,7 @@ test("the form's words, as approved, in both languages", () => {
     siteFormPrefilled: "Sohbetinizden dolduruldu; değiştirebilirsiniz.",
     siteFormSend: "Talebi gönder",
     siteFormNotNow: "Şimdi değil",
-    siteFormPrivacy: "Gizlilik metni",
+    siteFormPrivacy: "Aydınlatma metni",
     siteFormRequired: "Bu alanı doldurun.",
     siteFormPhone: "Telefon numarası eksik ya da hatalı görünüyor.",
     siteFormEmail: "E-posta adresi hatalı görünüyor.",

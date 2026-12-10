@@ -35,7 +35,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     wechatCopied: "Kopyalandı",
     wechatQrAlt: "WeChat QR kodu",
     wechatHow: "Kodu telefonunuzdaki WeChat ile okutun ya da bu kimliği WeChat'te aratın.",
-    privacy: "Gizlilik metni",
+    privacy: "Aydınlatma metni",
     poweredBy: "{brand}",
     closedTitle: "Asistan şu anda yanıt vermiyor.",
     closedBody: "{name} ile doğrudan iletişime geçebilirsiniz:",
@@ -59,7 +59,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     askAnything: "Sorunuzu yazın…",
     savedNotice: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
     savedNoticeNoName: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, işletme tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
-    savedNoticePrivacy: "Gizlilik",
+    savedNoticePrivacy: "Aydınlatma metni",
   },
   booking: {
     cardTitle: "Tarihleriniz için odalar",

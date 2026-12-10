@@ -105,8 +105,11 @@ export type SitePageEvent =
       /** 3.11.0: "telegram" (its link followed) and "wechat" (its panel
        *  opened, once per contact block; a copy is not another event). */
       method: "phone" | "whatsapp" | "email" | "maps" | "website" | "telegram" | "wechat";
-      /** The opening view, under an error, or the closed page. */
-      placement: "opening" | "error" | "closed";
+      /** The opening view, under an error, or the closed page; or (3.15.0)
+       *  "reply": an e-mail address, phone number or web address an
+       *  assistant's answer named, pressed in the conversation
+       *  (`email`, `phone` or `website`). */
+      placement: "opening" | "error" | "closed" | "reply";
     }
   /** Before the browser leaves for the page in another language. */
   | { type: "language_switch"; from: string; to: string }

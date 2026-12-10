@@ -34,14 +34,14 @@ export const WIDGET_LABELS_TR: WidgetLabels = {
   previewNoWriting: "Önizlemede mesaj yazılmaz.",
   savedNotice: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
   savedNoticeNoName: "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, işletme tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
-  savedNoticePrivacy: "Gizlilik",
+  savedNoticePrivacy: "Aydınlatma metni",
   // Site forms (#550): the form a customer built, drawn in the chat on
   // their site. Words 35–46 and 29 as approved by the owner on 29 Oct 2026.
   siteFormOptional: "(isteğe bağlı)",
   siteFormPrefilled: "Sohbetinizden dolduruldu; değiştirebilirsiniz.",
   siteFormSend: "Talebi gönder",
   siteFormNotNow: "Şimdi değil",
-  siteFormPrivacy: "Gizlilik metni",
+  siteFormPrivacy: "Aydınlatma metni",
   siteFormRequired: "Bu alanı doldurun.",
   siteFormPhone: "Telefon numarası eksik ya da hatalı görünüyor.",
   siteFormEmail: "E-posta adresi hatalı görünüyor.",

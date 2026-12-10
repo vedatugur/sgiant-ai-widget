@@ -26,7 +26,7 @@ const WORDS: Record<string, [string, string, string]> = {
   tr: [
     "Bir yapay zekâ asistanıyla yazışıyorsunuz. Mesajlarınız kaydedilir, {name} tarafından okunur ve yanıt için yurt dışındaki bir yapay zekâ sağlayıcısına iletilir.",
     "işletme tarafından okunur",
-    "Gizlilik",
+    "Aydınlatma metni",
   ],
   en: [
     "You are chatting with an AI assistant. Your messages are saved, read by {name}, and sent to an AI provider abroad to produce the answers.",
@@ -108,8 +108,8 @@ test(
       await page.open([320, 640], { mobile: true });
       await mount(page);
       let n = await note(page);
-      assert.equal(n.text, `${WORDS.tr![0].replace("{name}", "Örnek Koy Otel")} Gizlilik`);
-      assert.deepEqual(n.link, { href: V1.privacyUrl, target: "_blank", rel: "noopener noreferrer", cls: `${P}-saved-link`, text: "Gizlilik" });
+      assert.equal(n.text, `${WORDS.tr![0].replace("{name}", "Örnek Koy Otel")} Aydınlatma metni`);
+      assert.deepEqual(n.link, { href: V1.privacyUrl, target: "_blank", rel: "noopener noreferrer", cls: `${P}-saved-link`, text: "Aydınlatma metni" });
       // Fits at 320px: wrapped, whole, under the box and above the foot.
       const fit = await page.evaluate<Record<string, number | boolean>>(`(() => {
         const n = document.querySelector(".${P}-saved-note").getBoundingClientRect();
