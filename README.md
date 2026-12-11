@@ -671,6 +671,9 @@ const page = createSitePage({
   that was thousands of pixels below the button). With the first question the
   opening view is put away and the form, or its thanks, moves into the
   conversation just before that question.
+- **A host's own request button** (3.22.0): `[data-sgiant-aiw-request="<form id>"]`
+  in a taken section opens that form as the page's own request button does,
+  so a full-height opening can show the main action on its first screen.
 - **A request without the assistant** (3.20.0): a request button in the
   opening view, and an item's "leave a request", open the form at once,
   under the opening view (still there to scroll back to), with no model

@@ -160,7 +160,9 @@ export interface SitePageOptions {
      * section sends its value (or, empty, its text) as a suggested question
      * does: a `suggestion_click` with `chipKind` "suggestion" and its
      * `chipIndex` from `data-sgiant-aiw-ask-index` (else its place among
-     * the section's asks).
+     * the section's asks). A press on a `[data-sgiant-aiw-request]` element
+     * (3.22.0), its value one of the page's form ids, opens that form as
+     * the page's own request button does (`chipKind` "request").
      */
     slots?: HTMLElement[];
   };
@@ -1058,11 +1060,12 @@ function build(
      *  takes it from the page's visit). Only when it cannot be drawn here (a
      *  form with a file field, whose uploads need a conversation, or the
      *  forms could not be read) is it asked for as a message, as before. */
-    const askForm = (f: { id: string; name: string }, chipIndex: number) => (e: Event): void => {
+    const askForm = (f: { id: string; name: string }, chipIndex: number) => (e: Event): void =>
+      openFormFrom(f, chipIndex, e.currentTarget instanceof HTMLButtonElement ? e.currentTarget : null);
+    const openFormFrom = (f: { id: string; name: string }, chipIndex: number, b: HTMLButtonElement | null): void => {
       if (o.preview || !controls) return;
       const c = controls;
       emit({ type: "suggestion_click", chipKind: "request", chipIndex });
-      const b = e.currentTarget instanceof HTMLButtonElement ? e.currentTarget : null;
       if (b?.disabled) return;
       if (b) b.disabled = true;
       void c.openForm(f.id, {}, undefined, undefined, "opening").then((out) => {
@@ -1700,6 +1703,21 @@ function build(
         };
         c.log.addEventListener("click", onHostAsk);
         cleanups.push(() => c.log.removeEventListener("click", onHostAsk));
+        // A HOST'S REQUEST BUTTON (3.22.0): `[data-sgiant-aiw-request]` in a
+        // taken section, its value one of the page's form ids, opens that
+        // form as the page's own request button does. A full-height opening
+        // can so show the main action on its first screen, where the page's
+        // own row is under the fold. An id the page does not have does nothing.
+        const onHostRequest = (e: Event): void => {
+          const b = (e.target as Element | null)?.closest?.("[data-sgiant-aiw-request]");
+          if (!b || !inSlot(b) || (b as HTMLButtonElement).disabled) return;
+          const at = page.forms.findIndex((f) => f.id === b.getAttribute("data-sgiant-aiw-request"));
+          if (at < 0) return;
+          e.preventDefault();
+          openFormFrom(page.forms[at]!, at, b instanceof HTMLButtonElement ? b : null);
+        };
+        c.log.addEventListener("click", onHostRequest);
+        cleanups.push(() => c.log.removeEventListener("click", onHostRequest));
         c.log.addEventListener("click", onSectionAnchor);
         cleanups.push(() => c.log.removeEventListener("click", onSectionAnchor));
         c.log.addEventListener("click", onAnswerLink);

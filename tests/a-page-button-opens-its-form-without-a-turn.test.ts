@@ -55,7 +55,7 @@ const FORMS = {
   ],
 };
 
-type Opts = { stored?: unknown; forms?: unknown };
+type Opts = { stored?: unknown; forms?: unknown; opening?: string };
 
 /** The page with a stand-in api: every request is recorded; the chat
  *  always fails, as a model that is down does. */
@@ -80,8 +80,19 @@ const mount = (page: Page, o: Opts = {}) =>
     box.style.cssText = "height:100vh";
     document.body.style.margin = "0";
     document.body.append(box);
+    // A host's own full-height opening, with its own request button.
+    let slots: HTMLElement[] | undefined;
+    if (o.opening) {
+      const op = document.createElement("header");
+      op.setAttribute("data-sgiant-aiw-slot", "opening");
+      op.style.cssText = "height:100cqh;display:block";
+      op.innerHTML = '<button type="button" id="host-req" data-sgiant-aiw-request="' + o.opening + '">x</button>';
+      box.append(op);
+      slots = [op];
+    }
     w.__page = w.SgiantAiWidgetPage.createSitePage({
       container: box,
+      ...(slots ? { adopt: { slots } } : {}),
       apiBase: "https://api.example",
       page: { ...v1, visitorPass: { required: false } },
       onEvent: (e: unknown) => w.__events.push(JSON.parse(JSON.stringify(e))),
@@ -329,3 +340,44 @@ test(
     }, BROWSER);
   }
 );
+
+test(
+  "in a browser: a host's own request button, on a full-height opening, opens the form and it is gone to",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([375, 812], { mobile: true });
+      await mount(page, { opening: BOOKING!.id });
+      // The page's own row is under the fold: the opening fills the screen.
+      const row = await page.evaluate<number>(
+        `document.querySelector(".${P}-page-lead").getBoundingClientRect().top - document.querySelector(".${P}-log").getBoundingClientRect().bottom`
+      );
+      assert.ok(row >= 0, `the page's own request row starts under the first screen (${row})`);
+      await page.evaluate(`document.getElementById("host-req").click()`);
+      assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "the form is drawn");
+      assert.ok(
+        await until(page, `(() => { const f = document.querySelector(".${P}-site-form").getBoundingClientRect();
+          const l = document.querySelector(".${P}-log").getBoundingClientRect(); return f.top >= l.top - 1 && f.top < l.bottom - 120; })()`),
+        "the form's start is on screen"
+      );
+      const calls = await page.evaluate<Array<{ url: string }>>(`window.__calls`);
+      assert.equal(calls.filter((c) => c.url.endsWith("/public/ai/chat")).length, 0, "no turn");
+      const events = await page.evaluate<Array<{ type: string; chipKind?: string; chipIndex?: number }>>(`window.__events`);
+      assert.deepEqual(
+        events.filter((e) => e.type === "suggestion_click").map((e) => [e.chipKind, e.chipIndex]),
+        [["request", 0]]
+      );
+    }, BROWSER);
+  }
+);
+
+test("in a browser: a host's request button for a form the page does not have does nothing", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([375, 812], { mobile: true });
+    await mount(page, { opening: "00000000-0000-4000-8000-000000000000" });
+    await page.evaluate(`document.getElementById("host-req").click()`);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await page.evaluate<number>(`document.querySelectorAll(".${P}-site-form").length`), 0);
+    assert.equal(await page.evaluate<number>(`window.__calls.filter((c) => c.url.endsWith("/public/ai/chat")).length`), 0);
+  }, BROWSER);
+});
