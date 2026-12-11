@@ -65,8 +65,10 @@ ${pg} .${P}-page-sr{position:absolute!important;width:1px;height:1px;padding:0;m
 ${pg} .${P}-page-skip{position:absolute;inset-inline-start:8px;top:8px;z-index:5;padding:10px 14px;border-radius:10px;background:var(--pg-text);color:var(--pg-bg);font-weight:600;text-decoration:none;transform:translateY(-200%)}
 ${pg} .${P}-page-skip:focus{transform:none}
 
-/* The bar at the top: the business on the start side, the page's controls on the end side. */
-${pg} .${P}-page-top{flex:0 0 auto;display:flex;align-items:center;gap:4px;min-height:56px;padding-block:6px;padding-inline:16px 8px;border-bottom:1px solid var(--pg-border);background:var(--pg-bg);position:relative;z-index:3}
+/* The bar at the top: the business on the start side, the page's controls on the end side.
+   3.24.0: its inline padding is two custom properties a host may set on any
+   ancestor to line the bar up with its own grid; unset, it is as it was. */
+${pg} .${P}-page-top{flex:0 0 auto;display:flex;align-items:center;gap:4px;min-height:56px;padding-block:6px;padding-inline:var(--sgiant-aiw-bar-inline-start,16px) var(--sgiant-aiw-bar-inline-end,8px);border-bottom:1px solid var(--pg-border);background:var(--pg-bg);position:relative;z-index:3}
 ${pg} .${P}-page-brand{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;transition:opacity .2s ease}
 /* The logo's box is fixed (the answer gives no size): a wide logo is fitted
    into it, a narrow one sits at its start, and nothing moves when it loads. */
@@ -93,7 +95,7 @@ ${pg} .${P}-page-btn-code{display:none;font-size:13px;font-weight:700;letter-spa
   ${pg} .${P}-page-btn-code{display:inline}
   ${pg} .${P}-page-btn-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   ${pg} .${P}-page-new{border:0}
-  ${pg} .${P}-page-top{padding-inline:12px 4px}
+  ${pg} .${P}-page-top{padding-inline:var(--sgiant-aiw-bar-inline-start,12px) var(--sgiant-aiw-bar-inline-end,4px)}
 }
 /* The language menu. */
 ${pg} .${P}-page-lang{position:relative}

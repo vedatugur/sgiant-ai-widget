@@ -31,7 +31,7 @@ import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
 import { PAGE_ACCENT_INK, PAGE_TOKENS, injectPageStyles, injectPageTypeface } from "./page-styles";
-import { GLASS_ENTER_MS, clearBarOverOpening, followBarWithLog, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
+import { GLASS_ENTER_MS, clearBarOverOpening, followBarWithLog, hideBarOverOpening, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
 import { fontBasePath, typefaceStacks } from "./page-typefaces";
 import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
@@ -725,6 +725,9 @@ function build(
       ? window.matchMedia("(prefers-color-scheme: dark)")
       : null;
   let panelEl: HTMLElement | null = null;
+  /** Paints a host's own light/dark control (3.24.0); set once the host's
+   *  opening is known, further down. */
+  let paintHostScheme: () => void = () => {};
   const isDark = (): boolean =>
     scheme === "dark" ||
     (scheme === "auto" && (chosen ? chosen === "dark" : media?.matches === true));
@@ -740,6 +743,7 @@ function build(
       schemeBtn.setAttribute("aria-label", label);
       schemeBtn.title = label;
     }
+    paintHostScheme();
   };
   const onMedia = (): void => paintScheme();
   media?.addEventListener?.("change", onMedia);
@@ -767,9 +771,11 @@ function build(
   top.append(brand, actions);
 
   // The language menu: links to the page in each language it offers.
+  let langBtn: HTMLButtonElement | null = null;
   if (page.languages.length > 1) {
     const wrap = node("div", "page-lang");
     const btn = node("button", "page-btn");
+    langBtn = btn;
     btn.type = "button";
     btn.setAttribute("aria-haspopup", "true");
     btn.setAttribute("aria-expanded", "false");
@@ -834,12 +840,35 @@ function build(
   if (page.scheme === "auto") {
     schemeBtn = node("button", "page-btn");
     schemeBtn.type = "button";
-    schemeBtn.addEventListener("click", () => {
-      chosen = isDark() ? "light" : "dark";
-      if (!o.preview) writeItem(schemeKey, chosen);
-      paintScheme();
-    });
+    schemeBtn.addEventListener("click", () => flipScheme());
     actions.append(schemeBtn);
+  }
+  /** The visitor's light/dark switch, kept for the site: the bar's own
+   *  button and a host's own control (3.24.0) are this one switch. */
+  function flipScheme(): void {
+    chosen = isDark() ? "light" : "dark";
+    if (!o.preview) writeItem(schemeKey, chosen);
+    paintScheme();
+  }
+
+  // THE BAR'S REQUEST BUTTON (3.24.0): the page's first request, named by
+  // its form, one tap away once the opening is scrolled past or a question
+  // is asked. It opens the form as the request row's first button does
+  // (`openFirstRequest`, set with that row). Glass only: the plain bar does
+  // not lie over the page and keeps the look it had. Placed first, before
+  // the language, so the controls keep their places at the bar's end.
+  let openFirstRequest: (b: HTMLButtonElement) => void = () => {};
+  const firstForm = glass && page.state !== "off" ? page.forms[0] : undefined;
+  if (firstForm) {
+    const req = node("button", "page-top-req");
+    req.type = "button";
+    // The words are whole in the button (its accessible name); the eye
+    // gets an ellipsis at the button's width and the whole name on hover.
+    req.title = firstForm.name;
+    req.append(node("span", "page-top-req-t", firstForm.name));
+    req.addEventListener("click", () => openFirstRequest(req));
+    actions.prepend(req);
+    top.classList.add(`${PREFIX}-page-top-has-req`);
   }
 
   const newBtn = node("button", "page-btn page-new");
@@ -950,6 +979,129 @@ function build(
     slotsIn ? slots.filter((s) => s.place === place).map((s) => s.el) : [];
   const inSlot = (n: Element): HTMLElement | null =>
     slotsIn ? (slots.find((s) => s.el.contains(n))?.el ?? null) : null;
+
+  // THE HOST'S OWN BAR CONTROLS (3.24.0). An opening may draw the page's
+  // language and light/dark controls into its own design, marked
+  // `data-sgiant-aiw-control="lang"` (a <details> of <a hreflang> links) and
+  // `="scheme"` (a <button>). They are the window's controls in the host's
+  // dress: listened to on the opening itself, so a host that draws its
+  // markup again keeps them working, and painted again whenever the opening
+  // changes. Only once the opening is taken: before that the host's server
+  // page is its own.
+  /** Makes the host's controls live, or inert while the window's bar shows
+   *  them instead (data-sgiant-aiw-bar="host", set in `mount`). */
+  let liveHostControls: (live: boolean) => void = () => {};
+  if (openingSlot && !o.preview) {
+    const slot = openingSlot;
+    const CONTROL = "data-sgiant-aiw-control";
+    const controlsOf = (kind: "lang" | "scheme"): HTMLElement[] => [
+      ...slot.querySelectorAll<HTMLElement>(`[${CONTROL}="${kind}"]`),
+    ];
+    const disclosures = (): HTMLDetailsElement[] =>
+      controlsOf("lang")
+        .map((c) => (c instanceof HTMLDetailsElement ? c : c.querySelector("details")))
+        .filter((d): d is HTMLDetailsElement => !!d);
+    const shut = (d: HTMLDetailsElement, refocus: boolean): void => {
+      d.open = false;
+      if (refocus) d.querySelector("summary")?.focus({ preventScroll: true });
+    };
+    // The window's own words for its switch, in the page's language, and the
+    // state a host's stylesheet can swap an icon on. With no switch of the
+    // window's own (the business fixed the scheme) there is nothing to flip.
+    paintHostScheme = (): void => {
+      const dark = isDark();
+      for (const b of controlsOf("scheme")) {
+        if (!schemeBtn) {
+          b.hidden = true;
+          continue;
+        }
+        b.setAttribute("aria-pressed", String(dark));
+        b.setAttribute("aria-label", dark ? w.switchToLight : w.switchToDark);
+        b.setAttribute("data-sgiant-aiw-scheme", dark ? "dark" : "light");
+      }
+    };
+    // A language is a plain link to the page in that language, as the bar's
+    // own menu is: the host's links work as they are. A click is told to the
+    // host as the bar's is, before the browser leaves.
+    const onClick = (e: MouseEvent): void => {
+      if (!slotsIn) return;
+      const t = e.target as Element | null;
+      const sw = t?.closest?.(`[${CONTROL}="scheme"]`);
+      if (sw && slot.contains(sw)) {
+        if (!schemeBtn) return;
+        e.preventDefault();
+        flipScheme();
+        return;
+      }
+      const a = t?.closest?.("a[hreflang]");
+      const to = a?.getAttribute("hreflang");
+      if (a && to && a.closest(`[${CONTROL}="lang"]`) && slot.contains(a) && to !== page.language)
+        emit({ type: "language_switch", from: page.language, to });
+    };
+    // Escape closes the language list and gives the focus back to its
+    // summary, as the bar's own menu does.
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== "Escape") return;
+      const d = disclosures().find((x) => x.open && x.contains(e.target as Node));
+      if (!d) return;
+      e.preventDefault();
+      shut(d, true);
+    };
+    // A press anywhere else closes it; a focus left inside goes back to the
+    // summary, never to the page's start.
+    const onDoc = (e: Event): void => {
+      for (const d of disclosures())
+        if (d.open && !d.contains(e.target as Node)) shut(d, d.contains(doc.activeElement));
+    };
+    const MARK = "data-sgiant-aiw-inert";
+    let live = true;
+    liveHostControls = (now: boolean): void => {
+      live = now;
+      const all = [...controlsOf("lang"), ...controlsOf("scheme")];
+      // The focus is carried to the bar's own control of the same kind, so
+      // a keyboard never lands on the page's start when the host's go inert.
+      const held = all.find((c) => c.contains(doc.activeElement));
+      for (const c of all) {
+        if (now) {
+          if (!c.hasAttribute(MARK)) continue;
+          c.removeAttribute(MARK);
+          c.removeAttribute("inert");
+          c.removeAttribute("aria-hidden");
+        } else {
+          for (const d of c instanceof HTMLDetailsElement ? [c] : [...c.querySelectorAll("details")]) d.open = false;
+          if (c.hasAttribute(MARK)) continue;
+          c.setAttribute(MARK, "");
+          c.setAttribute("inert", "");
+          c.setAttribute("aria-hidden", "true");
+        }
+      }
+      if (!now && held) {
+        const to = held.getAttribute(CONTROL) === "scheme" ? schemeBtn : langBtn;
+        to?.focus({ preventScroll: true });
+      }
+    };
+    // A host that draws its opening again: its new controls are painted and
+    // made live or inert like the ones they replace.
+    const redrawn =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            paintHostScheme();
+            liveHostControls(live);
+          })
+        : null;
+    redrawn?.observe(slot, { childList: true, subtree: true });
+    slot.addEventListener("click", onClick);
+    slot.addEventListener("keydown", onKey);
+    doc.addEventListener("pointerdown", onDoc);
+    paintHostScheme();
+    cleanups.push(() => {
+      redrawn?.disconnect();
+      slot.removeEventListener("click", onClick);
+      slot.removeEventListener("keydown", onKey);
+      doc.removeEventListener("pointerdown", onDoc);
+      liveHostControls(true);
+    });
+  }
 
   // ── The closed view ──────────────────────────────────────────────────────
   if (page.state === "off") {
@@ -1075,6 +1227,12 @@ function build(
         if (out !== "opened") c.send(fill(w.leaveRequest, { form: f.name }));
       });
     };
+    // The bar's request button is the request row's first button, by
+    // another road: the same form, the same event, no turn.
+    openFirstRequest = (b) => {
+      const f = page.forms[0];
+      if (f) openFormFrom(f, 0, b);
+    };
     // THE MAIN ACTION FIRST (3.19.0). On a phone the request chips came
     // after four or five questions and the offerings, some 1100px down. Now
     // the business's own request(s) open the view, right under the greeting,
@@ -1162,7 +1320,11 @@ function build(
         greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
       anchor.after(after);
       formSlot.replaceChildren();
-      after.replaceChildren(...(lead.childElementCount ? [lead] : []), suggestionsEl);
+      // An opening with request buttons of its own (3.24.0) already shows
+      // the main action on the first screen: the page does not say it again
+      // under it. Its buttons open the forms (`onHostRequest`).
+      const hostLeads = !!openingSlot?.querySelector("[data-sgiant-aiw-request]");
+      after.replaceChildren(...(lead.childElementCount && !hostLeads ? [lead] : []), suggestionsEl);
       suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
@@ -1771,6 +1933,19 @@ function build(
         // A host's opening that asks for it has the bar clear over it.
         if (glass && openingSlot?.getAttribute("data-sgiant-aiw-bar") === "clear") {
           const over = clearBarOverOpening(c.log, top, () => c.panel.classList.contains(`${PREFIX}-blank`));
+          syncClearBar = over.sync;
+          cleanups.push(over.stop);
+        }
+        // An opening that draws the bar's controls itself (3.24.0): no bar
+        // over it at the top; past it, or once a question is asked, the bar
+        // is back and the host's controls are inert, so there is one set.
+        if (glass && openingSlot?.getAttribute("data-sgiant-aiw-bar") === "host") {
+          const over = hideBarOverOpening(
+            c.log,
+            top,
+            () => c.panel.classList.contains(`${PREFIX}-blank`),
+            (hidden) => liveHostControls(hidden)
+          );
           syncClearBar = over.sync;
           cleanups.push(over.stop);
         }

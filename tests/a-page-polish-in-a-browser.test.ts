@@ -128,7 +128,13 @@ test(
             const r = i.getBoundingClientRect(); return { w: r.width, h: r.height };
           })()`);
         const square = await boxWith(SQUARE);
-        assert.deepEqual(square, { w: Math.min(160, v[0] * 0.4), h: 32 });
+        // Since 3.24.0 a phone's bar also carries the first request's button,
+        // and the brand gives way first: the logo's box is narrower there,
+        // never wider, and still the same box whatever the picture.
+        if (v[0] < 640) {
+          assert.equal(square.h, 32);
+          assert.ok(square.w > 0 && square.w <= Math.min(160, v[0] * 0.4), `the logo's box (${square.w})`);
+        } else assert.deepEqual(square, { w: Math.min(160, v[0] * 0.4), h: 32 });
         assert.deepEqual(await boxWith(WIDE), square);
         // The opening view's mark has its size too.
         assert.deepEqual(

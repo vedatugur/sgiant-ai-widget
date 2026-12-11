@@ -348,11 +348,13 @@ test(
     await withBrowser(async (page) => {
       await page.open([375, 812], { mobile: true });
       await mount(page, { opening: BOOKING!.id });
-      // The page's own row is under the fold: the opening fills the screen.
-      const row = await page.evaluate<number>(
-        `document.querySelector(".${P}-page-lead").getBoundingClientRect().top - document.querySelector(".${P}-log").getBoundingClientRect().bottom`
+      // The opening shows the main action itself: since 3.24.0 the page does
+      // not draw its own request row under it a second time.
+      assert.equal(
+        await page.evaluate(`!!document.querySelector(".${P}-page-lead")?.isConnected`),
+        false,
+        "no request row of the page's own under an opening with its own"
       );
-      assert.ok(row >= 0, `the page's own request row starts under the first screen (${row})`);
       await page.evaluate(`document.getElementById("host-req").click()`);
       assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "the form is drawn");
       assert.ok(

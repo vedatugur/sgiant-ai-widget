@@ -327,8 +327,33 @@ export function pageGlassCss(): string {
     `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-btn{background:color-mix(in srgb,${GLASS_TOKENS.dark.bg} 70%,transparent);color:${GLASS_TOKENS.dark.text};border-radius:999px;border-color:transparent}`,
     `@media (hover:hover) and (pointer:fine){${G} .${P}-page-top.${P}-page-top-clear .${P}-page-btn:hover{background:color-mix(in srgb,${GLASS_TOKENS.dark.bg} 84%,transparent)}}`,
     `${G} .${P}-page-top.${P}-page-top-clear :focus-visible{outline-color:${GLASS_TOKENS.dark.text}}`,
+    // THE BAR GIVES WAY TO A HOST'S OWN CONTROLS (3.24.0). An opening with
+    // data-sgiant-aiw-bar="host" draws the language and light/dark controls
+    // into its own design, so while it is at the top the window's bar is not
+    // drawn at all: faded out where it stands, so nothing moves when it
+    // comes back, and untouchable (the script makes it inert too). Only its
+    // opacity is animated; the slide away stays the transform it always was.
+    `${G} .${P}-page-top.${P}-page-top-hosted{transition:transform 240ms var(--ease-out),opacity 200ms ${enter}}`,
+    `${G} .${P}-page-top.${P}-page-top-hidden{opacity:0;pointer-events:none}`,
+    `${E} .${P}-page-top.${P}-page-top-hidden{animation:none}`,
+    // THE BAR'S REQUEST BUTTON (3.24.0): once the opening is scrolled past or
+    // a question is asked, the page's first request is one tap away in the
+    // bar. Filled with the accent as the request row's first button is; a
+    // long name ends in an ellipsis at a set width, so the bar never takes a
+    // second line. Not drawn while the bar is clear or given way.
+    `${G} .${P}-page-top-req{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;max-width:min(200px,36vw);min-height:var(--pg-hit);margin-inline-end:4px;padding-block:0;padding-inline:14px;border:1px solid var(--pg-accent);border-radius:22px;background:var(--pg-accent);color:var(--pg-on-accent);font:inherit;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:transform 120ms ${enter}}`,
+    `${G} .${P}-page-top-req-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+    `${G} .${P}-page-top-req:active{transform:scale(.97)}`,
+    `${G} .${P}-page-top-req:focus-visible{outline-color:var(--pg-text)}`,
+    `@media (hover:hover) and (pointer:fine){${G} .${P}-page-top-req:hover{filter:brightness(1.06)}}`,
+    `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-top-req,${G} .${P}-page-top.${P}-page-top-hidden .${P}-page-top-req{display:none}`,
+    // With the button in the bar a phone's bar is full: the brand gives way
+    // first (the logo's box shrinks, the name ends in an ellipsis), so the
+    // button and the controls keep their size and nothing wraps.
+    `${G} .${P}-page-top-has-req .${P}-page-brand{overflow:hidden}`,
+    `${G} .${P}-page-top-has-req .${P}-page-brand img{flex-shrink:1;min-width:0}`,
     // Reduced motion: the bar fades where it stands; it does not travel.
-    `@media (prefers-reduced-motion: reduce){${G} .${P}-page-top{transition:opacity 160ms ease}${G} .${P}-page-top.${P}-page-top-away:not(:focus-within){transform:none;opacity:0;pointer-events:none}}`,
+    `@media (prefers-reduced-motion: reduce){${G} .${P}-page-top{transition:opacity 160ms ease}${G} .${P}-page-top.${P}-page-top-hosted{transition:opacity 160ms ease}${G} .${P}-page-top.${P}-page-top-away:not(:focus-within){transform:none;opacity:0;pointer-events:none}}`,
     `${G} .${P}-page-main{margin-top:calc(var(--pg-top-h) * -1)}`,
     `${chat} .${P}-log{padding-block:calc(16px + var(--pg-top-h)) 28px;scroll-padding-block:calc(16px + var(--pg-top-h)) 28px}`,
     `${chat} .${P}-log.${P}-log-more{${FADE}}`,
@@ -400,8 +425,8 @@ export function pageGlassCss(): string {
       `${G} .${P}-page-brand{transition:opacity 120ms ${enter}}` +
       `${G} .${P}-page-menu{transition:opacity 120ms ${enter}}` +
       `@starting-style{${G} .${P}-page-menu{opacity:0;transform:none}}` +
-      `${chat} .${P}-suggestion,${G} .${P}-page-chip,${G} .${P}-page-link,${G} .${P}-page-wechat-copy,${chat} .${P}-form-row .${P}-send{transition:opacity 120ms ${enter}}` +
-      `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active,${G} .${P}-page-wechat-copy:active,${chat} .${P}-form-row .${P}-send:active:not(:disabled){transform:none;opacity:.85}}`,
+      `${chat} .${P}-suggestion,${G} .${P}-page-chip,${G} .${P}-page-link,${G} .${P}-page-wechat-copy,${chat} .${P}-form-row .${P}-send,${G} .${P}-page-top-req{transition:opacity 120ms ${enter}}` +
+      `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active,${G} .${P}-page-wechat-copy:active,${chat} .${P}-form-row .${P}-send:active:not(:disabled),${G} .${P}-page-top-req:active{transform:none;opacity:.85}}`,
     `@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion: reduce){` +
       `${chat} .${P}-suggestion:not(:disabled):hover,${G} .${P}-page-chip:hover,${G} .${P}-page-link:hover{transform:none}` +
       `${chat} .${P}-suggestion:not(:disabled):active,${G} .${P}-page-chip:active,${G} .${P}-page-link:active{transform:none;opacity:.85}}`,
@@ -579,6 +604,11 @@ export function followBarWithLog(log: HTMLElement, bar: HTMLElement): () => void
     // A turn starts the count again.
     run = Math.sign(step) === Math.sign(run) ? run + step : step;
     if (now <= bar.offsetHeight) return show();
+    // A page only a little longer than the screen (3.24.0): at its end there
+    // is almost nothing left to scroll back up through, so a bar that left
+    // on the way down would be out of reach. It comes back there instead.
+    const range = log.scrollHeight - log.clientHeight;
+    if (range - now <= 1 && range <= bar.offsetHeight * 2) return show();
     if (run <= -BAR_TURN_PX) return show();
     if (run < BAR_TURN_PX) return;
     if (bar.contains(document.activeElement)) return;
@@ -619,6 +649,57 @@ export function clearBarOverOpening(
     stop: () => {
       log.removeEventListener("scroll", sync);
       bar.classList.remove(clear);
+    },
+  };
+}
+
+/**
+ * THE BAR GIVES WAY WHILE A HOST'S OPENING IS AT THE TOP (3.24.0): the
+ * opening (data-sgiant-aiw-bar="host") draws the language and light/dark
+ * controls itself, so on the opening view (`blank()`) and within a few
+ * pixels of the log's start the window's bar is not drawn for anyone: faded
+ * out, inert and hidden from a screen reader, but left in place so it comes
+ * back without moving anything. It stays while it holds the focus or one of
+ * its menus is open, so a keyboard is never left on a control that just
+ * vanished. `onSync` hears every reading, with whether the bar has given
+ * way, so the page can make the host's controls live or inert to match:
+ * there is only ever one set to reach. Returns `sync` and the cleanup.
+ */
+export function hideBarOverOpening(
+  log: HTMLElement,
+  bar: HTMLElement,
+  blank: () => boolean,
+  onSync: (hidden: boolean) => void
+): { sync: () => void; stop: () => void } {
+  const hosted = `${PREFIX}-page-top-hosted`;
+  const gone = `${PREFIX}-page-top-hidden`;
+  const set = (hidden: boolean): void => {
+    bar.classList.toggle(gone, hidden);
+    bar.toggleAttribute("inert", hidden);
+    if (hidden) bar.setAttribute("aria-hidden", "true");
+    else bar.removeAttribute("aria-hidden");
+  };
+  const sync = (): void => {
+    const hidden =
+      blank() &&
+      log.scrollTop <= BAR_CLEAR_PX &&
+      !bar.contains(document.activeElement) &&
+      !bar.querySelector('[aria-expanded="true"]');
+    set(hidden);
+    onSync(hidden);
+  };
+  bar.classList.add(hosted);
+  log.addEventListener("scroll", sync, { passive: true });
+  bar.addEventListener("focusout", sync);
+  sync();
+  return {
+    sync,
+    stop: () => {
+      log.removeEventListener("scroll", sync);
+      bar.removeEventListener("focusout", sync);
+      bar.classList.remove(hosted);
+      set(false);
+      onSync(false);
     },
   };
 }

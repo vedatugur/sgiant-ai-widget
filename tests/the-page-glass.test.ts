@@ -104,9 +104,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.22.0 (from 70438749…): two rules were ADDED for the box a
   // page-opened form is drawn in under the request row (-page-form-slot,
   // and nothing of it while empty); no existing rule changed.
+  // Moved for 3.24.0 (from 819160ab…): the bar's inline padding is read from
+  // --sgiant-aiw-bar-inline-start and --sgiant-aiw-bar-inline-end, with the
+  // values it had as their fallbacks (16px 8px, 12px 4px on a phone), and a
+  // comment says so; a page that sets neither draws exactly what it did.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "819160ab23ae9a07ad536bf3e6a1bbe3301377ef8d10fd6a15079ff18f216582"
+    "873e259651c30e7841c6801e7dd359b3091bf5d2132d796d2684548765b11974"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

@@ -681,9 +681,49 @@ const page = createSitePage({
   `data-sgiant-aiw-bar="clear"` has the glass page's bar clear while it is at
   the top (no sheet, no line, no brand; the controls on their own dark ground
   with white ink). Scrolled, or once a question is asked, the bar is as it was.
+- **No bar over a host's opening; the host draws its controls** (3.24.0): an
+  opening slot with `data-sgiant-aiw-bar="host"` has no bar at all while the
+  opening view is at the top (within 24px of the start, nothing asked): the
+  bar stays in place but is faded out, `inert` and `aria-hidden="true"`, so it
+  takes the same room as the clear bar. The opening draws the controls itself:
+  - `[data-sgiant-aiw-control="scheme"]`, a `<button>`: a press is the page's
+    own light/dark switch (kept on the device as the bar's is). The window
+    keeps `aria-pressed` (`"true"` when dark), `aria-label` (the bar's own
+    words, in the page's language) and `data-sgiant-aiw-scheme="light|dark"`
+    (for the host's icon) on it. Where the business fixed the scheme there is
+    no switch, and the control is `hidden`.
+  - `[data-sgiant-aiw-control="lang"]`, a `<details>` (or an element holding
+    one) of `<a hreflang>` links to the page in each language,
+    `aria-current="true"` on the current one. A language is a plain link, as
+    in the bar's own menu: the links work as they are, and a press on another
+    language is `language_switch`, as the bar's is. The window closes the
+    list on Escape (the focus back on its `<summary>`) and on a press outside.
+
+  Both are listened to on the opening itself, so the host may draw them again
+  at any time. Scrolled past 24px, or once a question is asked, the bar fades
+  back in and the host's controls get `inert` and `aria-hidden="true"` (and
+  `data-sgiant-aiw-inert`, the window's own mark: it lifts only what it set),
+  so there is only one set to reach; a focus on one of them moves to the
+  bar's own. Back at the top with nothing asked they are live again. Less
+  motion: a short fade, no slide. Glass pages only.
+- **The bar's request button** (3.24.0): on a glass page with requests, the
+  bar carries one button for the page's first request (`.sgiant-aiw-page-top-req`,
+  filled with the accent, the form's name ending in an ellipsis at its width,
+  the whole name its accessible name), before the language. It opens the
+  form as the request row's first button does, with no turn, and is not drawn
+  while the bar is clear or given way. The bar leaves going down and returns
+  coming up, in every mode and after a question; it stays while something in
+  it has the focus, and is back at the top and at the end of a page only a
+  little longer than the screen.
+- **The bar's inline padding** (3.24.0): `--sgiant-aiw-bar-inline-start` and
+  `--sgiant-aiw-bar-inline-end`, set on any ancestor of the page, line the
+  bar up with the host's own grid (unset: 16px and 8px, 12px and 4px under
+  640px).
 - **A host's own request button** (3.22.0): `[data-sgiant-aiw-request="<form id>"]`
   in a taken section opens that form as the page's own request button does,
   so a full-height opening can show the main action on its first screen.
+  Since 3.24.0 an opening that holds one has no request row of the page's
+  own under it.
 - **A request without the assistant** (3.20.0): a request button in the
   opening view, and an item's "leave a request", open the form at once,
   under the opening view (still there to scroll back to), with no model
