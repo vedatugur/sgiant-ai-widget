@@ -1160,7 +1160,7 @@ function build(
         greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
       anchor.after(after);
       formSlot.replaceChildren();
-      after.replaceChildren(...(lead.childElementCount ? [lead] : []), formSlot, suggestionsEl);
+      after.replaceChildren(...(lead.childElementCount ? [lead] : []), suggestionsEl);
       suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
@@ -1558,8 +1558,12 @@ function build(
       turnExtras: () => hostExtras(o.turnExtras, TURN_KEYS),
       onVisitorMessage: () => emit({ type: "chat_message", index: ++messages }),
       placeForm(el) {
-        if (!controls || controls.hasUserMessage() || formSlot.parentNode !== after) return false;
-        if (after.parentNode !== controls.log) return false;
+        if (!controls || controls.hasUserMessage() || after.parentNode !== controls.log) return false;
+        // The box is put in only when there is a form for it.
+        if (formSlot.parentNode !== after) {
+          if (lead.parentNode === after) lead.after(formSlot);
+          else after.prepend(formSlot);
+        }
         formSlot.append(el);
         return true;
       },

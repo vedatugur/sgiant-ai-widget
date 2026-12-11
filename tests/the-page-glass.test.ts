@@ -101,9 +101,12 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // on a phone, and a finger's 44px reach round the foot's links and the
   // notice's link on touch screens; no rule a desktop with a mouse matches
   // changed.
+  // Moved for 3.22.0 (from 70438749…): two rules were ADDED for the box a
+  // page-opened form is drawn in under the request row (-page-form-slot,
+  // and nothing of it while empty); no existing rule changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "70438749c7605d4a12c0506fef5ed7287dec85e870409da11c0e8966388ecc1d"
+    "819160ab23ae9a07ad536bf3e6a1bbe3301377ef8d10fd6a15079ff18f216582"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
