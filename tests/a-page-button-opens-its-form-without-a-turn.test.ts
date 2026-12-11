@@ -249,3 +249,45 @@ test(
     }, BROWSER);
   }
 );
+
+test(
+  "in a browser: a room typed in by hand is not chosen for the visitor; the form opens on no preference",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      // Seen live 2026-12-11: a holiday home with no room type behind it,
+      // listed before "Fark etmez", was taken for "no preference" and the
+      // form opened with it chosen.
+      const booking = {
+        id: BOOKING!.id,
+        name: BOOKING!.name,
+        kind: "booking_request",
+        consent: { tr: "Rezervasyon onayı.", en: "Reservation consent." },
+        fields: [
+          { id: "stay", type: "dateRange", label: "Giriş – çıkış", required: true, role: "stay" },
+          { id: "adults", type: "number", label: "Yetişkin", required: true, role: "adults", min: 1, max: 10 },
+          {
+            id: "room-type",
+            type: "select",
+            label: "Oda tipi",
+            required: false,
+            role: "room_type",
+            options: ["Standart oda", "Tatil evi", "Fark etmez"],
+            optionRefs: ["0b9e6f4a-1c2d-4e3f-8a5b-6c7d8e9f0a1b", "", ""],
+          },
+          { id: "first-name", type: "text", label: "Ad", required: true, role: "first_name" },
+          { id: "email", type: "email", label: "E-posta", required: true, role: "email" },
+        ],
+      };
+      await page.open([375, 812], { mobile: true });
+      await mount(page, { forms: { ...FORMS, forms: [booking] } });
+      await page.evaluate(`document.querySelector(".${P}-page-chip-main").click()`);
+      assert.ok(await until(page, `document.querySelector(".${P}-site-form select")`), "the room field is drawn");
+      const room = await page.evaluate<{ value: string; options: string[] }>(`(() => {
+        const s = [...document.querySelectorAll(".${P}-site-form select")].find((x) => [...x.options].some((o) => o.textContent === "Tatil evi"));
+        return { value: s.value, options: [...s.options].map((o) => o.textContent) };
+      })()`);
+      assert.deepEqual(room, { value: "Fark etmez", options: ["Standart oda", "Tatil evi", "Fark etmez"] });
+    }, BROWSER);
+  }
+);

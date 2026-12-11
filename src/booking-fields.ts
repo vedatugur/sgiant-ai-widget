@@ -378,7 +378,11 @@ export function bookingExtras(
       wrap.append(ui.caption(id));
       const sel = n("select", "field");
       sel.id = id;
-      const anyAt = f.optionRefs?.indexOf("") ?? -1;
+      // "No preference" is the option with no room behind it. A room the
+      // business typed in by hand has none either (seen live 2026-12-11: a
+      // holiday home before "Fark etmez" opened the form already chosen),
+      // so of several it is the last, where the form's preset puts it.
+      const anyAt = f.optionRefs?.lastIndexOf("") ?? -1;
       if (anyAt < 0) {
         const any = n("option");
         any.value = "";
