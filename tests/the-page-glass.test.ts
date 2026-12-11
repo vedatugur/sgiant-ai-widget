@@ -195,7 +195,9 @@ test("glass motion: every moving keyframe has a reduced-motion variant, opacity 
 test("glass surfaces: blur in a few places only, prefixed, with a solid fallback, never on the conversation", () => {
   const blurred = all.filter((r) => /(^|;)backdrop-filter:/.test(r.body));
   for (const r of blurred) assert.match(r.body, /-webkit-backdrop-filter:blur\(\d+px\)/, r.sel);
-  const places = blurred.flatMap((r) => r.sel.split(","));
+  // A rule that takes the blur away (0px: the bar clear over a host's opening,
+  // 3.23.0) is not one more blurred place.
+  const places = blurred.filter((r) => !/(^|;)backdrop-filter:blur\(0px\)/.test(r.body)).flatMap((r) => r.sel.split(","));
   assert.ok(places.length <= 4, places.join(" | "));
   assert.ok(!places.some((s) => /-log\b|-msg\b|-chatcol\b|-panel\b/.test(s)), "not the scrolling log");
   // Within one declaration: [^;}] stops at the end of the rule too.

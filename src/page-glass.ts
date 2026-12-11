@@ -310,6 +310,23 @@ export function pageGlassCss(): string {
     `${G} .${P}-page-top{${BAR}}`,
     `${G} .${P}-page-top{transition:transform 240ms var(--ease-out)}`,
     `${G} .${P}-page-top.${P}-page-top-away:not(:focus-within){transform:translateY(-100%)}`,
+    // THE BAR OVER A HOST'S OPENING (3.23.0). A full-height opening starts
+    // at the page's top edge, under the bar: frosted, the bar was a pale band
+    // across a dark photo, and said the name a second time over a title
+    // that is the name. While that opening is at the top the bar is clear:
+    // no sheet, no line, no brand, and its controls carry their own dark
+    // ground, the dark theme's own page colour at 70%, with the dark theme's
+    // ink, so they read on any photo (over a white photo that is 6:1). Only
+    // the brand fades: a colour is never animated here. Scrolled, or once a question is
+    // asked, it is the bar it always was.
+    `${G} .${P}-page-top{transition:transform 240ms var(--ease-out)}`,
+    `${G} .${P}-page-top .${P}-page-brand{transition:opacity 200ms var(--ease-out)}`,
+    `${G} .${P}-page-top.${P}-page-top-clear{background:transparent;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px);border-bottom-color:transparent;box-shadow:none}`,
+    `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-brand{opacity:0;pointer-events:none}`,
+    `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-actions{gap:6px}`,
+    `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-btn{background:color-mix(in srgb,${GLASS_TOKENS.dark.bg} 70%,transparent);color:${GLASS_TOKENS.dark.text};border-radius:999px;border-color:transparent}`,
+    `@media (hover:hover) and (pointer:fine){${G} .${P}-page-top.${P}-page-top-clear .${P}-page-btn:hover{background:color-mix(in srgb,${GLASS_TOKENS.dark.bg} 84%,transparent)}}`,
+    `${G} .${P}-page-top.${P}-page-top-clear :focus-visible{outline-color:${GLASS_TOKENS.dark.text}}`,
     // Reduced motion: the bar fades where it stands; it does not travel.
     `@media (prefers-reduced-motion: reduce){${G} .${P}-page-top{transition:opacity 160ms ease}${G} .${P}-page-top.${P}-page-top-away:not(:focus-within){transform:none;opacity:0;pointer-events:none}}`,
     `${G} .${P}-page-main{margin-top:calc(var(--pg-top-h) * -1)}`,
@@ -574,6 +591,35 @@ export function followBarWithLog(log: HTMLElement, bar: HTMLElement): () => void
     log.removeEventListener("scroll", read);
     bar.removeEventListener("focusin", show);
     show();
+  };
+}
+
+/** How far the log may be from its start with the bar still clear. */
+const BAR_CLEAR_PX = 24;
+/**
+ * THE BAR IS CLEAR WHILE A HOST'S OPENING IS AT THE TOP (3.23.0): only on
+ * the opening view (`blank()`), only within a few pixels of the log's
+ * start, and never while one of its menus is open (a menu needs the bar's
+ * own ground behind its button). Returns `sync`, for when the opening view
+ * comes or goes, and the cleanup.
+ */
+export function clearBarOverOpening(
+  log: HTMLElement,
+  bar: HTMLElement,
+  blank: () => boolean
+): { sync: () => void; stop: () => void } {
+  const clear = `${PREFIX}-page-top-clear`;
+  const sync = (): void => {
+    bar.classList.toggle(clear, blank() && log.scrollTop <= BAR_CLEAR_PX);
+  };
+  log.addEventListener("scroll", sync, { passive: true });
+  sync();
+  return {
+    sync,
+    stop: () => {
+      log.removeEventListener("scroll", sync);
+      bar.classList.remove(clear);
+    },
   };
 }
 

@@ -31,7 +31,7 @@ import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
 import { PAGE_ACCENT_INK, PAGE_TOKENS, injectPageStyles, injectPageTypeface } from "./page-styles";
-import { GLASS_ENTER_MS, followBarWithLog, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
+import { GLASS_ENTER_MS, clearBarOverOpening, followBarWithLog, followLogEnd, glassInk, injectPageGlassStyles, type PageLook } from "./page-glass";
 import { fontBasePath, typefaceStacks } from "./page-typefaces";
 import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
@@ -944,6 +944,8 @@ function build(
   let slotsIn = false;
   /** Puts the taken sections in their places of the opening view (set with it). */
   let placeSlots: () => void = () => {};
+  /** The bar over a host's opening follows the opening view (page-glass). */
+  let syncClearBar: () => void = () => {};
   const slotAt = (place: SlotPlace): HTMLElement[] =>
     slotsIn ? slots.filter((s) => s.place === place).map((s) => s.el) : [];
   const inSlot = (n: Element): HTMLElement | null =>
@@ -1766,6 +1768,12 @@ function build(
         }
         // Glass: the log's bottom fades only while there is more below.
         if (glass) cleanups.push(followLogEnd(c.log), followBarWithLog(c.log, top));
+        // A host's opening that asks for it has the bar clear over it.
+        if (glass && openingSlot?.getAttribute("data-sgiant-aiw-bar") === "clear") {
+          const over = clearBarOverOpening(c.log, top, () => c.panel.classList.contains(`${PREFIX}-blank`));
+          syncClearBar = over.sync;
+          cleanups.push(over.stop);
+        }
         // One live answer helper, after the last visitor message (3.12.0).
         cleanups.push(
           watchAnswerHelpers(c.log, () => {
@@ -1777,6 +1785,7 @@ function build(
         const syncBlank = (): void => {
           const blank = c.panel.classList.contains(`${PREFIX}-blank`);
           root.classList.toggle(`${PREFIX}-page-blank`, blank);
+          syncClearBar();
           newBtn.hidden = blank || o.preview;
           if (blank) seeStrip();
           // Asked: the questions go above the box. A new conversation puts
