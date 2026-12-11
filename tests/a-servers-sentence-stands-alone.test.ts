@@ -59,8 +59,12 @@ test("a failure that is not a server's coded frame is the ordinary card", () => 
     CODE,
     /failureIs = \{\};\s*failure = \(err as Error\)\.message \|\| "Network error\.";/
   );
-  assert.equal(CODE.match(/showError\(failure, failureIs\)/g)?.length, 2);
-  assert.doesNotMatch(CODE, /showError\(failure\)/);
+  // Each card also carries its own turn for "Try again" (3.23.1).
+  assert.equal(
+    CODE.match(/showError\(failure, failureIs, failedTurn\(\)\)/g)?.length,
+    2
+  );
+  assert.doesNotMatch(CODE, /showError\(failure\)|showError\(failure, failureIs\)/);
 });
 
 test("the card draws a sentence that stands alone without its own headline", () => {
@@ -70,8 +74,9 @@ test("the card draws a sentence that stands alone without its own headline", () 
   );
   assert.match(CODE, /txt\.textContent = alone \? raw : L\("errorSnag", \{ name \}\);/);
   assert.match(CODE, /detail\.textContent = alone \? "" : raw;/);
-  // "Try again" is decided by `retry` alone, as it always was.
-  assert.match(CODE, /if \(show\.retry !== false\) \{/);
+  // "Try again" is decided by `retry`, as it always was, and drawn only
+  // with the failed turn it sends again (3.23.1).
+  assert.match(CODE, /if \(show\.retry !== false && turn\) \{/);
 });
 
 /* ---------------------------------------------------------- in a browser */

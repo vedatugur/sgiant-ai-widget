@@ -79,6 +79,27 @@ export interface Waiting {
   entry: StoredMsg;
 }
 
+/**
+ * A turn that failed, as its error card keeps it for "Try again" (3.23.1).
+ *
+ * The card used to resend `lastUserContent`, the LAST question asked, not its
+ * own. Two questions failed one after the other (the model service was
+ * restarting, 2026-12-11); "Try again" on the newer one worked, and then "Try
+ * again" on the older one sent the newer question a second time, answered it
+ * twice, and took the older card away with its question still unanswered.
+ * Each card now carries its own turn.
+ */
+export interface FailedTurn {
+  content: string;
+  fork?: { parentId?: string | null; regenerate?: boolean };
+  atts: WidgetAtt[];
+  /** The question as it is on screen and in the history; null for a
+   *  regenerate, which asked nothing new. */
+  asked: Waiting | null;
+  /** Whether any of the answer was drawn before it failed. */
+  answered: boolean;
+}
+
 /** The turn a page load or a dropped stream may have cut off (#503). */
 export type Inflight = {
   threadId: string;
@@ -174,6 +195,7 @@ export interface TurnStreamContext {
   showError: (
     raw: string,
     show?: { retry?: boolean; alone?: boolean; code?: string; transport?: boolean; until?: number },
+    turn?: FailedTurn,
   ) => void;
   noteApiResult: (result: "ok" | "unreachable" | number) => void;
   maybeDing: (force?: boolean) => void;
@@ -427,8 +449,14 @@ export function createTurnStream(ctx: TurnStreamContext) {
     fork?: { parentId?: string | null; regenerate?: boolean },
     /** The question a token refusal was holding (#620): already on screen and
      *  in the history as the person's own, so it is sent without being drawn
-     *  again, with the attachments it had. */
-    held?: { atts: WidgetAtt[] }
+     *  again, with the attachments it had.
+     *
+     *  An error card's "Try again" sends its own question through here too
+     *  (3.23.1). `draw` asks for the question to be drawn anew at the end of
+     *  the conversation, after the card has taken the old bubble back, so it
+     *  is on screen once and just above the answer it is about to get.
+     *  `asked` is the question already on screen when it is not drawn anew. */
+    held?: { atts: WidgetAtt[]; draw?: boolean; asked?: Waiting | null }
   ): Promise<void> {
     // Nothing is sent from a preview: a suggested question pressed there is
     // only a picture of one (sgiant-platform#592).
@@ -492,7 +520,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
     // What this send drew of the person's own, in case the token step says
     // "not now" and the question has to wait: see `waiting` below.
     let drew: Waiting | null = null;
-    if (!isRegen && !held) {
+    if (!isRegen && (!held || held.draw === true)) {
       const before = log.lastElementChild;
       const bubble = addMsg(log, "user", content, atts.length ? atts : undefined);
       const entry: StoredMsg = {
@@ -513,6 +541,13 @@ export function createTurnStream(ctx: TurnStreamContext) {
       // A visitor's message, on its way (3.7.0: the page counts it).
       page?.onVisitorMessage?.();
     }
+    // THIS turn's question on screen, for its error card's "Try again": the
+    // one just drawn, or the one already there (the token notice's held
+    // question is `waiting` until the token step clears it below).
+    const asked: Waiting | null = isRegen
+      ? null
+      : drew ??
+        (held?.asked !== undefined ? held.asked : held ? st.waiting : null);
     // Remembered so a page load mid-turn can wait for the reply — see
     // `inflight`. A new conversation has no thread yet; its `threadId` frame
     // sets this below.
@@ -887,7 +922,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
       // that waited will never be sent: it is taken back like any other
       // question that was replaced, not left on screen looking sent (found
       // by SG QA Executive).
-      if (st.waiting && !held) unsay(st.waiting);
+      if (st.waiting && (!held || held.draw === true)) unsay(st.waiting);
       st.waiting = null;
       // The held question is on its way: it is kept for a reload from here.
       saveState();
@@ -1398,6 +1433,15 @@ export function createTurnStream(ctx: TurnStreamContext) {
     if (stopped && !cutOnServer)
       assistantRaw = assistantRaw.slice(0, shownLen);
     const lastBubble = flushSegment(true);
+    // What the error card resends: this turn's own question, never the last
+    // one asked (see `FailedTurn`).
+    const failedTurn = (): FailedTurn => ({
+      content,
+      ...(fork ? { fork } : {}),
+      atts,
+      asked,
+      answered: producedAny,
+    });
     // The reply is on screen; NOW ask for the decisions, in the order the model
     // proposed them.
     drawDeferred();
@@ -1408,14 +1452,14 @@ export function createTurnStream(ctx: TurnStreamContext) {
       log.appendChild(note);
       scrollDown(true);
     } else if (!producedAny) {
-      if (failure) showError(failure, failureIs);
+      if (failure) showError(failure, failureIs, failedTurn());
       else {
         addMsg(log, "assistant", "(no response)");
         scrollDown(true);
       }
     } else {
       // A reply did stream; surface a late error inline (partial + error).
-      if (failure) showError(failure, failureIs);
+      if (failure) showError(failure, failureIs, failedTurn());
       // Per-message token badge under the reply (UI-friendly tokens caption).
       if (turnIn + turnOut > 0) {
         const cap = usageBadge(turnIn, turnOut);

@@ -81,6 +81,7 @@ import {
 import { createAdvancedShell } from "./advanced-shell";
 import {
   createTurnStream,
+  type FailedTurn,
   type Inflight,
   type StoredMsg,
   type Waiting,
@@ -6065,7 +6066,10 @@ export function createAiChatWidget(
       code?: string;
       transport?: boolean;
       until?: number;
-    } = {}
+    } = {},
+    /** The turn that failed, which "Try again" sends again. Without it there
+     *  is nothing of its own to send, and no button. */
+    turn?: FailedTurn
   ): void {
     const wrap = el("div", `${PREFIX}-error`);
     const txt = el("div", `${PREFIX}-error-text`);
@@ -6090,7 +6094,7 @@ export function createAiChatWidget(
     if (alone) detail.hidden = true;
     const actions = el("div", `${PREFIX}-error-actions`);
 
-    if (show.retry !== false) {
+    if (show.retry !== false && turn) {
       const retry = el("button", `${PREFIX}-error-btn ${PREFIX}-error-retry`);
       retry.setAttribute("type", "button");
       retry.textContent = L("tryAgain");
@@ -6099,8 +6103,40 @@ export function createAiChatWidget(
         // waited for. The composer refuses a send while `busy`; this button
         // did not, and was the one way to start a duplicate turn.
         if (busy) return;
+        // Nor while an assistant page cannot send (no connection, or the
+        // visitor's limit), which the composer also respects: the card
+        // stays, to be pressed when it can.
+        if (page && !page.maySend()) return;
+        // Whether anything has been asked since this card's question: an
+        // OLDER card's retry asks again at the end of the conversation.
+        let later = false;
+        for (let n = wrap.nextElementSibling; n && !later; n = n.nextElementSibling)
+          later = n.matches(`.${PREFIX}-msg.${PREFIX}-user`);
         wrap.remove();
-        if (lastUserContent) void send(lastUserContent);
+        // THE CARD SENDS ITS OWN TURN, AND THE QUESTION IS ON SCREEN ONCE
+        // (3.23.1). It used to send `lastUserContent`, so an older card sent
+        // the newest question, and every retry drew the question a second
+        // time under the first. Now:
+        //  - a regenerate asks for the same answer again;
+        //  - a question nothing was answered to moves to the end of the
+        //    conversation, where its answer will be drawn: the old bubble
+        //    goes, a new one is drawn, and nothing reads twice or is left
+        //    looking unanswered (the server kept nothing of a failed turn,
+        //    so to it this is a new question at the end too);
+        //  - a question with half an answer under it, asked last, stays
+        //    where it is and the new answer follows the half;
+        //  - a question with half an answer and later questions after it
+        //    keeps its half, and is asked again at the end.
+        if (turn.fork?.regenerate === true) {
+          void send(turn.content, turn.fork, { atts: turn.atts });
+          return;
+        }
+        if (turn.answered && !later && turn.asked) {
+          void send(turn.content, turn.fork, { atts: turn.atts, asked: turn.asked });
+          return;
+        }
+        if (!turn.answered && turn.asked) unsay(turn.asked);
+        void send(turn.content, turn.fork, { atts: turn.atts, draw: true });
       });
       actions.appendChild(retry);
     }
@@ -6115,7 +6151,7 @@ export function createAiChatWidget(
         try {
           await opts.onReportIssue!({
             error: raw,
-            lastUserMessage: lastUserContent,
+            lastUserMessage: turn && turn.asked ? turn.content : lastUserContent,
             threadId,
           });
           report.textContent = L("reported");

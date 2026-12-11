@@ -72,12 +72,16 @@ test("the stream-lost card offers no 'Try again' — the turn is still running",
 test("'Try again' never sends while a turn is in flight", () => {
   const at = SRC.indexOf('retry.textContent = L("tryAgain");');
   assert.ok(at > 0);
-  const handler = SRC.slice(at, at + 700);
+  const handler = SRC.slice(at, SRC.indexOf("actions.appendChild(retry);", at));
   assert.match(handler, /if \(busy\) return;/);
+  assert.ok(handler.includes("void send("), "the handler is not where this test looks");
   assert.ok(
-    handler.indexOf("if (busy) return;") < handler.indexOf("void send(lastUserContent)"),
+    handler.indexOf("if (busy) return;") < handler.indexOf("void send("),
     "the guard must come before the send"
   );
+  // The card sends its own question, never the last one asked (3.23.1; in a
+  // browser in a-card-tries-its-own-question.test.ts).
+  assert.doesNotMatch(handler, /send\(lastUserContent\)/);
 });
 
 test("the no-retry card leads with its own message, not 'please try again'", () => {

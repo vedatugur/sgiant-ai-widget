@@ -111,6 +111,12 @@ One POST endpoint that streams newline-delimited JSON. Four frame types matter:
 | `{"type":"error","message":"…"}` | the turn failed |
 | `{"type":"error","code":"…","message":"…"}` | the turn failed, and `message` is a sentence you wrote for the reader: it is shown by itself. Add `"retry":false` to offer no "Try again" |
 
+**"Try again"** (3.23.1) sends the failed turn's own question, never the last
+one asked, and never while another answer is coming. A question nothing was
+answered to moves to the end of the conversation, where its answer is drawn,
+so it is on screen once. One with part of an answer keeps that part; if it was
+the last question, the new answer follows under it. Your server sees an ordinary new turn with the same `content`.
+
 The full contract, including a dependency-free reference server short enough to
 read in one go, is in **[BACKEND.md](./BACKEND.md)**.
 
