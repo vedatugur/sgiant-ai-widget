@@ -2593,10 +2593,22 @@ export function createAiChatWidget(
       // on the live page the reply's first line was behind the bar).
       const gap = Math.max(FORM_START_GAP, parseFloat(getComputedStyle(log).scrollPaddingTop) || 0);
       // The reply that opened it, when it is the line just above.
+      // Only a line that is drawn ABOVE the form (3.20.1): on a phone the
+      // page's foot is the element before it and is drawn after it (CSS
+      // `order`), and taken for the reply it put the target past the end,
+      // so the log never moved (measured in iOS Safari 2026-12-11).
+      const beforeTop = before ? at(before) : formTop;
       const replyTop =
-        before && formTop - at(before) + FORM_FIRST_ROWS <= log.clientHeight - gap ? at(before) : formTop;
-      const target = Math.max(0, replyTop - gap);
-      if (target >= log.scrollHeight - log.clientHeight) return;
+        before && beforeTop < formTop && formTop - beforeTop + FORM_FIRST_ROWS <= log.clientHeight - gap
+          ? beforeTop
+          : formTop;
+      // A page's opening view is not taken to its end by `scrollDown`, so a
+      // form that fits in the last screen is gone to here as well.
+      const target = Math.min(Math.max(0, replyTop - gap), log.scrollHeight - log.clientHeight);
+      if (Math.abs(log.scrollTop - target) < 1) {
+        mine = log.scrollTop;
+        return;
+      }
       log.scrollTop = target;
       mine = log.scrollTop;
       pinned = false;

@@ -1025,6 +1025,9 @@ function build(
         }
         c.setAttribute("fetchpriority", "high");
         if (!page.cover.alt) c.setAttribute("role", "presentation");
+        // The point that stays in view when the box crops the photo
+        // (3.21.0); the server's own picture, when taken, carries its own.
+        if (page.cover.focus) c.style.objectPosition = `${page.cover.focus.x}% ${page.cover.focus.y}%`;
         fig.append(c);
         coverImg = c;
       }

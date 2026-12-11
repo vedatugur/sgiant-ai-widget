@@ -79,6 +79,10 @@ export interface SitePageCover {
   alt: string;
   width: number;
   height: number;
+  /** The point of the photo that stays in view when it is cropped (3.21.0):
+   *  percentages from the left and from the top, whole numbers 0 to 100.
+   *  Null when the answer has none, or not two such numbers: its centre. */
+  focus: { x: number; y: number } | null;
 }
 
 export interface SitePageForm {
@@ -293,7 +297,15 @@ function readCover(v: unknown, apiBase: string): SitePageCover | null {
     alt: typeof v.alt === "string" ? v.alt.trim().slice(0, 160) : "",
     width: size(v.width),
     height: size(v.height),
+    focus: readFocus(v.focus),
   };
+}
+
+/** Two whole percentages, or nothing: the value goes into a style. */
+function readFocus(v: unknown): { x: number; y: number } | null {
+  if (!isObj(v)) return null;
+  const pct = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 100;
+  return pct(v.x) && pct(v.y) ? { x: v.x as number, y: v.y as number } : null;
 }
 
 /**

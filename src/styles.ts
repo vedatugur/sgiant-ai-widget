@@ -586,6 +586,12 @@ export function injectStyles(): void {
 .${PREFIX}-field:focus{border-color:var(--aiw-field-ring);box-shadow:0 0 0 2px var(--aiw-field-ring)}
 .${PREFIX}-field:disabled{opacity:.5;cursor:not-allowed}
 textarea.${PREFIX}-field{min-height:76px;resize:vertical}
+/* iOS Safari gives a date or time field its own minimum width and draws it
+   wider than its card (measured in the simulator 2026-12-11: 24px past the
+   card's edge at 402px). Without the native look it takes the width it is
+   given; its value stays at the start. */
+input.${PREFIX}-field[type=date],input.${PREFIX}-field[type=time],input.${PREFIX}-field[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
+input.${PREFIX}-field::-webkit-date-and-time-value{text-align:start;min-height:1.45em}
 /* The native select arrow is drawn by the OS and ignores our palette — in dark
    mode it renders a black-on-dark wedge. Draw our own instead. */
 select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:32px;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239aa0a6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:15px}

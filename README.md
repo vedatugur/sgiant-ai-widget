@@ -860,6 +860,10 @@ twice, and the page's largest paint (LCP) never waits for this script.
 - From 640px: centred, `width: min(760px, 100% - 32px)`, 16px under the bar,
   `aspect-ratio: 16/7`, never taller than `min(34vh, 330px)`, 20px corners.
 - The picture fills it (`object-fit: cover`), and nothing is drawn over it.
+- The point that stays in view (3.21.0): when the page's answer has
+  `cover.focus` (`{ x, y }`, whole percentages from the left and the top),
+  the picture is drawn with `object-position: x% y%`; without it, its centre.
+  A host that draws the cover itself does the same on its own `<img>`.
 
 `pageCoverCss(selector)` returns exactly that as CSS for the element that
 holds your `<img>` (or `<picture>`); pure, so call it on the server and

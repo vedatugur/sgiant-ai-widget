@@ -127,6 +127,14 @@ test(
       );
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-error").length`), 0);
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-msg.${P}-user").length`), 0, "no message said for the visitor");
+      // The form is gone to (3.20.1): on a phone the page's foot sits in the
+      // conversation, and the log used to stay at the opening view's top.
+      assert.ok(
+        await until(page, `(() => { const log = document.querySelector(".${P}-log").getBoundingClientRect();
+          const t = document.querySelector(".${P}-site-form").getBoundingClientRect().top;
+          return t >= log.top && t < log.bottom - 100; })()`, 2500),
+        "the form's start is on screen"
+      );
       // The opening view stays above the form, to scroll back to.
       const view = await page.evaluate<{ hero: boolean; lead: boolean; formAfter: boolean; scrollsBack: boolean }>(`(() => {
         const log = document.querySelector(".${P}-log");
