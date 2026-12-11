@@ -1929,7 +1929,7 @@ function build(
           syncNote();
         }
         // Glass: the log's bottom fades only while there is more below.
-        if (glass) cleanups.push(followLogEnd(c.log), followBarWithLog(c.log, top));
+        if (glass) cleanups.push(followLogEnd(c.log));
         // A host's opening that asks for it has the bar clear over it.
         if (glass && openingSlot?.getAttribute("data-sgiant-aiw-bar") === "clear") {
           const over = clearBarOverOpening(c.log, top, () => c.panel.classList.contains(`${PREFIX}-blank`));
@@ -1949,6 +1949,10 @@ function build(
           syncClearBar = over.sync;
           cleanups.push(over.stop);
         }
+        // The bar follows the log (3.13.0). Listened to after the clear and
+        // the given-way bar above, so on the scroll that hands the bar over
+        // it already reads the new state and lets the bar come in (3.24.0).
+        if (glass) cleanups.push(followBarWithLog(c.log, top));
         // One live answer helper, after the last visitor message (3.12.0).
         cleanups.push(
           watchAnswerHelpers(c.log, () => {

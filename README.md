@@ -704,8 +704,14 @@ const page = createSitePage({
   back in and the host's controls get `inert` and `aria-hidden="true"` (and
   `data-sgiant-aiw-inert`, the window's own mark: it lifts only what it set),
   so there is only one set to reach; a focus on one of them moves to the
-  bar's own. Back at the top with nothing asked they are live again. Less
-  motion: a short fade, no slide. Glass pages only.
+  bar's own. Back at the top with nothing asked they are live again. The
+  window does not change how they look: fading them while inert is the
+  host's, in its own CSS (`[data-sgiant-aiw-control][data-sgiant-aiw-inert]`).
+  The scroll that leaves the opening brings the bar in, and it stays: it may
+  slide away only after its entrance, once the visitor has gone on down by
+  half a screen from where it came in (the same for a clear bar turning
+  solid); after that, and on a page with no such opening, it follows the log
+  as before. Less motion: a short fade, no slide. Glass pages only.
 - **The bar's request button** (3.24.0): on a glass page with requests, the
   bar carries one button for the page's first request (`.sgiant-aiw-page-top-req`,
   filled with the accent, the form's name ending in an ellipsis at its width,

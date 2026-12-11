@@ -118,6 +118,8 @@ type Bar = {
   hostInert: boolean[];
   hostAriaHidden: Array<string | null>;
   req: { shown: boolean; text: string } | null;
+  away: boolean;
+  onScreen: boolean;
 };
 
 /** What the bar and the host's controls are now. */
@@ -137,6 +139,8 @@ const read = (page: Page) =>
       hostInert: host.map((h) => !!h && h.hasAttribute("inert")),
       hostAriaHidden: host.map((h) => h && h.getAttribute("aria-hidden")),
       req: req ? { shown: getComputedStyle(req).display !== "none", text: req.textContent } : null,
+      away: top.classList.contains("${P}-page-top-away"),
+      onScreen: (() => { const r = top.getBoundingClientRect(); return r.top >= -0.5 && r.bottom > 0; })(),
     };
   })()`);
 const settled = (page: Page) => new Promise((r) => setTimeout(r, 400)).then(() => read(page));
@@ -169,9 +173,9 @@ test(
       await scrollTo(page, 300);
       const down = await settled(page);
       assert.deepEqual(
-        { hidden: down.hidden, inert: down.inert, aria: down.ariaHidden, opacity: down.opacity },
-        { hidden: false, inert: false, aria: null, opacity: "1" },
-        "past the opening the bar is drawn"
+        { hidden: down.hidden, inert: down.inert, aria: down.ariaHidden, opacity: down.opacity, away: down.away, onScreen: down.onScreen },
+        { hidden: false, inert: false, aria: null, opacity: "1", away: false, onScreen: true },
+        "past the opening the bar comes in and is on screen"
       );
       assert.deepEqual(down.hostInert, [true, true], "one set of controls: the host's are inert");
       assert.deepEqual(down.hostAriaHidden, ["true", "true"]);
@@ -468,8 +472,9 @@ test(
       assert.deepEqual(await t(), { prop: "opacity", dur: "0.16s", transform: "none" });
       await scrollTo(page, 300);
       await settled(page);
-      // On down: away, by its opacity, not by moving.
-      await scrollTo(page, 500);
+      // Further down, by more than half a screen: away, by its opacity, not
+      // by moving.
+      await scrollTo(page, 800);
       const away = await settled(page);
       assert.equal(away.opacity, "0");
       assert.equal((await t()).transform, "none");
@@ -499,6 +504,12 @@ test(
       await page.evaluate(`(() => { const l = document.querySelector(".${P}-log"); const d = document.createElement("div"); d.id = "spacer"; d.style.cssText = "flex:none;height:1600px"; l.prepend(d); })()`);
       await scrollTo(page, 0);
       await settled(page);
+      // The first scroll since the bar came back from over the opening is
+      // its hand-over (it comes in and stays); this one is it.
+      await scrollTo(page, 20);
+      await settled(page);
+      await scrollTo(page, 0);
+      await settled(page);
       await scrollTo(page, 400);
       await settled(page);
       assert.equal(await away(), true, "going down, it leaves");
@@ -523,6 +534,48 @@ test(
     }, BROWSER);
   }
 );
+
+for (const bar of ["host", "clear"]) {
+  test(
+    `in a browser, "${bar}": the scroll that leaves the opening brings the bar in, and it stays until the visitor goes on down`,
+    { skip: SKIP_WITHOUT_CHROME },
+    async () => {
+      await withBrowser(async (page) => {
+        await page.open([390, 800], { mobile: true });
+        await mount(page, { bar });
+        await settled(page);
+        // One scroll from the top to well past the opening's edge: the hand-over.
+        await scrollTo(page, 300);
+        let s = await settled(page);
+        assert.deepEqual({ away: s.away, onScreen: s.onScreen }, { away: false, onScreen: true }, "the bar comes in");
+        const box = await page.evaluate<number[]>(`(() => { const r = document.querySelector(".${P}-page-top").getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; })()`);
+        assert.equal(box[0], 0, `its box is at the top of the screen (${box})`);
+        assert.equal(s.req?.shown, true, "with the request");
+        // A hand-over and its fling in one go: no leaving during its entrance.
+        await scrollTo(page, 0);
+        await settled(page);
+        await scrollTo(page, 120);
+        await scrollTo(page, 260);
+        assert.equal((await read(page)).away, false, "not while it is coming in");
+        await new Promise((r) => setTimeout(r, 400));
+        // Going on down a little: it stays.
+        await scrollTo(page, 360);
+        s = await settled(page);
+        assert.equal(s.away, false, "a little further down it stays");
+        // Going on down by more than half a screen: now it may leave.
+        await scrollTo(page, 760);
+        s = await settled(page);
+        assert.equal(s.away, true, "a reader going on down gets the room");
+        // Up: it returns; and then a short way down again is the usual rule.
+        await scrollTo(page, 700);
+        s = await settled(page);
+        assert.equal(s.away, false, "coming up it returns");
+        await scrollTo(page, 740);
+        assert.equal((await settled(page)).away, true, "after that it follows the log as it always did");
+      }, BROWSER);
+    }
+  );
+}
 
 test("the README names the host bar, its controls and the bar's padding properties", () => {
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");

@@ -582,6 +582,9 @@ export function followLogEnd(log: HTMLElement): () => void {
 
 /** How far the log moves one way before the bar answers: a thumb's tremor is not a direction. */
 const BAR_TURN_PX = 10;
+/** ms the bar takes to come in (its 240ms slide, its 200ms fade), with a
+ *  little to spare: it never leaves while it is still arriving. */
+const BAR_ENTER_MS = 260;
 /**
  * THE BAR LEAVES WHEN THE LOG GOES DOWN AND RETURNS WHEN IT COMES UP (3.13.0;
  * the owner, 2026-12-09: the conversation and a form that opens need the
@@ -593,14 +596,46 @@ const BAR_TURN_PX = 10;
  */
 export function followBarWithLog(log: HTMLElement, bar: HTMLElement): () => void {
   const away = `${PREFIX}-page-top-away`;
+  const givenWay = (): boolean =>
+    bar.classList.contains(`${PREFIX}-page-top-hidden`) || bar.classList.contains(`${PREFIX}-page-top-clear`);
   let last = log.scrollTop;
   let run = 0;
+  let was = givenWay();
+  /** When the bar last came in from over a host's opening, and how far the
+   *  log must still go down before it may leave (see `read`). */
+  let cameAt = -Infinity;
+  let stay = 0;
   const show = (): void => bar.classList.remove(away);
   const read = (): void => {
     const now = log.scrollTop;
     const step = now - last;
     last = now;
     if (step === 0) return;
+    // THE BAR COMES IN WHEN THE OPENING IS LEFT (3.24.0; the owner,
+    // 2026-12-11: after scrolling, the slim bar appears). While the bar is
+    // given way or clear over a host's opening it is never away. On the
+    // scroll that hands it over it comes in and stays: the same scroll
+    // going on, or a phone's fling after it, must not take it straight out
+    // again, or the visitor is left with no language, theme or request at
+    // all. It may leave only once its own entrance is over and the visitor
+    // has gone on down by half a screen from where it finished coming in;
+    // after that it follows the log as it always did.
+    if (givenWay()) {
+      was = true;
+      run = 0;
+      return show();
+    }
+    if (was) {
+      was = false;
+      cameAt = performance.now();
+      stay = Math.max(BAR_TURN_PX, log.clientHeight / 2);
+      run = 0;
+      return show();
+    }
+    if (performance.now() - cameAt < BAR_ENTER_MS) {
+      run = 0;
+      return show();
+    }
     // A turn starts the count again.
     run = Math.sign(step) === Math.sign(run) ? run + step : step;
     if (now <= bar.offsetHeight) return show();
@@ -609,10 +644,14 @@ export function followBarWithLog(log: HTMLElement, bar: HTMLElement): () => void
     // on the way down would be out of reach. It comes back there instead.
     const range = log.scrollHeight - log.clientHeight;
     if (range - now <= 1 && range <= bar.offsetHeight * 2) return show();
-    if (run <= -BAR_TURN_PX) return show();
-    if (run < BAR_TURN_PX) return;
+    if (run <= -BAR_TURN_PX) {
+      stay = 0;
+      return show();
+    }
+    if (run < Math.max(BAR_TURN_PX, stay)) return;
     if (bar.contains(document.activeElement)) return;
     if (bar.querySelector('[aria-expanded="true"]')) return;
+    stay = 0;
     bar.classList.add(away);
   };
   log.addEventListener("scroll", read, { passive: true });
