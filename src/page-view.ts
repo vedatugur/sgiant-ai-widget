@@ -1077,6 +1077,12 @@ function build(
     // by a word of the window's: the first filled, a second beside it. With
     // more than two forms the first leads and the next two are chips where
     // they always were. Its name is the form's name, as seen.
+    // WHERE THE BUTTON'S FORM OPENS (3.22.0): right under the row, so the
+    // visitor sees it where they pressed. Its box goes with the opening
+    // view while nothing is asked; with the first question, when that view
+    // is put away, the box moves into the conversation just after it, so a
+    // form half filled, or its thanks, is not lost.
+    const formSlot = node("div", "page-form-slot");
     const lead = node("div", "page-lead");
     const leading = page.forms.length > 2 ? page.forms.slice(0, 1) : page.forms.slice(0, 2);
     leading.forEach((f, chipIndex) => {
@@ -1150,7 +1156,8 @@ function build(
       const anchor =
         greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
       anchor.after(after);
-      after.replaceChildren(...(lead.childElementCount ? [lead] : []), suggestionsEl);
+      formSlot.replaceChildren();
+      after.replaceChildren(...(lead.childElementCount ? [lead] : []), formSlot, suggestionsEl);
       suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
@@ -1547,6 +1554,12 @@ function build(
       submitExtras: () => hostExtras(o.submitExtras, SUBMIT_KEYS),
       turnExtras: () => hostExtras(o.turnExtras, TURN_KEYS),
       onVisitorMessage: () => emit({ type: "chat_message", index: ++messages }),
+      placeForm(el) {
+        if (!controls || controls.hasUserMessage() || formSlot.parentNode !== after) return false;
+        if (after.parentNode !== controls.log) return false;
+        formSlot.append(el);
+        return true;
+      },
       alreadySentText: pack.booking.alreadySent,
       // A sent form from a kept conversation (3.6.3): its thanks and, for a
       // booking request, what was asked, read field by field.
@@ -1746,7 +1759,10 @@ function build(
           if (blank) seeStrip();
           // Asked: the questions go above the box. A new conversation puts
           // them back under the greeting itself (`onLogReset`).
-          else dockChips();
+          else {
+            dockChips();
+            if (formSlot.parentNode === after && formSlot.childElementCount) after.after(formSlot);
+          }
         };
         const watch = new MutationObserver(syncBlank);
         watch.observe(c.panel, { attributes: true, attributeFilter: ["class"] });

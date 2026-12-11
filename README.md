@@ -666,6 +666,11 @@ const page = createSitePage({
   two are chips where they were. A press is `suggestion_click` (`chipKind`
   `request`). A server page that draws the opening view draws it in this
   order too.
+- **Where the button's form opens** (3.22.0): under the request buttons, in
+  the opening view, not at the conversation's end (on a page with sections
+  that was thousands of pixels below the button). With the first question the
+  opening view is put away and the form, or its thanks, moves into the
+  conversation just before that question.
 - **A request without the assistant** (3.20.0): a request button in the
   opening view, and an item's "leave a request", open the form at once,
   under the opening view (still there to scroll back to), with no model

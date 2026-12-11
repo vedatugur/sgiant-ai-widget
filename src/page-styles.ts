@@ -257,6 +257,8 @@ ${pg} .${P}-page-chip svg{width:18px;height:18px;flex:0 0 auto}
    the first filled with the accent, a second outlined beside it. A long
    name ends in an ellipsis rather than taking a second row. */
 ${pg} .${P}-page-lead{display:flex;flex-wrap:nowrap;gap:8px;min-width:0}
+${pg} .${P}-page-form-slot{display:flex;flex-direction:column;gap:12px;min-width:0}
+${pg} .${P}-page-form-slot:empty{display:none}
 ${pg} .${P}-page-lead .${P}-page-chip{flex:0 1 auto;min-width:0;font-weight:600}
 ${pg} .${P}-page-lead .${P}-page-chip-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main{background:var(--pg-accent);border-color:var(--pg-accent);color:var(--pg-on-accent);box-shadow:none}

@@ -5636,7 +5636,10 @@ export function createAiChatWidget(
       else node.prepend(line);
     }
     openSiteForms.set(def.id, node);
-    log.appendChild(node);
+    // A form the page's own button opened is drawn under that button
+    // (3.22.0): on a page with sections it used to open after all of them,
+    // some 5300px below the button on a live hotel's page.
+    if (!(pageOpened && page?.placeForm?.(node))) log.appendChild(node);
     showFromItsStart(node);
     if (page) {
       page.onForm({ kind: "open", def, refilled: false, ...aboutId, ...placed });
@@ -5662,7 +5665,8 @@ export function createAiChatWidget(
   function drawKeptSent(sent: SentRecord): void {
     if (!page?.drawSent) return;
     const node = page.drawSent(sent);
-    if (node) log.appendChild(node);
+    // Kept from a page with no conversation: where its form was (3.22.0).
+    if (node && !(!history.some((m) => m.role === "user") && page.placeForm?.(node))) log.appendChild(node);
   }
   /** The forms drawn and not sent, by form id (a page's card fills them). */
   const openSiteForms = new Map<string, HTMLElement>();

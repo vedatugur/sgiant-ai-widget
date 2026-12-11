@@ -144,7 +144,11 @@ test(
         return {
           hero: !!log.querySelector(".${P}-page-hero"),
           lead: !!after && after.contains(document.querySelector(".${P}-page-lead")),
-          formAfter: !!after && !!(after.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING),
+          // Under the button that opened it (3.22.0), before the questions.
+          formAfter:
+            !!after && after.contains(form) &&
+            !!(document.querySelector(".${P}-page-lead").compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+            !!(form.compareDocumentPosition(after.querySelector(".${P}-suggestions")) & Node.DOCUMENT_POSITION_FOLLOWING),
           scrollsBack: log.scrollTop === 0 && log.scrollHeight > log.clientHeight,
         };
       })()`);
@@ -288,6 +292,40 @@ test(
         return { value: s.value, options: [...s.options].map((o) => o.textContent) };
       })()`);
       assert.deepEqual(room, { value: "Fark etmez", options: ["Standart oda", "Tatil evi", "Fark etmez"] });
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: a form opened under its button stays, with what was typed, when a question is asked",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      await page.open([375, 812], { mobile: true });
+      await mount(page);
+      await page.evaluate(`document.querySelector(".${P}-page-chip-main").click()`);
+      assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "the form is drawn");
+      await page.evaluate(`(() => { const e = document.querySelector(".${P}-site-form input[id$='-first-name']");
+        e.value = "Deniz"; e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+      // A question: the opening view is put away; the form is not.
+      await page.evaluate(`(() => { const t = document.querySelector(".${P}-input");
+        t.value = "Merhaba";
+        t.closest("form").requestSubmit(); })()`);
+      assert.ok(await until(page, `document.querySelectorAll(".${P}-msg.${P}-user").length === 1`), "the question is said");
+      assert.ok(
+        await until(page, `getComputedStyle(document.querySelector(".${P}-page-after")).display === "none"`),
+        "the opening view is put away"
+      );
+      const kept = await page.evaluate<{ shown: boolean; typed: string; before: boolean }>(`(() => {
+        const f = document.querySelector(".${P}-site-form");
+        const user = document.querySelector(".${P}-msg.${P}-user");
+        return {
+          shown: !!f && f.getClientRects().length > 0,
+          typed: f ? f.querySelector("input[id$='-first-name']").value : "",
+          before: !!f && !!(f.compareDocumentPosition(user) & Node.DOCUMENT_POSITION_FOLLOWING),
+        };
+      })()`);
+      assert.deepEqual(kept, { shown: true, typed: "Deniz", before: true });
     }, BROWSER);
   }
 );
