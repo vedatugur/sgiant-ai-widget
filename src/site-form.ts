@@ -47,7 +47,23 @@ export type SiteFormFieldType =
   | "multi"
   | "checkbox"
   /** 3.11.0: files the visitor attaches (./site-form-files). */
-  | "file";
+  | "file"
+  /** 3.25.0: a note to read, no answer: `label` its small title, `help`
+   *  its body. Never sent. */
+  | "info";
+
+/** 3.25.0: when a field is shown. `field` names an earlier select, radio or
+ *  multi field; `anyOf` are 0-based indexes of its options (the options
+ *  arrive translated, so never their text). */
+export interface SiteFormCondition {
+  field: string;
+  anyOf: number[];
+}
+
+/** The fields whose chosen options a condition may read. */
+const CHOICE_TYPES: readonly string[] = ["select", "radio", "multi"];
+/** The most steps a form may have. */
+const MAX_STEP = 8;
 
 export interface SiteFormField {
   id: string;
@@ -78,6 +94,16 @@ export interface SiteFormField {
   maxFiles?: number;
   /** A file field's most megabytes per file (1-10, 10 when absent). */
   maxSizeMb?: number;
+  /** 3.25.0, A STEPPED FORM: the step this field is asked on (1-8). A field
+   *  with none is on the step of the field before it; a form with none
+   *  anywhere is one page, as before. */
+  step?: number;
+  /** 3.25.0: shown only when every condition holds (see SiteFormCondition);
+   *  a field whose condition reads a hidden field is hidden. */
+  showWhen?: SiteFormCondition[];
+  /** 3.25.0: one line under each option (select, radio, multi), already
+   *  translated; "" for none. With them, radio and multi are cards. */
+  optionHints?: string[];
 }
 
 export interface SiteFormDef {
@@ -151,6 +177,7 @@ const TYPES: readonly string[] = [
   "multi",
   "checkbox",
   "file",
+  "info",
 ];
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -198,7 +225,8 @@ export function readSiteForms(body: unknown): SiteForms | null {
         id: x.id,
         type: x.type as SiteFormFieldType,
         label: x.label,
-        required: x.required === true,
+        // A note asks for nothing.
+        required: x.type !== "info" && x.required === true,
       };
       if (typeof x.help === "string" && x.help) field.help = x.help;
       if (Array.isArray(x.options))
@@ -225,6 +253,31 @@ export function readSiteForms(body: unknown): SiteForms | null {
         x.optionRefs.every((o) => typeof o === "string")
       )
         field.optionRefs = x.optionRefs as string[];
+      // 3.25.0: the step, the conditions, the options' hints, each taken
+      // only when it fits; what does not is left out (one page, shown).
+      if (typeof x.step === "number" && Number.isInteger(x.step) && x.step >= 1 && x.step <= MAX_STEP)
+        field.step = x.step;
+      if (Array.isArray(x.showWhen)) {
+        const when: SiteFormCondition[] = [];
+        for (const c of x.showWhen)
+          if (
+            isObj(c) &&
+            typeof c.field === "string" &&
+            Array.isArray(c.anyOf) &&
+            c.anyOf.every((i) => typeof i === "number" && Number.isInteger(i) && i >= 0)
+          )
+            when.push({ field: c.field, anyOf: c.anyOf as number[] });
+        if (when.length) field.showWhen = when;
+      }
+      if (
+        CHOICE_TYPES.includes(field.type) &&
+        field.options &&
+        Array.isArray(x.optionHints) &&
+        x.optionHints.length === field.options.length &&
+        x.optionHints.every((o) => typeof o === "string") &&
+        x.optionHints.some((o) => (o as string).trim())
+      )
+        field.optionHints = (x.optionHints as string[]).map((o) => o.trim());
       if (field.type === "file") {
         if (Array.isArray(x.accept)) {
           const kinds = x.accept.filter((k): k is string => (FILE_KINDS as readonly unknown[]).includes(k));
@@ -297,8 +350,10 @@ export function prefillFor(
 ): SiteFormValue | undefined {
   if (raw === undefined || raw === null) return undefined;
   switch (field.type) {
-    // Never prefilled: a file is the visitor's to choose.
+    // Never prefilled: a file is the visitor's to choose; a note asks
+    // for nothing.
     case "file":
+    case "info":
       return undefined;
     case "dateRange":
       return isObj(raw) &&
@@ -348,6 +403,48 @@ function shownOption(field: SiteFormField, raw: unknown): string | undefined {
 export function storedOption(field: SiteFormField, shown: string): string {
   const at = (field.options ?? []).indexOf(shown);
   return at >= 0 && field.optionValues ? (field.optionValues[at] ?? shown) : shown;
+}
+
+/**
+ * 3.25.0: each field's step, or null for a form with no step anywhere (one
+ * page, as before). A field with none is on the step of the field before
+ * it, the first on step 1; a step lower than the one before it is read as
+ * that one (the steps never go back down the list).
+ */
+export function stepsOf(fields: readonly SiteFormField[]): number[] | null {
+  if (!fields.some((f) => f.step !== undefined)) return null;
+  const out: number[] = [];
+  let at = 1;
+  for (const f of fields) {
+    if (f.step !== undefined && f.step > at) at = f.step;
+    out.push(at);
+  }
+  return out;
+}
+
+/**
+ * 3.25.0: the ids of the fields shown now. A field is shown when every one
+ * of its conditions holds: the field it names comes before it, is a select,
+ * radio or multi, is itself shown, and has a chosen option among `anyOf`
+ * (by index). Anything else (a field the form does not have, a later one,
+ * a hidden one) hides it.
+ */
+export function shownFieldIds(
+  fields: readonly SiteFormField[],
+  chosen: (f: SiteFormField) => number[]
+): Set<string> {
+  const shown = new Set<string>();
+  const before = new Map<string, SiteFormField>();
+  for (const f of fields) {
+    const ok = (f.showWhen ?? []).every((c) => {
+      const p = before.get(c.field);
+      if (!p || !shown.has(p.id) || !CHOICE_TYPES.includes(p.type)) return false;
+      return chosen(p).some((i) => c.anyOf.includes(i));
+    });
+    if (ok) shown.add(f.id);
+    if (!before.has(f.id)) before.set(f.id, f);
+  }
+  return shown;
 }
 
 /** Why one answer is held back, in the window's own words (40–43). */
@@ -440,6 +537,12 @@ export interface SiteFormWords {
   fix?: (n: number) => string;
   /** 3.14.0: the sent card's heading ("Talebiniz gönderildi"). */
   sentTitle?: string;
+  /** 3.25.0, a stepped form: the button that goes on ("Devam"). */
+  next?: string;
+  /** 3.25.0: the quiet button that goes back ("Geri"). */
+  back?: string;
+  /** 3.25.0: where the visitor is ("Adım 2 / 5"). */
+  step?: (n: number, total: number) => string;
 }
 
 /** The form's feel words when a caller gave none (English). */
@@ -447,6 +550,9 @@ const FEEL_WORDS_EN = {
   progress: (done: number, total: number) => `Required fields done: ${done} / ${total}`,
   fix: (n: number) => (n === 1 ? "Fix one field." : `Fix ${n} fields.`),
   sentTitle: "Your request was sent",
+  next: "Continue",
+  back: "Back",
+  step: (n: number, total: number) => `Step ${n} of ${total}`,
 };
 
 /** A file field's words when a caller gave none (English). */
@@ -550,6 +656,8 @@ interface Control {
   discard?: () => void;
   /** Drawn by the page (a booking request's dates, guests, room). */
   custom?: boolean;
+  /** 3.25.0: the indexes of the options chosen (select, radio, multi). */
+  chosen?: () => number[];
 }
 
 /**
@@ -692,7 +800,14 @@ export function buildSiteForm(input: {
     progress: w.progress ?? FEEL_WORDS_EN.progress,
     fix: w.fix ?? FEEL_WORDS_EN.fix,
     sentTitle: w.sentTitle ?? FEEL_WORDS_EN.sentTitle,
+    next: w.next ?? FEEL_WORDS_EN.next,
+    back: w.back ?? FEEL_WORDS_EN.back,
+    step: w.step ?? FEEL_WORDS_EN.step,
   };
+  // 3.25.0, A STEPPED FORM: only when its fields name more than one step;
+  // a form with no step (or one) is drawn exactly as before.
+  const stepOf = stepsOf(def.fields);
+  const stepped = !!stepOf && new Set(stepOf).size > 1;
   const n = ++seq;
   // Kept out of a host's session recordings (3.8.0).
   const wrap = maskForRecording(el("div", `${PREFIX}-lead ${PREFIX}-site-form`));
@@ -714,6 +829,34 @@ export function buildSiteForm(input: {
   const form = el("form", `${PREFIX}-lead-form`) as HTMLFormElement;
   form.noValidate = true;
   wrap.appendChild(form);
+  if (stepped) wrap.classList.add(`${PREFIX}-sf-stepped`);
+  /** What a field is drawn as: its box, its control (none for a note),
+   *  its step. */
+  interface Item {
+    field: SiteFormField;
+    node: HTMLElement;
+    ctl: Control | null;
+    step: number;
+  }
+  const items: Item[] = [];
+  /** Each step's group, in order (a stepped form only). */
+  const stepNodes = new Map<number, HTMLElement>();
+  /** Where field `at` is drawn: its step's group, or the form. */
+  const holder = (at: number): HTMLElement => {
+    if (!stepped) return form;
+    const k = stepOf![at]!;
+    let g = stepNodes.get(k);
+    if (!g) {
+      g = el("div", `${PREFIX}-sf-step`);
+      g.setAttribute("role", "group");
+      g.hidden = true;
+      form.appendChild(g);
+      stepNodes.set(k, g);
+    }
+    return g;
+  };
+  /** The fields a suggestion from the chat filled. */
+  const prefilledIds = new Set<string>();
   // What a screen reader is told: once, assertively, when a send is held;
   // politely, how many required fields are done.
   const alertLine = el("div", `${PREFIX}-sf-live`);
@@ -734,6 +877,11 @@ export function buildSiteForm(input: {
 
   const controls: Control[] = [];
   let anyPrefilled = false;
+  /** 3.25.0: the boxes their conditions hide now. */
+  const ruledOut = new Set<HTMLElement>();
+  // One send at a time: Enter, a second click or a script's requestSubmit
+  // while one is on its way sends nothing more.
+  let sending = false;
 
   const okMark = (): HTMLElement => {
     const m = el("span", `${PREFIX}-sf-ok`);
@@ -757,6 +905,24 @@ export function buildSiteForm(input: {
 
   for (const [at, f] of def.fields.entries()) {
     const id = `${PREFIX}-sf${n}-${f.id}`;
+    // A NOTE (3.25.0): its small title and its body, in a quiet panel; no
+    // control, so nothing of it is judged, counted or sent.
+    if (f.type === "info") {
+      const box = el("div", `${PREFIX}-site-form-field ${PREFIX}-sf-info ${PREFIX}-sf-in`);
+      box.style.setProperty("--sf-i", String(Math.min(at, ENTER_LAST - 1)));
+      const t = el("div", `${PREFIX}-sf-info-t`);
+      t.id = `${id}-label`;
+      t.textContent = f.label;
+      box.appendChild(t);
+      if (f.help) {
+        const b = el("div", `${PREFIX}-sf-info-b`);
+        b.textContent = f.help;
+        box.appendChild(b);
+      }
+      holder(at).appendChild(box);
+      items.push({ field: f, node: box, ctl: null, step: stepOf?.[at] ?? 1 });
+      continue;
+    }
     const box = el("div", `${PREFIX}-site-form-field ${PREFIX}-sf-in`);
     box.style.setProperty("--sf-i", String(Math.min(at, ENTER_LAST - 1)));
     // Not an alert (3.14.0): the held send's one sentence is; this line is
@@ -765,8 +931,12 @@ export function buildSiteForm(input: {
     err.id = `${id}-err`;
     err.hidden = true;
     const pre = prefillFor(f, input_prefill(input.prefill, f.id));
-    if (pre !== undefined) anyPrefilled = true;
+    if (pre !== undefined) {
+      anyPrefilled = true;
+      prefilledIds.add(f.id);
+    }
     let read: () => SiteFormValue | undefined;
+    let chosen: (() => number[]) | undefined;
     let fileCtl: ReturnType<typeof drawFileField> | null = null;
     const custom = f.type === "file" ? null : extras?.drawField?.(f, pre, {
       id,
@@ -805,26 +975,40 @@ export function buildSiteForm(input: {
       const cap = caption(f);
       cap.id = `${id}-label`;
       box.appendChild(cap);
-      const group = el("div", `${PREFIX}-field-group`);
+      // 3.25.0: options with hints are CARDS, a bold label and a line under
+      // it; each still a real radio or checkbox, its mark kept.
+      const hints = f.optionHints;
+      const group = el("div", `${PREFIX}-field-group${hints ? ` ${PREFIX}-sf-cards` : ""}`);
       group.setAttribute("role", f.type === "radio" ? "radiogroup" : "group");
       group.setAttribute("aria-labelledby", cap.id);
-      const chosen = new Set(
+      const picked = new Set(
         Array.isArray(pre) ? pre : typeof pre === "string" ? [pre] : []
       );
       for (const [k, o] of f.options.entries()) {
-        const row = el("label", `${PREFIX}-field-check`);
+        const row = el("label", `${PREFIX}-field-check${hints ? ` ${PREFIX}-sf-card` : ""}`);
         const c = mkInput(f.type === "radio" ? "radio" : "checkbox", `${id}-${k}`);
         c.className = `${PREFIX}-check`;
         c.name = id;
         c.value = o;
-        c.checked = chosen.has(o);
+        c.checked = picked.has(o);
         row.appendChild(c);
         const cap = el("span", `${PREFIX}-field-check-label`);
-        cap.textContent = o;
+        if (hints) {
+          const t = el("span", `${PREFIX}-sf-card-t`);
+          t.textContent = o;
+          cap.appendChild(t);
+          if (hints[k]) {
+            const h = el("span", `${PREFIX}-sf-card-h`);
+            h.textContent = hints[k]!;
+            cap.appendChild(h);
+          }
+        } else cap.textContent = o;
         row.appendChild(cap);
         group.appendChild(row);
       }
       box.appendChild(group);
+      chosen = () =>
+        [...group.querySelectorAll<HTMLInputElement>("input")].flatMap((x, k) => (x.checked ? [k] : []));
       read = () => {
         const on = [
           ...group.querySelectorAll<HTMLInputElement>("input:checked"),
@@ -868,6 +1052,7 @@ export function buildSiteForm(input: {
           opt.textContent = o;
           s.appendChild(opt);
         }
+        chosen = () => (s.selectedIndex > 0 ? [s.selectedIndex - 1] : []);
         c = s;
       } else {
         const t =
@@ -919,13 +1104,14 @@ export function buildSiteForm(input: {
       }
     }
     box.appendChild(err);
-    form.appendChild(box);
+    holder(at).appendChild(box);
     custom?.mount?.(box);
     controls.push({
       field: f,
       node: box,
       err,
       read,
+      ...(chosen ? { chosen } : {}),
       ...(custom ? { custom: true } : {}),
       ...(custom?.check ? { check: custom.check } : {}),
       ...(custom?.set ? { set: custom.set } : {}),
@@ -941,6 +1127,7 @@ export function buildSiteForm(input: {
           }
         : {}),
     });
+    items.push({ field: f, node: box, ctl: controls[controls.length - 1]!, step: stepOf?.[at] ?? 1 });
   }
   prefillers.set(wrap, (prefill) => {
     for (const c of controls)
@@ -948,6 +1135,7 @@ export function buildSiteForm(input: {
         c.set(prefill[c.field.id]);
     // What the card put in may be right, or may now be wrong.
     for (const c of controls) recheck(c);
+    refresh();
     settle();
   });
 
@@ -1048,6 +1236,14 @@ export function buildSiteForm(input: {
   const later = el("button", `${PREFIX}-site-form-later`) as HTMLButtonElement;
   later.type = "button";
   later.textContent = w.notNow;
+  // A stepped form's way back (3.25.0): a quiet button before the others.
+  const back = stepped ? (el("button", `${PREFIX}-sf-back`) as HTMLButtonElement) : null;
+  if (back) {
+    back.type = "button";
+    back.textContent = feel.back;
+    back.hidden = true;
+    row.appendChild(back);
+  }
   row.appendChild(submit);
   row.appendChild(later);
   form.appendChild(row);
@@ -1096,6 +1292,7 @@ export function buildSiteForm(input: {
   const answersNow = (): Record<string, SiteFormValue> => {
     const out: Record<string, SiteFormValue> = {};
     for (const c of controls) {
+      if (ruledOut.has(c.node)) continue;
       const v = c.read();
       if (v !== undefined) out[c.field.id] = v;
     }
@@ -1110,6 +1307,12 @@ export function buildSiteForm(input: {
     const own = c.check?.(v) ?? null;
     const p = own ? { text: own } : checkValue(c.field, v);
     return p ?? contactRuleProblems(def, answers)[c.field.id] ?? null;
+  };
+  /** One field by its own rules alone (not the contact rule's). */
+  const judgeOwn = (c: Control): SiteFormProblem | { text: string } | null => {
+    const v = c.read();
+    const own = c.check?.(v) ?? null;
+    return own ? { text: own } : checkValue(c.field, v);
   };
   /** Something in it: a box with words, a choice made, both dates. */
   const filled = (c: Control): boolean => {
@@ -1155,7 +1358,7 @@ export function buildSiteForm(input: {
    *  contact rule's pair as one. */
   const progressItems = (): Array<() => boolean> => {
     const items: Array<() => boolean> = [];
-    const ruled = controls.filter((c) => coveredByContactRule(def, c.field));
+    const ruled = controls.filter((c) => coveredByContactRule(def, c.field) && shown(c));
     for (const c of controls)
       if (c.field.required && shown(c) && !ruled.includes(c)) items.push(() => right(c));
     if (ruled.length) items.push(() => ruled.some((c) => right(c)));
@@ -1164,12 +1367,20 @@ export function buildSiteForm(input: {
   let lastDone = -1;
   /** The count and its line, now (for the eye). */
   const recount = (): { done: number; total: number } => {
-    const items = progressItems();
-    const done = items.filter((x) => x()).length;
-    const total = items.length;
-    progress.hidden = total === 0;
-    progressText.textContent = total ? feel.progress(done, total) : "";
-    progressFill.style.transform = `scaleX(${total ? done / total : 0})`;
+    const counted = progressItems();
+    const done = counted.filter((x) => x()).length;
+    const total = counted.length;
+    if (stepped) {
+      // A stepped form shows where the visitor is instead (3.25.0).
+      const { k, of } = whereNow();
+      progress.hidden = false;
+      progressText.textContent = feel.step(k, of);
+      progressFill.style.transform = `scaleX(${of ? k / of : 0})`;
+    } else {
+      progress.hidden = total === 0;
+      progressText.textContent = total ? feel.progress(done, total) : "";
+      progressFill.style.transform = `scaleX(${total ? done / total : 0})`;
+    }
     // The summary follows the fixes: fewer to fix, then gone.
     if (!summary.hidden) {
       const left = controls.filter((c) => !c.err.hidden).length + (consentErr.hidden ? 0 : 1);
@@ -1184,6 +1395,8 @@ export function buildSiteForm(input: {
   /** The count, said politely, only when it moved. */
   const announce = () => {
     const { done, total } = recount();
+    // A stepped form says its step instead, when it moves (`go`).
+    if (stepped) return;
     if (!total || done === lastDone) return;
     const first = lastDone < 0;
     lastDone = done;
@@ -1199,6 +1412,141 @@ export function buildSiteForm(input: {
     announce();
   };
 
+  // ── 3.25.0: what is shown, and the steps ────────────────────────────
+  /** The options chosen in a field, by index. */
+  const chosenOf = (f: SiteFormField): number[] => {
+    const c = controls.find((x) => x.field === f);
+    if (!c) return [];
+    if (c.chosen) return c.chosen();
+    // A field a page drew its own way: its answer, back to its index.
+    const v = c.read();
+    const list = Array.isArray(v) ? v : typeof v === "string" ? [v] : [];
+    const names = f.optionValues ?? f.options ?? [];
+    return list.map((x) => names.indexOf(x)).filter((i) => i >= 0);
+  };
+  const anyRules = def.fields.some((f) => f.showWhen);
+  /** Show and hide by the conditions. A hidden field keeps what was in
+   *  it, says nothing and is not sent; shown again, it is as it was. */
+  const applyRules = () => {
+    if (!anyRules) return;
+    const on = shownFieldIds(def.fields, chosenOf);
+    for (const it of items) {
+      const want = on.has(it.field.id);
+      if (!want && !ruledOut.has(it.node)) {
+        ruledOut.add(it.node);
+        it.node.hidden = true;
+        if (it.ctl) {
+          if (!it.ctl.err.hidden) say(it.ctl, null);
+          mark(it.ctl, false);
+        }
+      } else if (want && ruledOut.has(it.node)) {
+        ruledOut.delete(it.node);
+        it.node.hidden = false;
+        if (it.ctl && right(it.ctl)) mark(it.ctl, true);
+      }
+    }
+  };
+  const steps = [...stepNodes.entries()].map(([k, node]) => ({
+    k,
+    node,
+    items: items.filter((i) => i.step === k),
+  }));
+  type Step = (typeof steps)[number];
+  /** The step on screen, by its place in `steps`. */
+  let at = 0;
+  /** A step with a field shown: one the visitor walks through. */
+  const open = (s: Step) => s.items.some((i) => !i.node.hidden);
+  const nextOpen = (from: number, dir: 1 | -1): number => {
+    for (let i = from + dir; i >= 0 && i < steps.length; i += dir) if (open(steps[i]!)) return i;
+    return -1;
+  };
+  /** Where the visitor is: the step's number among the open ones. */
+  const whereNow = (): { k: number; of: number } => {
+    const shownSteps = steps.filter(open);
+    return { k: shownSteps.indexOf(steps[at]!) + 1, of: shownSteps.length };
+  };
+  const onLast = () => !stepped || nextOpen(at, 1) < 0;
+  /** A step's question: its first shown field's caption (or note title). */
+  const headOf = (s: Step): HTMLElement | null => {
+    const it = s.items.find((i) => !i.node.hidden);
+    if (!it) return null;
+    const h =
+      it.node.querySelector<HTMLElement>(
+        `.${PREFIX}-sf-info-t,.${PREFIX}-site-form-label,.${PREFIX}-field-check-label`
+      ) ?? it.node;
+    if (!h.id) h.id = `${PREFIX}-sf${n}-${it.field.id}-q`;
+    return h;
+  };
+  /** Draw the step on screen and what goes with it. */
+  const layout = () => {
+    if (!stepped) return;
+    if (!open(steps[at]!)) {
+      const on = nextOpen(at, 1);
+      const before = nextOpen(at, -1);
+      at = on >= 0 ? on : before >= 0 ? before : at;
+    }
+    for (const [i, s] of steps.entries()) {
+      s.node.hidden = i !== at;
+      // Each step a group named by its question.
+      const h = headOf(s);
+      for (const q of s.node.querySelectorAll<HTMLElement>(`.${PREFIX}-sf-q`)) if (q !== h) q.classList.remove(`${PREFIX}-sf-q`);
+      if (h) {
+        h.classList.add(`${PREFIX}-sf-q`);
+        s.node.setAttribute("aria-labelledby", h.id);
+      }
+    }
+    // The consent and the send are the last step's.
+    const last = onLast();
+    consentRow.hidden = !last;
+    if (!last) {
+      sayConsent(false);
+      failed.hidden = true;
+      if (again) again.hidden = true;
+    }
+    if (back) back.hidden = nextOpen(at, -1) < 0;
+    if (!sending) label(last ? w.send : feel.next);
+    recount();
+  };
+  /** Go to step `to`: it fades in from the way it comes, its place is said
+   *  politely, and its question takes the focus (or, `focusHead` false,
+   *  the caller focuses a field in it). */
+  const go = (to: number, dir: 1 | -1, focusHead = true) => {
+    if (!stepped || to < 0) return;
+    const moved = to !== at;
+    at = to;
+    layout();
+    if (!moved) return;
+    const s = steps[at]!;
+    s.node.setAttribute("data-aiw-dir", dir > 0 ? "next" : "back");
+    enterOnce(s.node, 240);
+    const { k, of } = whereNow();
+    tell(politeLine, feel.step(k, of));
+    if (!focusHead) return;
+    const h = headOf(s);
+    if (h) {
+      // Focusable only while it has the focus.
+      h.tabIndex = -1;
+      h.addEventListener("blur", () => h.removeAttribute("tabindex"), { once: true });
+      h.focus({ preventScroll: true });
+    }
+    reveal(h ?? s.node);
+  };
+  back?.addEventListener("click", () => {
+    if (sending) return;
+    // Nothing is judged going back; what was said stays with its field.
+    summary.hidden = true;
+    tell(alertLine, "");
+    go(nextOpen(at, -1), -1);
+  });
+  /** After a choice: the conditions again, and the steps with them. */
+  const refresh = () => {
+    applyRules();
+    layout();
+    recount();
+  };
+
+  // A choice changes what is shown (after the field's own judging).
+  if (anyRules || stepped) form.addEventListener("change", () => refresh());
   for (const c of controls) {
     const box = c.node;
     const typed = () => {
@@ -1234,14 +1582,32 @@ export function buildSiteForm(input: {
         requestAnimationFrame(() => {
           typed();
           if (right(c)) mark(c, true);
+          if (anyRules) refresh();
           announce();
         })
       );
   }
   // Prefilled and right from the start: ticked, and counted (not said).
   {
+    applyRules();
     const answers = answersNow();
     for (const c of controls) if (right(c, answers)) mark(c, true);
+    if (stepped) {
+      // THE FIRST STEP WITH SOMETHING TO DO (3.25.0): past the steps the
+      // chat's suggestions already answered (every required field shown
+      // right, and something in it suggested or required), else step 1.
+      const done = (s: Step) => {
+        const asks = s.items.filter((i) => i.ctl && !i.node.hidden);
+        const req = asks.filter((i) => i.field.required);
+        return (
+          (req.length > 0 || asks.some((i) => prefilledIds.has(i.field.id))) &&
+          req.every((i) => right(i.ctl!, answers))
+        );
+      };
+      const start = steps.findIndex((s) => open(s) && !done(s));
+      at = start >= 0 ? start : Math.max(0, steps.findIndex(open));
+      layout();
+    }
     announce();
   }
 
@@ -1281,15 +1647,17 @@ export function buildSiteForm(input: {
   };
   const focusFirst = () => {
     const c = controls.find((x) => !x.err.hidden);
+    // On another step (a server's refusal of an earlier answer): that step.
+    if (stepped && c) {
+      const to = steps.findIndex((s) => s.items.some((i) => i.ctl === c));
+      if (to >= 0 && to !== at) go(to, to < at ? -1 : 1, false);
+    }
     const bad = c?.node ?? (consentErr.hidden ? null : consentRow);
     if (c?.focus) c.focus();
     else bad?.querySelector<HTMLElement>("input,select,textarea")?.focus({ preventScroll: true });
     reveal(c ? c.node : (bad ?? (failed.hidden ? null : failed)));
   };
 
-  // One send at a time: Enter, a second click or a script's requestSubmit
-  // while one is on its way sends nothing more.
-  let sending = false;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (sending) return;
@@ -1302,8 +1670,42 @@ export function buildSiteForm(input: {
       await Promise.all(controls.map((c) => c.settled?.()));
       sending = false;
       submit.disabled = false;
-      label(w.send);
+      label(onLast() ? w.send : feel.next);
       if (!wrap.isConnected) return;
+    }
+    // A STEP THAT IS NOT THE LAST (3.25.0): the same button, Enter in a
+    // box, is Continue. Only this step's shown fields are judged, by the
+    // same rules; nothing is sent.
+    if (!onLast()) {
+      const here = steps[at]!.items.filter((i) => i.ctl && !i.node.hidden).map((i) => i.ctl!);
+      let wrong = 0;
+      for (const c of here) {
+        const p = judgeOwn(c);
+        say(c, p);
+        if (p) wrong++;
+        else if (filled(c)) mark(c, true);
+      }
+      // E-mail or phone: judged here only when neither is on a later step.
+      const pair = controls.filter((c) => coveredByContactRule(def, c.field) && shown(c));
+      const laterStep = (c: Control) => steps.findIndex((s) => s.items.some((i) => i.ctl === c)) > at;
+      if (pair.length && !pair.some(laterStep)) {
+        const rule = contactRuleProblems(def, answersNow());
+        for (const c of here)
+          if (rule[c.field.id] && c.err.hidden) {
+            say(c, rule[c.field.id]!);
+            wrong++;
+          }
+      }
+      if (wrong) {
+        recount();
+        held(wrong);
+        focusFirst();
+        return;
+      }
+      summary.hidden = true;
+      tell(alertLine, "");
+      go(nextOpen(at, 1), 1);
+      return;
     }
     failed.hidden = true;
     failed.textContent = w.failed;
@@ -1312,6 +1714,8 @@ export function buildSiteForm(input: {
     let fieldsHeld = 0;
     const answers: Record<string, SiteFormValue> = {};
     for (const c of controls) {
+      // A field its conditions hide is neither judged nor sent (3.25.0).
+      if (ruledOut.has(c.node)) continue;
       const v = c.read();
       const own = c.check?.(v) ?? null;
       const p = own ? { text: own } : checkValue(c.field, v);
@@ -1325,7 +1729,7 @@ export function buildSiteForm(input: {
     // E-mail or phone, at least one (3.11.0): as the server would refuse it.
     const rule = contactRuleProblems(def, answers);
     for (const c of controls)
-      if (rule[c.field.id] && c.err.hidden) {
+      if (rule[c.field.id] && c.err.hidden && !ruledOut.has(c.node)) {
         say(c, rule[c.field.id]!);
         stop = true;
         fieldsHeld++;

@@ -49,6 +49,8 @@ export interface StandIn {
   /** The submit's answer; `delay` holds it (to see Send while it sends). */
   submit?: { status: number; body: unknown; delay?: number };
   forms?: unknown;
+  /** What the assistant's directive suggests (3.25.0); none by default. */
+  prefill?: Record<string, unknown>;
 }
 
 /** An assistant page over the stand-in api. */
@@ -69,7 +71,7 @@ export const mountPage = (page: Page, o: StandIn = {}) =>
         return json(w.__submit.body, w.__submit.status);
       }
       if (url.includes("/site-forms")) return json(forms);
-      const reply = `Elbette, aşağıdaki formu doldurmanız yeterli. [[site-form:{"id":"${forms.forms[0].id}","prefill":{}}]]`;
+      const reply = `Elbette, aşağıdaki formu doldurmanız yeterli. [[site-form:${JSON.stringify({ id: forms.forms[0].id, prefill: o.prefill ?? {} })}]]`;
       return new Response(
         [{ type: "thread", threadId: thread }, { type: "text", d: reply }, { type: "done" }].map((f) => JSON.stringify(f) + "\n").join("")
       );
@@ -105,7 +107,7 @@ export const mountWindow = (page: Page, o: StandIn = {}) =>
         return json(w.__submit.body, w.__submit.status);
       }
       if (url.includes("/site-forms")) return json(forms);
-      const reply = `Elbette, aşağıdaki formu doldurmanız yeterli. [[site-form:{"id":"${forms.forms[0].id}","prefill":{}}]]`;
+      const reply = `Elbette, aşağıdaki formu doldurmanız yeterli. [[site-form:${JSON.stringify({ id: forms.forms[0].id, prefill: o.prefill ?? {} })}]]`;
       return new Response(
         [{ type: "thread", threadId: thread }, { type: "text", d: reply }, { type: "done" }].map((f) => JSON.stringify(f) + "\n").join(""),
         { status: 200, headers: { "content-type": "application/x-ndjson" } }

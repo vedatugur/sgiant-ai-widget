@@ -63,6 +63,10 @@ test("the form's words, as approved, in both languages", () => {
     siteFormFixOne: "Bir alanı düzeltin.",
     siteFormFixMany: "{n} alanı düzeltin.",
     siteFormSentTitle: "Talebiniz gönderildi",
+    // 3.25.0, a stepped form.
+    siteFormNext: "Devam",
+    siteFormBack: "Geri",
+    siteFormStep: "Adım {n} / {total}",
   });
   assert.deepEqual(pick(WIDGET_LABELS), {
     siteFormOptional: "(optional)",
@@ -97,6 +101,9 @@ test("the form's words, as approved, in both languages", () => {
     siteFormFixOne: "Fix one field.",
     siteFormFixMany: "Fix {n} fields.",
     siteFormSentTitle: "Your request was sent",
+    siteFormNext: "Continue",
+    siteFormBack: "Back",
+    siteFormStep: "Step {n} of {total}",
   });
 });
 

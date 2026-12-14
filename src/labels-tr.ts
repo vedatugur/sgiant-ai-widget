@@ -69,6 +69,9 @@ export const WIDGET_LABELS_TR: WidgetLabels = {
   siteFormFixOne: "Bir alanı düzeltin.",
   siteFormFixMany: "{n} alanı düzeltin.",
   siteFormSentTitle: "Talebiniz gönderildi",
+  siteFormNext: "Devam",
+  siteFormBack: "Geri",
+  siteFormStep: "Adım {n} / {total}",
   modelPickerUnavailable:
     "Model listesi yüklenemedi. Varsayılan model kullanılıyor.",
   openBubble: "{name} aç",

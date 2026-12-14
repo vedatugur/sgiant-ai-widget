@@ -60,6 +60,9 @@ export const PAGE_OFFERS = {
   /** Every photo box is this shape, whatever the photo's own. */
   ratio: "4/3",
   radius: 14,
+  /** Inside a tile, on every side; a photo takes it back and bleeds to
+   *  the tile's edges. */
+  pad: 12,
   /** The room the list keeps round its tiles for a focus ring; taken back
    *  with a negative margin, so the tiles start where the column starts. */
   ring: 4,
@@ -190,12 +193,16 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     `scroll-snap-type:x mandatory;scroll-padding-inline:${O.ring}px;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}` +
     `${s} .${C.list}::-webkit-scrollbar{display:none}` +
     `${s} .${C.item}{flex:0 0 min(${O.tileMax}px,${O.tileShare}%);min-width:0;display:flex;margin:0;padding:0;scroll-snap-align:start}` +
-    `${s} .${C.tile}{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;margin:0;padding:0 0 12px;` +
+    `${s} .${C.tile}{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;margin:0;padding:${O.pad}px;` +
     `border:1px solid ${t.border};border-radius:${O.radius}px;background:${t.bg};color:${t.text};font:inherit;font-size:15px;line-height:1.4;text-align:start;overflow:hidden;cursor:pointer;opacity:1}` +
-    `${s} .${C.photo}{display:block;flex:0 0 auto;width:100%;aspect-ratio:${O.ratio};margin:0 0 6px;overflow:hidden;background:${t.raised}}` +
+    // THE TILE HOLDS ITS OWN PADDING (3.25.0): it was the photo's, and the
+    // texts' own inline padding, so a tile with no photo drew its name
+    // against its top edge (an iPhone, 2026-12-14). The photo takes the
+    // padding back with negative margins: a tile with one is as it was.
+    `${s} .${C.photo}{display:block;flex:0 0 auto;width:calc(100% + ${2 * O.pad}px);aspect-ratio:${O.ratio};margin:-${O.pad}px -${O.pad}px 6px;overflow:hidden;background:${t.raised}}` +
     `${s} .${C.photo} img{display:block;width:100%;height:100%;object-fit:cover}` +
-    `${s} .${C.name}{display:block;padding-inline:12px;font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}` +
-    `${s} .${C.summary}{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;padding-inline:12px;font-size:14px;line-height:1.4;color:${t.muted}}` +
-    `${s} .${C.price}{display:block;margin-top:auto;padding-block-start:4px;padding-inline:12px;font-size:14px;font-weight:600;line-height:1.4;color:${t.text}}`
+    `${s} .${C.name}{display:block;padding:0;font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}` +
+    `${s} .${C.summary}{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;padding:0;font-size:14px;line-height:1.4;color:${t.muted}}` +
+    `${s} .${C.price}{display:block;margin-top:auto;padding-block:4px 0;padding-inline:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text}}`
   );
 }

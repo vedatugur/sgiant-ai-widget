@@ -5467,6 +5467,10 @@ export function createAiChatWidget(
         progress: (done: number, total: number) => L("siteFormProgress", { done, total }),
         fix: (n: number) => (n === 1 ? L("siteFormFixOne") : L("siteFormFixMany", { n })),
         sentTitle: L("siteFormSentTitle"),
+        // 3.25.0, a stepped form.
+        next: L("siteFormNext"),
+        back: L("siteFormBack"),
+        step: (n: number, total: number) => L("siteFormStep", { n, total }),
         files: {
           add: L("siteFormFileAdd"),
           uploading: L("siteFormFileUploading"),
@@ -5649,10 +5653,11 @@ export function createAiChatWidget(
       // would open the keyboard over the form before it was read.
       const fine = window.matchMedia?.("(pointer:fine)").matches === true;
       const title = node.querySelector<HTMLElement>(`.${PREFIX}-form-title`);
-      // A booking request's first field is its dates' first button.
-      const first = node.querySelector<HTMLElement>(
-        `input:not([tabindex='-1']),select,textarea,.${PREFIX}-dr-end`
-      );
+      // A booking request's first field is its dates' first button; on a
+      // stepped form (3.25.0), the first of the step on screen.
+      const first = [
+        ...node.querySelectorAll<HTMLElement>(`input:not([tabindex='-1']),select,textarea,.${PREFIX}-dr-end`),
+      ].find((x) => !x.closest("[hidden]"));
       if (title) title.tabIndex = -1;
       (fine ? first : title ?? first)?.focus({ preventScroll: true });
     }

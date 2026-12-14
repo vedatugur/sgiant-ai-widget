@@ -697,6 +697,43 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-sf-sent-sum>div{display:flex;justify-content:space-between;gap:12px;padding-block:6px;border-top:1px solid var(--aiw-border);font-size:var(--aiw-font-sm);line-height:1.4}
 .${PREFIX}-sf-sent-sum dt{min-width:0;color:var(--aiw-muted)}
 .${PREFIX}-sf-sent-sum dd{min-width:0;margin:0;font-weight:600;text-align:end;overflow-wrap:anywhere;color:var(--aiw-text)}
+/* 3.25.0, A STEPPED FORM (form-hissi-onerisi-2026-12, direction A), and
+   what any form may now carry. One step on screen, the others [hidden]; a
+   step comes in with a fade and 8px from the way it comes (down going on,
+   up going back), transform and opacity only, 220 ms on the house curve;
+   the reduced variant is below. Its question is its first field's caption,
+   larger. Options with hints are cards: a real radio or checkbox, its mark
+   kept, a bold label and a line under it; the chosen card's edge is the
+   ring colour, two pixels, so the choice is never colour alone. Every edge
+   and word is a mix of the form's own tokens. A note is a quiet panel. */
+.${PREFIX}-site-form-field[hidden],.${PREFIX}-sf-step[hidden],.${PREFIX}-sf-back[hidden],.${PREFIX}-site-form-consent[hidden]{display:none}
+.${PREFIX}-sf-step{display:flex;flex-direction:column;gap:inherit;min-width:0}
+.${PREFIX}-sf-step[data-aiw-enter="0"]{opacity:0;transform:translateY(8px)}
+.${PREFIX}-sf-step[data-aiw-dir="back"][data-aiw-enter="0"]{transform:translateY(-8px)}
+.${PREFIX}-sf-step[data-aiw-enter="1"]{transition:opacity 220ms var(--sf-enter),transform 220ms var(--sf-enter)}
+.${PREFIX}-sf-stepped .${PREFIX}-site-form-label.${PREFIX}-sf-q{font-size:var(--aiw-font-2xl);font-weight:650;line-height:1.3}
+.${PREFIX}-sf-q:focus{outline:none}
+.${PREFIX}-sf-q:focus-visible{outline:2px solid var(--aiw-field-ring);outline-offset:2px;border-radius:4px}
+.${PREFIX}-sf-stepped .${PREFIX}-sf-progress-bar>i{transition-duration:240ms}
+.${PREFIX}-sf-stepped .${PREFIX}-lead-btn{min-height:44px;margin-inline-start:auto}
+.${PREFIX}-sf-stepped .${PREFIX}-site-form-later{min-height:44px}
+.${PREFIX}-sf-back{min-height:44px;border:none;background:none;color:var(--aiw-text-2);font:inherit;font-size:var(--aiw-font-sm);font-weight:600;padding:8px 6px;cursor:pointer}
+.${PREFIX}-sf-back:focus-visible{outline:2px solid var(--aiw-field-ring);outline-offset:2px;border-radius:var(--aiw-radius-sm)}
+.${PREFIX}-sf-info{gap:2px;padding:10px 12px;border-radius:var(--aiw-radius-lg);background:var(--aiw-surface-2)}
+.${PREFIX}-sf-info-t{font-size:var(--aiw-font-sm);font-weight:600;line-height:1.4;color:var(--aiw-text)}
+.${PREFIX}-sf-info-b{font-size:var(--aiw-font-sm);line-height:1.5;color:var(--aiw-text-2);overflow-wrap:anywhere}
+.${PREFIX}-sf-cards{gap:8px}
+.${PREFIX}-field-check.${PREFIX}-sf-card{--sf-card-edge:color-mix(in srgb,var(--aiw-field-fg) 50%,var(--aiw-field-bg));align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:11px 12px;border:1px solid var(--sf-card-edge);border-radius:var(--aiw-radius-xl);background:var(--aiw-field-bg)}
+.${PREFIX}-sf-card .${PREFIX}-check{margin-top:1px}
+.${PREFIX}-sf-card .${PREFIX}-field-check-label{overflow-wrap:anywhere}
+.${PREFIX}-sf-card:has(.${PREFIX}-check:checked){border-color:var(--aiw-field-ring);box-shadow:inset 0 0 0 1px var(--aiw-field-ring);background:color-mix(in srgb,var(--aiw-field-ring) 6%,var(--aiw-field-bg))}
+.${PREFIX}-sf-card:has(.${PREFIX}-check:focus-visible){outline:2px solid var(--aiw-field-ring);outline-offset:2px}
+.${PREFIX}-sf-card-t{display:block;font-weight:600;color:var(--aiw-field-fg)}
+.${PREFIX}-sf-card-h{display:block;margin-top:2px;font-size:var(--aiw-font-xs);line-height:1.45;color:var(--aiw-muted)}
+@media (hover:hover) and (pointer:fine){
+  .${PREFIX}-sf-card:hover{border-color:color-mix(in srgb,var(--aiw-field-fg) 70%,var(--aiw-field-bg))}
+  .${PREFIX}-sf-back:hover{color:var(--aiw-text)}
+}
 /* A form's file field (3.11.0): the real file input sits under its button,
    visually hidden but focusable, and the button shows its focus ring. The
    list of chosen files enters with the shared rise; the progress bar grows
@@ -1233,6 +1270,9 @@ ${advancedRules}
 .${PREFIX}-sf-sent[data-aiw-enter="0"] .${PREFIX}-sf-sent-badge svg{clip-path:none}
 .${PREFIX}-sf-sent[data-aiw-enter="1"] .${PREFIX}-sf-sent-badge svg{transition:none}
 .${PREFIX}-site-form .${PREFIX}-form-err[data-aiw-enter="1"],.${PREFIX}-sf-sum[data-aiw-enter="1"]{transition:opacity 120ms var(--sf-enter)}
+/* A stepped form's step (3.25.0): a plain short fade, nothing moves. */
+.${PREFIX}-sf-step[data-aiw-enter="0"],.${PREFIX}-sf-step[data-aiw-dir="back"][data-aiw-enter="0"]{transform:none}
+.${PREFIX}-sf-step[data-aiw-enter="1"]{transition:opacity 120ms var(--sf-enter)}
 .${PREFIX}-sf-ok{transition:opacity 120ms var(--sf-enter)}
 .${PREFIX}-sf-ok svg{clip-path:none;transition:none}
 .${PREFIX}-sf-progress-bar>i{transition:none}

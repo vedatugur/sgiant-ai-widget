@@ -116,6 +116,11 @@ export const WIDGET_LABELS = {
   siteFormFixOne: "Fix one field.",
   siteFormFixMany: "Fix {n} fields.",
   siteFormSentTitle: "Your request was sent",
+  // 3.25.0, a stepped form: the button that goes on, the quiet one that
+  // goes back, and where the visitor is (`{n}` of `{total}` steps shown).
+  siteFormNext: "Continue",
+  siteFormBack: "Back",
+  siteFormStep: "Step {n} of {total}",
   /**
    * The header's button on a visitor's page, where "New chat" is: it removes
    * the conversation kept in the visitor's tab and shows the greeting again.

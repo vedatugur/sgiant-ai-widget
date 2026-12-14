@@ -507,6 +507,23 @@ ${pg}[data-nav="keys"] .${P}-panel.${P}-pagechat .${P}-sf-sent-title:focus-visib
 /* A refused booking request's way forward, and what it says once sent. */
 ${chat} .${P}-site-form-again{align-self:flex-start;min-height:var(--pg-hit);padding-block:0;padding-inline:16px;border:1px solid var(--pg-ink);border-radius:12px;background:transparent;color:var(--pg-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 ${chat} .${P}-site-form-again[hidden]{display:none}
+/* 3.25.0, a stepped form on a page: at the page's size, in its colours. */
+${chat} .${P}-sf-stepped .${P}-site-form-label.${P}-sf-q{font-size:18px}
+${chat} .${P}-sf-back{min-height:var(--pg-hit);padding-inline:8px;color:var(--pg-muted);font-size:15px}
+${pg}[data-nav="keys"] .${P}-panel.${P}-pagechat .${P}-sf-q:focus-visible{outline:2px solid var(--pg-ink)}
+${chat} .${P}-sf-info{padding-block:12px;padding-inline:14px;border-radius:12px;background:var(--pg-raised)}
+${chat} .${P}-sf-info-t{font-size:14px;color:var(--pg-text)}
+${chat} .${P}-sf-info-b{font-size:14px;color:var(--pg-muted)}
+${chat} .${P}-field-check.${P}-sf-card{--sf-card-edge:color-mix(in srgb,var(--pg-text) 50%,var(--pg-bg));gap:12px;padding-block:12px;padding-inline:14px;border-radius:12px;background:transparent}
+${chat} .${P}-lead-form .${P}-sf-card .${P}-check{margin-top:1px}
+${chat} .${P}-sf-card:has(.${P}-check:checked){border-color:var(--pg-ink);box-shadow:inset 0 0 0 1px var(--pg-ink);background:color-mix(in srgb,var(--pg-ink) 6%,transparent)}
+${chat} .${P}-sf-card:has(.${P}-check:focus-visible){outline-color:var(--pg-ink)}
+${chat} .${P}-sf-card-t{font-size:15px;color:var(--pg-text)}
+${chat} .${P}-sf-card-h{font-size:13px;color:var(--pg-muted)}
+@media (hover:hover) and (pointer:fine){
+  ${chat} .${P}-sf-card:hover{border-color:color-mix(in srgb,var(--pg-text) 70%,var(--pg-bg))}
+  ${chat} .${P}-sf-back:hover{color:var(--pg-text)}
+}
 /* A file field on a page (3.11.0): its button and each file's remove are a
    thumb high, and read at the page's size in the page's colours. The
    button's words are the ink, which is chosen against the page's own

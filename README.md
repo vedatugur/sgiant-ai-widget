@@ -681,6 +681,14 @@ const page = createSitePage({
   `data-sgiant-aiw-bar="clear"` has the glass page's bar clear while it is at
   the top (no sheet, no line, no brand; the controls on their own dark ground
   with white ink). Scrolled, or once a question is asked, the bar is as it was.
+- **A long form asks one step at a time** (3.25.0): a form whose fields name
+  two or more `step`s shows one step with "Step n of m", Continue and Back. A
+  field with `showWhen` is shown only for the named answers of an earlier
+  choice; a hidden field is neither judged nor sent. `optionHints` draw a
+  radio or multi choice as cards with a line under each label, and a field of
+  type `info` is a note the visitor only reads. A form without steps is drawn
+  exactly as before. An offering card without a photo now has the same 12px
+  inset on every side (its title sat on the top edge).
 - **No bar over a host's opening; the host draws its controls** (3.24.0): an
   opening slot with `data-sgiant-aiw-bar="host"` has no bar at all while the
   opening view is at the top (within 24px of the start, nothing asked): the

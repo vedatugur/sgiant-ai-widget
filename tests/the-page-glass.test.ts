@@ -108,9 +108,15 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // --sgiant-aiw-bar-inline-start and --sgiant-aiw-bar-inline-end, with the
   // values it had as their fallbacks (16px 8px, 12px 4px on a phone), and a
   // comment says so; a page that sets neither draws exactly what it did.
+  // Moved for 3.25.0 (from 873e2596…): rules were ADDED for a stepped
+  // form (its step, its question, Back, a note, the option cards), none a
+  // form without them matches; and the offerings strip's tile holds its
+  // own 12px padding on every side (a tile with no photo drew its name
+  // against its top edge), the photo taking it back with negative margins
+  // so a tile with one draws as it did.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "873e259651c30e7841c6801e7dd359b3091bf5d2132d796d2684548765b11974"
+    "e75a1fb2d9da514512b63d7daa52aac86721850b8e0a4d25a64b60d2010b2075"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
