@@ -153,18 +153,20 @@ ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
 /* A finger's 44px round the notice's link, its words the same size: on a
    phone the one line is 44px tall itself (the row the box's padding was);
    on a wider touch screen the link reaches into room made above and below
-   it, short of the box, Send and the foot. */
+   it, short of the box, Send and the foot. The reach is 44px whatever the
+   face (3.26.1: centred on the link, not the words' height plus a fixed
+   margin, which gave 42px with a Linux system face). */
 @media (pointer:coarse) and (max-width:480px){
   ${chat} .${P}-form{row-gap:0;padding-block-end:env(safe-area-inset-bottom,0px)}
   ${chat} .${P}-form > .${P}-saved-note{padding-block:6px 8px}
   ${chat} .${P}-saved-note .${P}-saved-link{position:relative}
-  ${chat} .${P}-saved-note .${P}-saved-link::after{content:"";position:absolute;inset:-14px -8px}
+  ${chat} .${P}-saved-note .${P}-saved-link::after{content:"";position:absolute;inset-block:calc(50% - 22px);inset-inline:-8px}
 }
 @media (pointer:coarse) and (min-width:481px){
   ${chat} .${P}-form{padding-block-end:22px}
   ${chat} .${P}-form > .${P}-saved-note{padding-block-start:10px}
   ${chat} .${P}-saved-link{position:relative}
-  ${chat} .${P}-saved-link::after{content:"";position:absolute;inset:-15px -8px}
+  ${chat} .${P}-saved-link::after{content:"";position:absolute;inset-block:calc(50% - 22px);inset-inline:-8px}
 }
 ${chat} .${P}-lead,${chat} .${P}-error{align-self:stretch}
 ${chat} .${P}-custom{align-self:stretch}

@@ -185,7 +185,13 @@ test(
       );
       assert.deepEqual(down.hostInert, [true, true], "one set of controls: the host's are inert");
       assert.deepEqual(down.hostAriaHidden, ["true", "true"]);
-      assert.deepEqual(down.req, { shown: true, text: BOOKING!.name }, "the first request, in the bar");
+      // 3.26.0: the bar's request button waits until the request row under
+      // the greeting is out of sight (the same button twice is not offered).
+      // 300px is past it with a Mac's faces but not with Linux's, so go past
+      // the row itself rather than a fixed distance.
+      await pastLead(page);
+      const past = await settled(page);
+      assert.deepEqual(past.req, { shown: true, text: BOOKING!.name }, "the first request, in the bar");
 
       await scrollTo(page, 0);
       const back = await settled(page);
@@ -405,7 +411,7 @@ test("in a browser: a page with no request has no request button in its bar", { 
 });
 
 test(
-  "in a browser, a 375px and a 320px phone: a long request name is never cut (two lines, in all six languages); the brand gives way first and the bar keeps one row",
+  "in a browser, a 375px and a 320px phone: a long request name is never cut (two lines, three on a narrow face, in all six languages); the brand gives way first and the bar keeps one row",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {

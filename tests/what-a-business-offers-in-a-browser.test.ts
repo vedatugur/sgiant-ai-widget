@@ -326,9 +326,15 @@ test(
         const host = [...document.querySelectorAll(".${P}-offer-host")].pop();
         const navs = [...host.querySelectorAll(".${P}-offers-nav")];
         const head = host.querySelector(".${P}-offers-head");
-        return { inHead: navs.every((b) => head.contains(b)), disabled: navs.map((b) => b.disabled), size: navs.map((b) => Math.round(b.getBoundingClientRect().height)), shown: navs.every((b) => b.getClientRects().length > 0) };
+        return { fine: matchMedia("(pointer:fine)").matches, inHead: navs.every((b) => head.contains(b)), disabled: navs.map((b) => b.disabled), size: navs.map((b) => Math.round(b.getBoundingClientRect().height)), shown: navs.every((b) => b.getClientRects().length > 0) };
       })()`);
-      assert.deepEqual(arrows, { inHead: true, disabled: [true, false], size: [44, 44], shown: true });
+      // The arrows are for a mouse (pointer:fine). Headless Chrome on Linux
+      // (the release runner) reports no pointer at all, so there they are
+      // rightly not drawn; the rest holds either way.
+      const { fine, ...seen } = arrows;
+      assert.deepEqual(seen, fine
+        ? { inHead: true, disabled: [true, false], size: [44, 44], shown: true }
+        : { inHead: true, disabled: [true, false], size: [0, 0], shown: false });
     }, BROWSER);
   }
 );
@@ -704,3 +710,39 @@ test(
     }, BROWSER);
   }
 );
+
+test(
+  "in a browser: the detail's Close is named in six languages, is the first stop from the heading, and its reach does not touch the action's at 320 and 375",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    const names: Record<string, string> = { tr: "Kapat", en: "Close", de: "Schließen", fr: "Fermer", ru: "Закрыть", zh: "关闭" };
+    await withBrowser(async (page) => {
+      for (const width of [320, 375]) {
+        for (const [language, name] of Object.entries(names)) {
+          await page.open([width, 740], { mobile: true });
+          // The room with no photo: Close and the action are nearest there.
+          await mount(page, { patch: { language, offerings: [{ ...V1.offerings[0], photos: [] }, V1.offerings[1]] } });
+          await page.evaluate(`document.querySelector("[data-sgiant-aiw-offers] .${P}-offer-tile").click()`);
+          assert.ok(await until(page, `document.querySelector(".${P}-offer-sheet .${P}-avail-btn")`), `${width} ${language}: a sheet with an action`);
+          await page.evaluate(`document.querySelector(".${P}-offer-sheet").getAnimations().forEach((a) => a.finish())`);
+          const m = await page.evaluate<Record<string, any>>(`(() => {
+            const x = document.querySelector(".${P}-offer-close").getBoundingClientRect();
+            const a = document.querySelector(".${P}-offer-sheet .${P}-avail-btn").getBoundingClientRect();
+            return {
+              label: document.querySelector(".${P}-offer-close").getAttribute("aria-label"),
+              heading: document.activeElement === document.querySelector(".${P}-offer-sheet h2"),
+              size: [Math.round(x.width), Math.round(x.height)],
+              apart: x.bottom <= a.top || a.bottom <= x.top || x.right <= a.left || a.right <= x.left,
+            };
+          })()`);
+          await page.press("Tab");
+          const first = await page.evaluate<boolean>(`document.activeElement === document.querySelector(".${P}-offer-close")`);
+          assert.deepEqual({ ...m, first }, { label: name, heading: true, size: [44, 44], apart: true, first: true }, `${width} ${language}`);
+          await page.press("Escape");
+          assert.ok(await until(page, `!document.querySelector(".${P}-offer-sheet")`), `${width} ${language}: Escape closes`);
+        }
+      }
+    }, BROWSER);
+  }
+);
+

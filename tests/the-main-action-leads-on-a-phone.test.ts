@@ -174,7 +174,7 @@ test(
 );
 
 test(
-  "in a browser: in all six languages the row is the forms' own names, each on one line at 320px",
+  "in a browser: in all six languages the row is the forms' own names, each whole at 320px",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -194,7 +194,12 @@ test(
         // 3.26.0: never cut; side by side when they fit, else a row each.
         const full = await page.evaluate<boolean>(`[...document.querySelectorAll(".${P}-page-lead > *")].every((b) => Math.abs(b.getBoundingClientRect().width - b.parentElement.getBoundingClientRect().width) < 1)`);
         assert.ok(v.lead[0]!.top === v.lead[1]!.top || full, `${lang}: one row, or a full row each`);
-        assert.ok(v.lead.every((x) => x.h <= 46), `${lang}: one line each`);
+        // 3.26.0 replaced "one line each": a name that does not fit wraps
+        // rather than being cut (with a wider system face, Linux's, the
+        // Russian callback name takes two lines at 320px). Never cut, and
+        // never more than two lines.
+        const whole = await page.evaluate<boolean>(`[...document.querySelectorAll(".${P}-page-lead .${P}-page-chip-t")].every((t) => t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1 && (parseFloat(getComputedStyle(t).lineHeight) || parseFloat(getComputedStyle(t).fontSize) * 1.3) * 2.5 > t.getBoundingClientRect().height)`);
+        assert.ok(whole, `${lang}: each whole, in two lines at most`);
         const inside = await page.evaluate<boolean>(`[...document.querySelectorAll(".${P}-page-lead > *")].every((b) => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().left >= 0)`);
         assert.ok(inside, `${lang}: inside the screen`);
       }

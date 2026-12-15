@@ -127,9 +127,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // business are one sideways row above the offerings, the address and
   // the hours small at the end of the view (an open WeChat panel lets the
   // row wrap).
+  // Moved for 3.26.1 (from 3a91ae1a…, wider system faces): the notice
+  // link's touch reach is 44px centred on the link (inset-block
+  // calc(50% - 22px)) instead of the words' height plus 14px or 15px, which
+  // gave 42px with a Linux face; nothing else in the plain sheet changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "3a91ae1a4cf9b0aee8983abf7b6121a16ed8347a6217d7d674fc5def809a6a7a"
+    "0bca121b74d6ede6dda340a098baa4d91132d7b476001d4ae3ef1523d03479b4"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

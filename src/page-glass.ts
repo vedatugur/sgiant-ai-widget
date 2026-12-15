@@ -350,8 +350,15 @@ export function pageGlassCss(): string {
     // phone the button takes a little more of the bar and smaller type, and
     // the brand gives way first. Still one finger high.
     `${G} .${P}-page-top-req-t{min-width:0;overflow:hidden;white-space:normal;overflow-wrap:break-word;hyphens:auto;text-align:center;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}`,
-    `@media (max-width:480px){${G} .${P}-page-top-req{max-width:min(200px,50vw);padding-inline:8px;font-size:13px;line-height:1.15}}`,
-    `@media (max-width:360px){${G} .${P}-page-top-req{max-width:56vw;font-size:12px}}`,
+    // 3.26.1: on a phone the label takes all the room the brand gives up (the
+    // brand yields first), not a share of the screen: with a wider system face
+    // (Linux, Android, Windows) a long name needed three lines in 50vw. And
+    // when even that room is short, a third line (3 x 13px x 1.05 and the border are inside
+    // the 44px button) before anything is cut.
+    `@media (max-width:480px){${G} .${P}-page-top-req{max-width:none;padding-inline:8px;font-size:13px;line-height:1.05}${G} .${P}-page-top-req-t{-webkit-line-clamp:3;line-clamp:3}${G} .${P}-page-top .${P}-page-brand{flex-shrink:1000}${G} .${P}-page-top-has-req .${P}-page-actions{flex:0 1 auto;min-width:0}${G} .${P}-page-top-has-req .${P}-page-actions > :not(.${P}-page-top-req){flex-shrink:0}}`,
+    // On the narrowest phones the language button gives up its code ("TR")
+    // next, the globe staying (its accessible name says the language in full).
+    `@media (max-width:360px){${G} .${P}-page-top-req{font-size:12px}${G} .${P}-page-top-has-req .${P}-page-lang .${P}-page-btn-code{display:none}}`,
     `${G} .${P}-page-top-req:active{transform:scale(.97)}`,
     `${G} .${P}-page-top-req:focus-visible{outline-color:var(--pg-text)}`,
     `@media (hover:hover) and (pointer:fine){${G} .${P}-page-top-req:hover{filter:brightness(1.06)}}`,

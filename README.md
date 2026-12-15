@@ -721,6 +721,13 @@ const page = createSitePage({
   start so a choice moves nothing, and no line when no option has a hint.
   The select stays the browser's own. Until now a select's hints were read
   but never drawn.
+- **Wider system faces** (3.26.1; 3.26.0 was tagged but never published,
+  its release run on Linux caught these): on a phone the bar's request
+  button takes all the room the brand gives up, and a third line before
+  anything is cut; on the narrowest phones the language button shows its
+  globe only while a request is in the bar. The notice link's touch reach is
+  44px whatever the face (it was the words' height plus a margin). In an
+  offering's sheet, Tab from the heading goes to Close first.
 - **A long form asks one step at a time** (3.25.0): a form whose fields name
   two or more `step`s shows one step with "Step n of m", Continue and Back. A
   field with `showWhen` is shown only for the named answers of an earlier

@@ -444,6 +444,14 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
     const first = list[0]!;
     const last = list[list.length - 1]!;
     const at = document.activeElement;
+    // The first stop from the heading (where the focus lands on opening) is
+    // Close, so a keyboard or a screen reader meets the way out before any
+    // action (an availability check sends a message).
+    if (!e.shiftKey && at === h && x.isConnected) {
+      e.preventDefault();
+      x.focus();
+      return;
+    }
     if (e.shiftKey && (at === first || at === h || !box.contains(at))) {
       e.preventDefault();
       last.focus();
