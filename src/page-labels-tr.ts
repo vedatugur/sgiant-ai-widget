@@ -143,6 +143,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     gone: "Artık sunulmuyor.",
     askAvailability: "{name} için müsaitliğe bakmak istiyorum.",
     askRequest: "{name} için talep bırakmak istiyorum.",
+    askAbout: "{name} hakkında bilgi almak istiyorum.",
   },
   helper: {
     send: "Gönder",

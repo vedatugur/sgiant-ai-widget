@@ -119,12 +119,17 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // name centred on the mark, the description under the name, 65ch); the
   // greeting is 65ch; the questions are one row that scrolls on a phone;
   // a way to reach the business is an outlined button with an ink badge,
-  // its hover for a mouse only; the phone's notice is two lines, 80ch
-  // wide elsewhere; the offerings' arrows sit in the head (44px), a
-  // photo-less tile is as tall as its words, a summary up to three lines.
+  // its hover for a mouse only; the phone's notice is whole (never cut),
+  // 80ch wide elsewhere; the offerings' arrows sit in the head (44px), a
+  // photo-less tile is as tall as its words, a summary up to three lines;
+  // the request row wraps and its labels are never cut (each a full row
+  // on a phone when two do not fit); below 640px the ways to reach the
+  // business are one sideways row above the offerings, the address and
+  // the hours small at the end of the view (an open WeChat panel lets the
+  // row wrap).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "739422b205e0d67817c5524293fa5d31d1c43f79716bd526d1d5a4b7d7d4f04f"
+    "3a91ae1a4cf9b0aee8983abf7b6121a16ed8347a6217d7d674fc5def809a6a7a"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -1303,7 +1308,10 @@ const LAST_BOTTOM = `(s) => {
 const STRADDLE = (sel: string) => `(() => {
   const s = document.querySelector(${JSON.stringify(sel)});
   const lr = s.getBoundingClientRect();
-  const e = [...s.querySelectorAll("p, .${P}-msg, .${P}-page-desc, .desc")].find((e) => e.getBoundingClientRect().height >= 40);
+  // A tall line the scroll can bring to the bottom edge: one whose middle is
+  // below it (one above it cannot be scrolled down to it).
+  const tall = [...s.querySelectorAll("p, .${P}-msg, .${P}-page-desc, .desc, .${P}-offer-tile")].filter((e) => e.getBoundingClientRect().height >= 40);
+  const e = tall.find((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2 > lr.bottom - 8; }) ?? tall[0];
   const r = e.getBoundingClientRect();
   s.scrollTop += r.top + r.height / 2 - (lr.bottom - 8);
   const now = e.getBoundingClientRect();

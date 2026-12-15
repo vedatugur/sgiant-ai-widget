@@ -122,8 +122,8 @@ test(
       })()`);
       const { lines, ...where } = fit;
       assert.deepEqual(where, { inside: true, below: true, sendIn: true, logAbove: true });
-      // 3.26.0: two lines of the sentence (the first whole), not one.
-      assert.ok(lines >= 28 && lines <= 40, `two lines, ${lines}px`);
+      // 3.26.0: the whole sentence, never cut: three lines at 320px.
+      assert.ok(lines >= 28 && lines <= 72, `whole, ${lines}px`);
       // The host's address wins; an unsafe one is not taken.
       await page.open([1280, 800]);
       await mount(page, { privacyHref: "/privacy" });

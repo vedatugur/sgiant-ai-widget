@@ -187,10 +187,10 @@ test(
           column: Math.round(strip.getBoundingClientRect().width),
         };
       })()`);
-      // 3.19.0: the requests lead, under the greeting. 3.26.0: the ways to
-      // reach the business come before the offerings (reachable on a phone's
-      // first screen).
-      assert.deepEqual(shape.order, ["requests", "questions", "contact", "offers"]);
+      // 3.19.0: the requests lead, under the greeting. 3.26.0: on a phone
+      // the ways to reach the business are one row before the offerings,
+      // their address and hours at the end.
+      assert.deepEqual(shape.order, ["requests", "questions", "contact", "offers", "sgiant-aiw-page-contact-more"]);
       assert.equal(shape.tag, "SECTION");
       assert.equal(shape.heading, "Sunduklarımız");
       assert.ok(shape.labelled);
@@ -647,3 +647,60 @@ test("every event here carries only its documented keys", { skip: SKIP_WITHOUT_C
   }
   for (const t of ["view_item_list", "view_item", "item_action"]) assert.ok(types.has(t), t);
 });
+
+test(
+  "in a browser: a tile with nothing more to show opens no sheet; it opens its form, or asks about it; one with more keeps its sheet",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    // 3.26.0, the owner: "Pencere açılmasın". A sheet with only the tile's
+    // own name and summary is not opened.
+    const bare = (over: Record<string, unknown>) => ({
+      id: TRANSFER,
+      name: "Havalimanı transferi",
+      summary: "Havalimanından otele özel araçla.",
+      price: null,
+      facts: [],
+      photos: [],
+      action: null,
+      ...over,
+    });
+    const tile = `document.querySelector("[data-sgiant-aiw-offers] .${P}-offer-tile")`;
+    await withBrowser(async (page) => {
+      // 1. Its request form: opened at once, about the item, no sheet.
+      await page.open([390, 844], { mobile: true });
+      await mount(page, { patch: { offerings: [bare({ action: { kind: "request", formId: FORM_TRANSFER } })] } });
+      const role = await page.evaluate<{ tag: string; type: string; focusable: boolean }>(`(() => { const b = ${tile}; b.focus(); return { tag: b.tagName, type: b.type, focusable: document.activeElement === b }; })()`);
+      assert.deepEqual(role, { tag: "BUTTON", type: "button", focusable: true }, "still a button, reached by the keyboard");
+      // Pressed from the keyboard, as a button is.
+      await page.evaluate(`${tile}.dispatchEvent(new MouseEvent("click", { bubbles: true }))`);
+      assert.ok(await until(page, `document.querySelector(".${P}-site-form[data-offering]")`), "the form is opened");
+      assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-offer-sheet").length`), 0, "no sheet");
+      const formAbout = await page.evaluate<string>(`document.querySelector(".${P}-site-form[data-offering]").getAttribute("data-offering")`);
+      assert.equal(formAbout, TRANSFER, "about the item");
+      assert.equal((await chats(page)).length, 0, "no model turn");
+      assert.deepEqual((await events(page)).find((e) => e.type === "item_action"), { type: "item_action", itemId: TRANSFER, itemName: "Havalimanı transferi", action: "request" });
+      await collect(page);
+
+      // 2. No action: asked about, in the page's language, no sheet.
+      for (const [lang, said] of [["tr", "Havalimanı transferi hakkında bilgi almak istiyorum."], ["en", "I would like to know more about Havalimanı transferi."]] as const) {
+        await page.open([390, 844], { mobile: true });
+        await mount(page, { patch: { language: lang, offerings: [bare({})] } });
+        await page.evaluate(`${tile}.click()`);
+        assert.ok(await until(page, `window.__db.calls.some((c) => c.url.startsWith("/public/ai/chat"))`), lang);
+        assert.equal((await chats(page))[0]!.body.content, said, lang);
+        assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-offer-sheet").length`), 0, `${lang}: no sheet`);
+        await collect(page);
+      }
+
+      // 3. Something more to show (a price, a fact, a photo, a check): the sheet.
+      for (const more of [{ price: "Araç başı 75 EUR" }, { facts: [{ label: "Süre", value: "1,5 saat" }] }, { photos: [PHOTO] }, { action: { kind: "availability" } }]) {
+        await page.open([390, 844], { mobile: true });
+        await mount(page, { patch: { offerings: [bare(more)] } });
+        await page.evaluate(`${tile}.click()`);
+        assert.ok(await until(page, `document.querySelector(".${P}-offer-sheet")`), JSON.stringify(more));
+        assert.equal((await chats(page)).length, 0, `${JSON.stringify(more)}: no question`);
+        await collect(page);
+      }
+    }, BROWSER);
+  }
+);

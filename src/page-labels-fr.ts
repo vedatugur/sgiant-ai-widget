@@ -211,6 +211,7 @@ export const PAGE_PACK_FR: PageLanguagePack = {
     gone: "N’est plus proposé.",
     askAvailability: "J’aimerais vérifier les disponibilités pour {name}.",
     askRequest: "J’aimerais faire une demande concernant {name}.",
+    askAbout: "J’aimerais en savoir plus sur {name}.",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   helper: {

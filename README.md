@@ -692,12 +692,19 @@ const page = createSitePage({
   edge fade where there is more, keyboard and touch reachable). A long name
   on the bar's request button wraps to two lines on a phone instead of being
   cut, and the bar's sheet is 0.92 opaque in light and dark. The ways
-  to reach the business come before the offerings and are outlined buttons
-  with a round icon badge, no longer the questions' look. The offerings'
+  to reach the business are outlined buttons with a round icon badge, no
+  longer the questions' look; below 640px they follow the questions as one
+  sideways row (heading for screen readers only, address and hours under
+  it) so the offerings stay on the first screen; wider, they stay after the
+  offerings. The request buttons under the greeting are never cut: a long
+  name wraps in its button, and on a phone two that do not fit side by side
+  take a full row each. An offering with no photo, fact or price opens no
+  sheet: its tile opens its request form, or asks the assistant about it
+  (`askAbout`, in the page language). The offerings'
   arrows sit beside the heading (44px, fine pointers only), a summary shows up
   to three lines, a card without a photo no longer stretches, and the counter
-  says what is visible ("1–2 / 3"). On a phone the AI notice shows two lines
-  (tap the link for the rest); on an open page the privacy link is in the
+  says what is visible ("1–2 / 3"). On a phone the AI notice is whole (three
+  lines at 320px, never an ellipsis); on an open page the privacy link is in the
   notice only, not again in the foot; the notice is capped at 80ch on wide
   screens. Other embedders (launcher, inline, panel) are unchanged.
   An availability card drawn with a pending price now waits for it: it is

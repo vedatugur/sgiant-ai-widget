@@ -210,6 +210,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     gone: "Больше не предлагается.",
     askAvailability: "Хочу проверить наличие мест: {name}.",
     askRequest: "Хочу оставить заявку: {name}.",
+    askAbout: "Хочу узнать подробнее: {name}.",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   helper: {

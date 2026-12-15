@@ -143,11 +143,10 @@ ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
    of a 375px screen. There it is one line and its link: the sentence is
    whole in the page (a screen reader reads all of it) and a tap on it opens
    it whole (data-open, ./page-view). Wider screens are as they were. */
-/* 3.26.0: two lines, not one: the first sentence (that this is an AI) is
-   whole on a 320px screen; the rest is opened by a tap, as before. */
+/* 3.26.0: whole, never cut: a legal notice has no ellipsis. On a phone it
+   takes the lines it needs (three at 320px), its link beside its end. */
 @media (max-width:480px){
-  ${chat} .${P}-form > .${P}-saved-note{display:flex;justify-content:center;align-items:flex-end;gap:6px;min-width:0;text-align:start}
-  ${chat} .${P}-saved-note:not([data-open]) .${P}-saved-text{flex:0 1 auto;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;cursor:pointer}
+  ${chat} .${P}-form > .${P}-saved-note{display:block;min-width:0;text-align:start}
   ${chat} .${P}-form > .${P}-saved-note[data-open]{display:block}
   ${chat} .${P}-saved-note .${P}-saved-link{flex:0 0 auto}
 }
@@ -283,13 +282,19 @@ ${chat} .${P}-suggestion[aria-pressed="true"]::before{content:"\\2713";content:"
 ${pg} .${P}-page-chip-req{border-color:color-mix(in srgb,var(--pg-ink) 45%,transparent);color:var(--pg-ink);background:transparent}
 ${pg} .${P}-page-chip svg{width:18px;height:18px;flex:0 0 auto}
 /* 3.19.0: the business's request(s), first under the greeting, in one row:
-   the first filled with the accent, a second outlined beside it. A long
-   name ends in an ellipsis rather than taking a second row. */
-${pg} .${P}-page-lead{display:flex;flex-wrap:nowrap;gap:8px;min-width:0}
+   the first filled with the accent, a second outlined beside it. 3.26.0:
+   never cut: a name that does not fit wraps inside its button, and a
+   button that does not fit beside the other takes a row of its own. */
+${pg} .${P}-page-lead{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 ${pg} .${P}-page-form-slot{display:flex;flex-direction:column;gap:12px;min-width:0}
 ${pg} .${P}-page-form-slot:empty{display:none}
-${pg} .${P}-page-lead .${P}-page-chip{flex:0 1 auto;min-width:0;font-weight:600}
-${pg} .${P}-page-lead .${P}-page-chip-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+${pg} .${P}-page-lead .${P}-page-chip{flex:0 1 auto;min-width:0;max-width:100%;font-weight:600}
+${pg} .${P}-page-lead .${P}-page-chip-t{min-width:0;white-space:normal;overflow-wrap:break-word;text-align:start}
+/* On a phone two that do not fit side by side each take the full width
+   (one that fits shares the row); wider screens keep their own widths. */
+@media (max-width:639px){
+  ${pg} .${P}-page-lead .${P}-page-chip{flex:1 1 auto;justify-content:center}
+}
 ${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main{background:var(--pg-accent);border-color:var(--pg-accent);color:var(--pg-on-accent);box-shadow:none}
 @media (hover:hover) and (pointer:fine){
   ${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main:hover{border-color:var(--pg-accent);filter:brightness(1.06)}
@@ -317,6 +322,26 @@ ${pg} .${P}-page-wechat{display:flex;flex-direction:column;align-items:flex-star
 ${pg} .${P}-page-wechat[hidden]{display:none}
 ${pg} .${P}-page-links > .${P}-page-wechat{order:1;flex:1 1 100%;box-sizing:border-box;min-width:0}
 ${pg} .${P}-page-wechat-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+/* 3.26.0, THE WAYS TO REACH IT ON A PHONE (the owner: "Telefonda üstte ama
+   tek satır"). Below 640px they follow the questions (./page-view) as ONE
+   row that scrolls sideways like them, its edges fading where there is
+   more, so the offerings stay on the first screen. The heading is kept for
+   a screen reader only; the address and the hours (./page-view) go, small and
+   whole, at the end of the view. An open WeChat panel lets the row wrap,
+   every link in sight, with the panel under it as wide as the page's text. */
+@media (max-width:639px){
+  ${pg} .${P}-page-after > .${P}-page-contact{gap:6px}
+  ${pg} .${P}-page-after > .${P}-page-contact > .${P}-page-h2{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  ${pg} .${P}-page-after > .${P}-page-contact .${P}-page-links{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;margin-block:-4px;margin-inline:-16px;padding-block:4px;padding-inline:16px;scroll-padding-inline:16px;--aiw-fade-dir:to right;--aiw-fade-s:#000;--aiw-fade-e:#000;-webkit-mask-image:linear-gradient(var(--aiw-fade-dir),var(--aiw-fade-s),#000 28px,#000 calc(100% - 28px),var(--aiw-fade-e));mask-image:linear-gradient(var(--aiw-fade-dir),var(--aiw-fade-s),#000 28px,#000 calc(100% - 28px),var(--aiw-fade-e))}
+  ${pg} .${P}-page-after > .${P}-page-contact .${P}-page-links::-webkit-scrollbar{display:none}
+  ${pg} .${P}-page-after > .${P}-page-contact .${P}-page-links > li:not(.${P}-page-wechat){flex:0 0 auto}
+  ${pg} .${P}-page-after > .${P}-page-contact .${P}-page-links[data-aiw-more-end]{--aiw-fade-e:transparent}
+  ${pg} .${P}-page-after > .${P}-page-contact .${P}-page-links[data-aiw-more-start]{--aiw-fade-s:transparent}
+  ${pg}[dir=rtl] .${P}-page-after > .${P}-page-contact .${P}-page-links{--aiw-fade-dir:to left}
+  ${pg} .${P}-page-after > .${P}-page-contact .${P}-page-links:has(> .${P}-page-wechat:not([hidden])){flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}
+  ${pg} .${P}-page-contact-more{display:contents}
+  ${pg} .${P}-page-contact-more > .${P}-page-address,${pg} .${P}-page-contact-more > .${P}-page-hours{font-size:13px;line-height:1.4}
+}
 ${pg} .${P}-page-wechat-line{margin:0;font-size:15px;color:var(--pg-text);overflow-wrap:anywhere}
 ${pg} .${P}-page-wechat-id{font-weight:650;user-select:all;-webkit-user-select:all}
 ${pg} .${P}-page-wechat-copy{display:inline-flex;align-items:center;min-height:var(--pg-hit);padding-inline:14px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-bg);color:var(--pg-text);font:inherit;font-size:14px;font-weight:600;cursor:pointer}

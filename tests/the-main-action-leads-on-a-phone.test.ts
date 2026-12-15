@@ -56,6 +56,12 @@ const mount = (page: Page, o: { patch?: Record<string, unknown>; opening?: boole
     return true;
   }})(${JSON.stringify(V1)}, ${JSON.stringify(o)})`);
 
+const until = (page: Page, cond: string, ms = 6000) =>
+  page.evaluate<boolean>(`(async () => {
+    for (let i = 0; i < ${ms / 25}; i++) { if (${cond}) return true; await new Promise((r) => setTimeout(r, 25)); }
+    return false;
+  })()`);
+
 const opening = (page: Page) =>
   page.evaluate<{
     order: string[];
@@ -73,7 +79,7 @@ const opening = (page: Page) =>
     const lr = log.getBoundingClientRect();
     const sug = after.querySelector(".${P}-suggestions");
     return {
-      order: [...after.children].map((c) => c.classList.contains("${P}-page-lead") ? "lead" : c.classList.contains("${P}-suggestions") ? "questions" : c.matches("[data-sgiant-aiw-offers]") ? "offers" : c.classList.contains("${P}-page-chips") ? "chips" : c.classList.contains("${P}-page-contact") ? "contact" : c.className),
+      order: [...after.children].map((c) => c.classList.contains("${P}-page-lead") ? "lead" : c.classList.contains("${P}-suggestions") ? "questions" : c.matches("[data-sgiant-aiw-offers]") ? "offers" : c.classList.contains("${P}-page-chips") ? "chips" : c.classList.contains("${P}-page-contact") ? "contact" : c.classList.contains("${P}-page-contact-more") ? "address" : c.className),
       lead: lead ? [...lead.children].map((b) => ({ text: b.textContent, main: b.classList.contains("${P}-page-chip-main"), top: Math.round(b.getBoundingClientRect().top), h: Math.round(b.getBoundingClientRect().height), label: b.getAttribute("aria-label") })) : [],
       chips: [...document.querySelectorAll(".${P}-page-chips > .${P}-page-chip-req")].map((b) => b.textContent),
       leadTop: lead ? Math.round(lead.getBoundingClientRect().top - lr.top + log.scrollTop) : -1,
@@ -98,10 +104,13 @@ test(
         await mount(page, { patch: {} });
         await page.evaluate(`document.querySelector(".${P}-page").classList.toggle("${P}-page-glass", ${look === "glass"})`);
         const v = await opening(page);
-        assert.deepEqual(v.order, ["lead", "questions", "contact", "offers"], look);
+        // The address and the hours, at the end on a phone (3.26.0).
+        assert.deepEqual(v.order, ["lead", "questions", "contact", "offers", "address"], look);
         assert.equal(v.afterGreeting, true, "right under the greeting");
         assert.deepEqual(v.lead.map((b) => [b.text, b.main, b.label]), [[FORMS[0]!.name, true, null], [FORMS[1]!.name, false, null]]);
-        assert.equal(v.lead[0]!.top, v.lead[1]!.top, "one row");
+        // 3.26.0: never cut; two that do not fit side by side each take a
+        // row of their own (asserted whole in all six languages below).
+        assert.ok(v.lead[0]!.top <= v.lead[1]!.top, "the first first");
         assert.ok(v.lead.every((b) => b.h >= 44), "a finger's height");
         assert.deepEqual(v.chips, [], "no second copy further down");
         // Measured: 1071px down (glass) before; on the first screen now.
@@ -128,7 +137,7 @@ test(
       await page.open([375, 812], { mobile: true });
       await mount(page, { patch: { forms: [THIRD, ...FORMS] } });
       let v = await opening(page);
-      assert.deepEqual(v.order, ["lead", "questions", "contact", "offers", "chips"]);
+      assert.deepEqual(v.order, ["lead", "questions", "contact", "offers", "chips", "address"]);
       assert.deepEqual(v.lead.map((b) => [b.text, b.main]), [["Masa ayırt", true]]);
       assert.deepEqual(v.chips, FORMS.map((f) => `Talep bırak: ${f.name}`));
       await page.evaluate(`document.querySelectorAll(".${P}-page-chips > .${P}-page-chip-req")[1].click()`);
@@ -144,7 +153,7 @@ test(
       await page.open([375, 812], { mobile: true });
       await mount(page, { patch: { forms: [] } });
       v = await opening(page);
-      assert.deepEqual(v.order, ["questions", "contact", "offers"]);
+      assert.deepEqual(v.order, ["questions", "contact", "offers", "address"]);
     }, BROWSER);
   }
 );
@@ -165,7 +174,7 @@ test(
 );
 
 test(
-  "in a browser: in all six languages the row is the forms' own names, on one line at 320px",
+  "in a browser: in all six languages the row is the forms' own names, each on one line at 320px",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -182,10 +191,126 @@ test(
         await mount(page, { patch: { language: lang, forms: [{ id: FORMS[0]!.id, name: a }, { id: FORMS[1]!.id, name: b }] } });
         const v = await opening(page);
         assert.deepEqual(v.lead.map((x) => x.text), [a, b], lang);
-        assert.equal(v.lead[0]!.top, v.lead[1]!.top, `${lang}: one row`);
+        // 3.26.0: never cut; side by side when they fit, else a row each.
+        const full = await page.evaluate<boolean>(`[...document.querySelectorAll(".${P}-page-lead > *")].every((b) => Math.abs(b.getBoundingClientRect().width - b.parentElement.getBoundingClientRect().width) < 1)`);
+        assert.ok(v.lead[0]!.top === v.lead[1]!.top || full, `${lang}: one row, or a full row each`);
         assert.ok(v.lead.every((x) => x.h <= 46), `${lang}: one line each`);
         const inside = await page.evaluate<boolean>(`[...document.querySelectorAll(".${P}-page-lead > *")].every((b) => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().left >= 0)`);
         assert.ok(inside, `${lang}: inside the screen`);
+      }
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser, 320 and 375 phones: the request buttons under the greeting are never cut, in all six languages",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    // Seen in the 3.26.0 review: "Rezervasyon t…", "Transfer ta…".
+    const NAMES: Record<string, [string, string]> = {
+      tr: ["Rezervasyon ve erken giriş talebi formu", "Havalimanı transferi talebi"],
+      en: ["Booking and early check-in request", "Airport transfer request"],
+      de: ["Reservierungs- und Frühanreiseanfrage", "Flughafentransfer-Anfrage"],
+      ru: ["Запрос на бронирование и ранний заезд", "Заявка на трансфер из аэропорта"],
+      zh: ["预订及提前入住请求表", "机场接送请求"],
+      fr: ["Demande de réservation et d'arrivée anticipée", "Demande de transfert depuis l'aéroport"],
+    };
+    await withBrowser(async (page) => {
+      for (const width of [320, 375]) {
+        for (const [lang, [a, b]] of Object.entries(NAMES)) {
+          await page.open([width, 812], { mobile: true });
+          await mount(page, { patch: { language: lang, forms: [{ ...FORMS[0]!, name: a }, { ...FORMS[1]!, name: b }] } });
+          const m = await page.evaluate<{ cut: boolean[]; inside: boolean; small: number[]; text: string[]; overflow: number }>(`(() => {
+            const lead = document.querySelector(".${P}-page-lead");
+            const bs = [...lead.children];
+            const lr = lead.getBoundingClientRect();
+            return {
+              cut: bs.map((x) => { const t = x.querySelector(".${P}-page-chip-t") || x; return t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1 || getComputedStyle(t).textOverflow === "ellipsis" && t.scrollWidth > t.clientWidth; }),
+              inside: bs.every((x) => { const r = x.getBoundingClientRect(); return r.left >= lr.left - 0.5 && r.right <= lr.right + 0.5; }),
+              small: bs.map((x) => Math.round(x.getBoundingClientRect().height)).filter((h) => h < 44),
+              text: bs.map((x) => x.textContent),
+              overflow: document.documentElement.scrollWidth - innerWidth,
+            };
+          })()`);
+          const at = `${width} ${lang}: ${JSON.stringify(m)}`;
+          assert.deepEqual(m.cut, [false, false], at);
+          assert.deepEqual(m.text, [a, b], at);
+          assert.equal(m.inside, true, at);
+          assert.deepEqual(m.small, [], at);
+          assert.equal(m.overflow, 0, at);
+        }
+      }
+    }, BROWSER);
+  }
+);
+
+test(
+  "in a browser: on a phone the ways to reach the business are one sideways row after the questions and the offerings stay on the first screen; wider, they are after the offerings",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    // 3.26.0, the owner: "Telefonda üstte ama tek satır".
+    const contact = {
+      phone: "+90 252 000 00 00",
+      whatsapp: "https://wa.me/902520000000",
+      email: "info@ornek.example",
+      mapsUrl: "https://maps.example/x",
+      website: "https://ornek.example",
+      address: "Koy Mahallesi 1, Bodrum",
+      hours: "Her gün 08:00–22:00",
+    };
+    await withBrowser(async (page) => {
+      for (const width of [320, 375]) {
+        await page.open([width, 812], { mobile: true });
+        // No cover (as the no-photo page measured before 3.26.0, whose
+        // offerings started on the first screen): they still do.
+        await mount(page, { patch: { contact, cover: null } });
+        const v = await opening(page);
+        assert.deepEqual(v.order.slice(0, 4), ["lead", "questions", "contact", "offers"], `${width}`);
+        const m = await page.evaluate<Record<string, any>>(`(() => {
+          const c = document.querySelector(".${P}-page-after > .${P}-page-contact");
+          const row = c.querySelector(".${P}-page-links");
+          const h = c.querySelector(".${P}-page-h2").getBoundingClientRect();
+          const tops = [...row.children].filter((li) => li.getClientRects().length).map((li) => Math.round(li.getBoundingClientRect().top));
+          const offers = document.querySelector("[data-sgiant-aiw-offers] .${P}-offer-tile").getBoundingClientRect();
+          const box = document.querySelector("form.${P}-form").getBoundingClientRect();
+          row.scrollLeft = row.scrollWidth;
+          row.dispatchEvent(new Event("scroll"));
+          return {
+            rows: new Set(tops).size,
+            scrolls: row.scrollWidth > row.clientWidth,
+            overflowX: getComputedStyle(row).overflowX,
+            heading: Math.round(h.width) <= 1 && !!c.querySelector(".${P}-page-h2").textContent,
+            tileOnScreen: offers.top < box.top,
+            address: document.querySelector(".${P}-page-after > .${P}-page-contact-more:last-child > .${P}-page-address")?.textContent,
+            pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        })()`);
+        assert.ok(await until(page, `document.querySelector(".${P}-page-after > .${P}-page-contact .${P}-page-links").hasAttribute("data-aiw-more-start")`), "scrolled: its start fades");
+        assert.deepEqual(
+          { rows: m.rows, scrolls: m.scrolls, overflowX: m.overflowX, heading: m.heading, tileOnScreen: m.tileOnScreen, address: m.address, pageX: m.pageX },
+          { rows: 1, scrolls: true, overflowX: "auto", heading: true, tileOnScreen: true, address: contact.address, pageX: 0 },
+          `${width}: ${JSON.stringify(m)}`
+        );
+        // A keyboard reaches the last way, and the row brings it in.
+        const last = await page.evaluate<boolean>(`(() => {
+          const row = document.querySelector(".${P}-page-after > .${P}-page-contact .${P}-page-links");
+          row.scrollLeft = 0;
+          const a = [...row.querySelectorAll("a,button")].pop();
+          a.focus();
+          const r = a.getBoundingClientRect();
+          return document.activeElement === a && r.right <= innerWidth + 0.5 && r.left >= -0.5;
+        })()`);
+        assert.equal(last, true, `${width}: the last way is reached by the keyboard`);
+      }
+      // Wider: where it was, after the offerings and the requests.
+      for (const width of [768, 1280]) {
+        await page.open([width, 900]);
+        await mount(page, { patch: { contact } });
+        const v = await opening(page);
+        assert.equal(v.order.at(-1), "contact", `${width}: ${v.order.join(",")}`);
+        assert.ok(v.order.indexOf("offers") < v.order.indexOf("contact"), `${width}`);
+        const rows = await page.evaluate<number>(`new Set([...document.querySelectorAll(".${P}-page-contact .${P}-page-links > li")].map((li) => Math.round(li.getBoundingClientRect().top))).size`);
+        assert.ok(rows >= 1);
       }
     }, BROWSER);
   }

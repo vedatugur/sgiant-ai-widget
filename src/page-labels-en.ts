@@ -137,6 +137,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     gone: "No longer offered.",
     askAvailability: "I would like to check availability for {name}.",
     askRequest: "I would like to leave a request about {name}.",
+    askAbout: "I would like to know more about {name}.",
   },
   helper: {
     send: "Send",

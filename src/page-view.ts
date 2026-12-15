@@ -1326,6 +1326,10 @@ function build(
       root: () => (root.isConnected ? root : null),
       emit,
       act: (item, from) => actOn(item, from),
+      ask: (item) => {
+        if (o.preview || !controls) return;
+        controls.send(fill(ow.askAbout, { name: item.name }));
+      },
       actionLabel: (item) =>
         item.action?.kind === "availability"
           ? ow.checkAvailability
@@ -1354,31 +1358,70 @@ function build(
       });
     };
 
-    /** THE QUESTIONS IN ONE ROW ON A PHONE (3.26.0, page-styles): the row
-     *  says which ways it can still scroll, so its edges fade only there. */
-    let chipRow: HTMLElement | null = null;
-    const syncChipRow = (): void => {
-      if (!chipRow) return;
-      const max = chipRow.scrollWidth - chipRow.clientWidth;
-      const at = Math.abs(chipRow.scrollLeft);
-      chipRow.toggleAttribute("data-aiw-more-start", max > 1 && at > 1);
-      chipRow.toggleAttribute("data-aiw-more-end", max > 1 && at < max - 1);
+    /** ONE ROW ON A PHONE (3.26.0, page-styles): the questions, and the
+     *  ways to reach the business. A row says which ways it can still
+     *  scroll, so its edges fade only there. */
+    const syncRow = (row: HTMLElement): void => {
+      const max = row.scrollWidth - row.clientWidth;
+      const at = Math.abs(row.scrollLeft);
+      row.toggleAttribute("data-aiw-more-start", max > 1 && at > 1);
+      row.toggleAttribute("data-aiw-more-end", max > 1 && at < max - 1);
     };
+    const watched = new WeakSet<HTMLElement>();
     const watchChipRow = (row: HTMLElement): void => {
-      if (chipRow === row) return syncChipRow();
-      chipRow = row;
-      row.addEventListener("scroll", syncChipRow, { passive: true });
-      const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(syncChipRow) : null;
+      if (watched.has(row)) return syncRow(row);
+      watched.add(row);
+      const sync = (): void => syncRow(row);
+      row.addEventListener("scroll", sync, { passive: true });
+      const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(sync) : null;
       sizes?.observe(row);
-      const kids = typeof MutationObserver === "function" ? new MutationObserver(syncChipRow) : null;
+      const kids = typeof MutationObserver === "function" ? new MutationObserver(sync) : null;
       kids?.observe(row, { childList: true });
       cleanups.push(() => {
-        row.removeEventListener("scroll", syncChipRow);
+        row.removeEventListener("scroll", sync);
         sizes?.disconnect();
         kids?.disconnect();
       });
-      syncChipRow();
+      sync();
     };
+    // THE WAYS TO REACH IT ON A PHONE (3.26.0, the owner: "Telefonda üstte
+    // ama tek satır"): below 640px they come right after the questions, as
+    // one row that scrolls sideways, so the offerings stay on the first
+    // screen; wider, they are where they were, after the offerings, the
+    // requests and the host's sections. Moved, not drawn twice.
+    const phone =
+      !o.preview && typeof window !== "undefined" && window.matchMedia
+        ? window.matchMedia("(max-width:639px)")
+        : null;
+    // Its address and hours go to the end of the view on a phone, so the
+    // row stays one line high; they come back under it when wider.
+    const contactMore = node("div", "page-contact-more");
+    const placeContacts = (): void => {
+      if (!contacts || !controls) return;
+      const { suggestionsEl } = controls;
+      if (contacts.parentNode !== after) return;
+      const lines = [
+        ...contacts.querySelectorAll<HTMLElement>(`:scope > .${PREFIX}-page-address, :scope > .${PREFIX}-page-hours`),
+        ...contactMore.children,
+      ] as HTMLElement[];
+      if (phone?.matches) {
+        const at = suggestionsEl.parentNode === after ? suggestionsEl : lead.parentNode === after ? lead : null;
+        if (at) at.after(contacts);
+        else after.prepend(contacts);
+        const row = contacts.querySelector<HTMLElement>(`.${PREFIX}-page-links`);
+        if (row) watchChipRow(row);
+        if (lines.length) {
+          contactMore.append(...lines);
+          after.append(contactMore);
+        }
+      } else {
+        contacts.append(...lines);
+        contactMore.remove();
+        after.append(contacts);
+      }
+    };
+    phone?.addEventListener?.("change", placeContacts);
+    cleanups.push(() => phone?.removeEventListener?.("change", placeContacts));
     const placeOpening = (): void => {
       if (!controls) return;
       const { log, suggestionsEl } = controls;
@@ -1397,12 +1440,11 @@ function build(
       suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
       watchChipRow(suggestionsEl);
       syncLeadOn();
-      // THE WAYS TO REACH IT ON THE FIRST SCREEN (3.26.0): right after the
-      // questions, before the offerings; on a phone they were under the box.
-      if (contacts) after.append(contacts);
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
+      if (contacts) after.append(contacts);
       placeSlots();
+      placeContacts();
       placeFoot();
       // The opening view is read from its top; a conversation kept from
       // before, from its last line.
@@ -1435,12 +1477,12 @@ function build(
       if (own.length) hero.append(...own);
       const first = slotAt("hero-end");
       if (first.length) hero.append(...first);
-      // "before-contacts" (3.16.0) is where the ways to reach it were: after
-      // the offerings and the requests. Since 3.26.0 those ways come first,
-      // so the sections keep their place at the end of the view.
       const low = slotAt("before-contacts");
       if (!low.length) return;
-      after.append(...low);
+      if (contacts && contacts.parentNode === after && !phone?.matches) contacts.before(...low);
+      else after.append(...low);
+      // On a phone the address and the hours stay the view's last lines.
+      if (contactMore.parentNode === after) after.append(contactMore);
     };
 
     /** THE SUGGESTED QUESTIONS STAY (3.9.0). On the opening view they sit

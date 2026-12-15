@@ -78,7 +78,7 @@ const reaches = (page: Page) =>
   })()`);
 
 test(
-  "in a browser: at 375x812 the notice is one line and its link, the foot scrolls, and the reading area grows",
+  "in a browser: at 375x812 the notice is whole with its link, the foot scrolls, and the reading area grows",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -88,11 +88,12 @@ test(
         const l = await layout(page);
         // Before (3.18.1): reading 582px, composer 131px, foot 42px fixed.
         assert.equal(l.footInLog, true, `${look}: the foot is in the conversation`);
-        assert.ok(l.composer <= 100, `${look}: the box and its notice take ${l.composer}px`);
-        assert.ok(l.reading >= 650, `${look}: ${l.reading}px to read in`);
-        // 3.26.0: two lines (the first sentence whole), the link's reach a
-        // finger high.
-        assert.ok(l.noteH >= 44 && l.noteH <= 48, `${look}: two lines, ${l.noteH}px`);
+        // 3.26.0: the notice is whole, never cut (a legal notice has no
+        // ellipsis): four lines of Turkish at 375, so the box and it take more room.
+        assert.ok(l.composer <= 150, `${look}: the box and its notice take ${l.composer}px`);
+        assert.ok(l.reading >= 600, `${look}: ${l.reading}px to read in`);
+        assert.ok(l.noteH >= 44 && l.noteH <= 84, `${look}: whole, ${l.noteH}px`);
+        assert.equal(await page.evaluate(`(() => { const t = document.querySelector(".${P}-saved-text"); return t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1 && getComputedStyle(t).webkitLineClamp === "none"; })()`), true, `${look}: not cut`);
         // The whole sentence is in the page, and the link beside it.
         assert.equal(l.noteText, `${NOTICE} Aydınlatma metni`);
         assert.equal(l.link, "Aydınlatma metni");

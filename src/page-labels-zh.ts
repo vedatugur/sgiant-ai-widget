@@ -202,6 +202,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     gone: "已不再提供。",
     askAvailability: "我想查看{name}的空房情况。",
     askRequest: "我想就{name}提交请求。",
+    askAbout: "我想了解{name}的详情。",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   helper: {

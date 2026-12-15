@@ -312,6 +312,9 @@ export interface OfferWords {
    *  asks for the dates. */
   askAvailability: string;
   askRequest: string;
+  /** Sent as the visitor's own message when an item with nothing more to
+   *  show and no action of its own is pressed (3.26.0): no sheet opens. */
+  askAbout: string;
 }
 
 /** One language of the page: its code, its page words, its window words. */

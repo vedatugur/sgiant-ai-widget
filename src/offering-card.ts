@@ -61,6 +61,21 @@ export interface OfferContext {
   ): void;
   /** The words of an item's button, or null when it has none. */
   actionLabel(item: Offering): string | null;
+  /** Ask the assistant about an item, as the visitor's own message
+   *  (3.26.0); absent where there is no conversation to ask in. */
+  ask?(item: Offering): void;
+}
+
+/**
+ * NO SHEET THAT ADDS NOTHING (3.26.0, the owner: "Pencere açılmasın"). An
+ * item with no photo drawn, no fact and no price would open a sheet with
+ * only its name and summary, which the tile already shows. Its tile acts
+ * at once: its request form when it has one, else a question about it.
+ * An item to check availability for keeps its sheet (the check is there).
+ */
+export function offerAddsNothing(item: Offering, ctx: Pick<OfferContext, "offeringImage">): boolean {
+  const photos = ctx.offeringImage ? item.photos.length : 0;
+  return !photos && !item.facts.length && !item.price && (!item.action || item.action.kind === "request");
 }
 
 const ICON = {
@@ -159,7 +174,22 @@ export function buildRow(
   }
   if (head.childElementCount) strip.append(head);
   const photos = photoMode(items, ctx.offeringImage);
-  const open = (item: Offering, opener: HTMLElement) => openOfferDetail(item, opener, ctx, o.placement);
+  const open = (item: Offering, opener: HTMLElement) => {
+    if (!offerAddsNothing(item, ctx)) return openOfferDetail(item, opener, ctx, o.placement);
+    if (item.action?.kind === "request" && opener instanceof HTMLButtonElement) {
+      // Where to say why it led nowhere: under the tile, read at once.
+      let msg = opener.parentElement?.querySelector<HTMLElement>(`.${PREFIX}-offer-msg`) ?? null;
+      if (!msg) {
+        msg = n("p", "offer-msg");
+        msg.setAttribute("role", "alert");
+        msg.hidden = true;
+        opener.after(msg);
+      }
+      return ctx.act(item, { button: opener, msg, returnTo: opener });
+    }
+    if (ctx.ask) return ctx.ask(item);
+    openOfferDetail(item, opener, ctx, o.placement);
+  };
   items.forEach((item, i) => list.append(tile(item, ctx, photos, open, i)));
   const rail = n("div", C.rail);
   rail.append(list);

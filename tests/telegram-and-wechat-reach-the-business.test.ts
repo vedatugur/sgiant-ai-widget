@@ -274,7 +274,7 @@ test("in a browser: the panel arrives by opacity and transform under 300ms, opac
   }, BROWSER);
 });
 
-test("in a browser: the WeChat panel follows its button for the keyboard and a screen reader, drawn under the row as before", { skip: SKIP_WITHOUT_CHROME }, async () => {
+test("in a browser: the WeChat panel follows its button for the keyboard and a screen reader, drawn under the row", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     for (const [w, h, mobile] of [[390, 760, true], [1280, 900, false]] as const) {
       await page.open([w, h], { mobile });
@@ -330,17 +330,25 @@ test("in a browser: the WeChat panel follows its button for the keyboard and a s
         const items = [...ul.children].filter((li) => li !== p).map((li) => li.getBoundingClientRect());
         const r = p.getBoundingClientRect();
         const u = ul.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(ul).paddingInlineStart) + parseFloat(getComputedStyle(ul).paddingInlineEnd);
         return {
           below: Math.round(r.top - Math.max(...items.map((l) => l.bottom))),
-          left: Math.round(r.left - u.left),
-          width: Math.round(r.width - u.width),
+          left: Math.round(r.left - u.left - parseFloat(getComputedStyle(ul).paddingInlineStart)),
+          width: Math.round(r.width - (u.width - pad)),
+          inside: items.every((l) => l.left >= 0 && l.right <= innerWidth) && r.left >= 0 && r.right <= innerWidth,
           places: ${places},
           pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       })()`);
       await page.evaluate(`${BTN}.click()`);
       const closed = await page.evaluate<number[][]>(places);
-      assert.deepEqual(box, { below: 8, left: 0, width: 0, places: closed, pageX: 0 }, `${w}: ${JSON.stringify(box)}`);
+      // On a phone the links are one sideways row (the owner: "Telefonda
+      // üstte ama tek satır"); an open panel lets it wrap so every link is in
+      // sight above it. On a wide screen the links keep their places.
+      const { places: open, ...rest } = box;
+      assert.deepEqual(rest, { below: 8, left: 0, width: 0, inside: true, pageX: 0 }, `${w}: ${JSON.stringify(box)}`);
+      if (!mobile) assert.deepEqual(open, closed, `${w}: places`);
+      else assert.equal(new Set(closed.map(([, y]) => y)).size, 1, `${w}: one row when closed`);
     }
   }, BROWSER);
 });
