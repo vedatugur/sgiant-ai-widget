@@ -177,7 +177,9 @@ test(
         await page.open([390, 800]);
         await mount(page, ["s-faq"]);
         const hero = await page.evaluate(`[...document.querySelector(".${P}-page-hero").children].map((e) => e.className)`);
-        assert.deepEqual(hero, [`${P}-page-cover`, `${P}-page-id`, `${P}-page-desc`]);
+        // 3.26.0: the description is the name's subtitle, inside the row.
+        assert.deepEqual(hero, [`${P}-page-cover`, `${P}-page-id`]);
+        assert.equal(await page.evaluate(`!!document.querySelector(".${P}-page-id > .${P}-page-desc")`), true);
         assert.equal(await page.evaluate(shown(`.${P}-page-after .${P}-suggestions`)), true);
         // A question in a section is still asked.
         await page.evaluate(`document.getElementById("q-sec").click()`);

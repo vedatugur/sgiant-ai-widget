@@ -16,7 +16,7 @@
  * 320px up.
  *
  * THE HOST'S MARKUP (inside the opening view's column, after the suggested
- * questions and before the request chips and the contact block; `X` an id
+ * questions and the contact block (3.26.0) and before the request chips; `X` an id
  * of the host's own, `N` the number of items):
  *
  *   <section class="sgiant-aiw-offers" aria-labelledby="X" data-sgiant-aiw-offers>
@@ -185,13 +185,19 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
   const O = PAGE_OFFERS;
   return (
     `${s} .${C.strip}{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;min-width:0}` +
-    `${s} .${C.head}{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;padding:0}` +
+    // 3.26.0: the head keeps the height of the mouse's arrows the window
+    // draws in it (44px), so a server's head without them is the same box.
+    `${s} .${C.head}{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:0}` +
+    `@media (pointer:fine){${s} .${C.head}{min-height:44px}}` +
     `${s} .${C.heading}{margin:0;font-size:13px;font-weight:650;line-height:1.5;letter-spacing:.02em;color:${t.muted}}` +
     `${s} .${C.count}{flex:0 0 auto;margin-inline-start:auto;font-size:13px;font-weight:600;line-height:1.5;color:${t.muted};font-variant-numeric:tabular-nums}` +
     `${s} .${C.rail}{position:relative;min-width:0}` +
     `${s} .${C.list}{display:flex;gap:${O.gap}px;margin:-${O.ring}px;padding:${O.ring}px;list-style:none;overflow-x:auto;overflow-y:hidden;` +
     `scroll-snap-type:x mandatory;scroll-padding-inline:${O.ring}px;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}` +
     `${s} .${C.list}::-webkit-scrollbar{display:none}` +
+    // 3.26.0: tiles without photos are as tall as their words; the row's
+    // tallest no longer leaves the others an empty foot.
+    `${s} .${C.list}:not(:has(.${C.photo})){align-items:flex-start}` +
     `${s} .${C.item}{flex:0 0 min(${O.tileMax}px,${O.tileShare}%);min-width:0;display:flex;margin:0;padding:0;scroll-snap-align:start}` +
     `${s} .${C.tile}{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;margin:0;padding:${O.pad}px;` +
     `border:1px solid ${t.border};border-radius:${O.radius}px;background:${t.bg};color:${t.text};font:inherit;font-size:15px;line-height:1.4;text-align:start;overflow:hidden;cursor:pointer;opacity:1}` +
@@ -202,7 +208,7 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     `${s} .${C.photo}{display:block;flex:0 0 auto;width:calc(100% + ${2 * O.pad}px);aspect-ratio:${O.ratio};margin:-${O.pad}px -${O.pad}px 6px;overflow:hidden;background:${t.raised}}` +
     `${s} .${C.photo} img{display:block;width:100%;height:100%;object-fit:cover}` +
     `${s} .${C.name}{display:block;padding:0;font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}` +
-    `${s} .${C.summary}{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;padding:0;font-size:14px;line-height:1.4;color:${t.muted}}` +
+    `${s} .${C.summary}{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;padding:0;font-size:14px;line-height:1.4;color:${t.muted}}` +
     `${s} .${C.price}{display:block;margin-top:auto;padding-block:4px 0;padding-inline:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text}}`
   );
 }

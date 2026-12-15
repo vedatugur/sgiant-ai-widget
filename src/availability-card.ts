@@ -37,6 +37,7 @@ import {
   readAvailabilityCard,
   reasonText,
   todayIn,
+  waitForPrice,
   type AvailabilityCard,
   type CardRoom,
 } from "./availability";
@@ -237,6 +238,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   let prefer: string | null = null;
   let seq = 0;
   let titles = 0;
+  /** The wait for a pending price, ended by a new card or the host's end. */
+  let stopWait: (() => void) | null = null;
 
   /** A live card with an answer, told to the page's host (3.7.0). */
   const checked = (card: AvailabilityCard, origin: "assistant" | "visitor") => {
@@ -255,6 +258,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   };
 
   const clear = () => {
+    stopWait?.();
+    stopWait = null;
     for (const r of ranges.splice(0)) r.destroy();
     root.replaceChildren();
     root.removeAttribute("data-state");
@@ -310,7 +315,74 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     }
   };
 
-  /** Read a card by id and draw it; a pending price is asked for once more. */
+  /**
+   * A PRICE THAT COMES LATER (3.26.0): a card drawn with a pending price is
+   * read again, after the wait each answer asks for, until it says shown or
+   * none (`waitForPrice`: two failed reads or 90 s end it too). The totals
+   * are put in place on the card as drawn, in the room they belong to: no
+   * line moves (each was kept for them), the buttons, the focus and a form
+   * the visitor opened are left alone, and a screen reader is told the
+   * totals in the hint's own polite region. A card whose rooms changed is
+   * drawn again.
+   */
+  const awaitPrice = (card: AvailabilityCard, mine: number): void => {
+    if (card.priceState !== "pending" || !root.querySelector(`.${PREFIX}-avail-pending`)) return;
+    stopWait = waitForPrice({
+      card,
+      read: async () => {
+        const got = await fetchCard(card.id);
+        return got.card;
+      },
+      onPrice: (next) => {
+        stopWait = null;
+        if (!alive || mine !== seq || shownId !== card.id) return;
+        ctx.onCard?.(next);
+        if (!fillPrices(card, next)) return draw(next, "live");
+        ctx.onLive?.(next);
+      },
+      onGiveUp: () => {
+        stopWait = null;
+        if (!alive || mine !== seq || shownId !== card.id) return;
+        settlePrices(null);
+      },
+    });
+  };
+
+  /** The kept places: each available room's price, and the hint. */
+  const settlePrices = (said: string | null): void => {
+    for (const box of root.querySelectorAll<HTMLElement>(`[data-aiw-price-wait]`)) box.remove();
+    const hint = root.querySelector<HTMLElement>(`.${PREFIX}-avail-pending`);
+    if (!hint) return;
+    if (!said) return hint.remove();
+    // The hint's polite region says the totals, then is seen no more.
+    hint.className = `${PREFIX}-page-sr`;
+    hint.textContent = said;
+  };
+
+  /** Put the totals of `next` into the card drawn from `was`, in place.
+   *  False when the rooms are not the same (the card is drawn anew). */
+  const fillPrices = (was: AvailabilityCard, next: AvailabilityCard): boolean => {
+    const free = (c: AvailabilityCard) =>
+      c.rooms.filter((r) => r.verdict === "available").map((r) => r.id).join("\n");
+    if (free(was) !== free(next) || was.bookingRequest?.formId !== next.bookingRequest?.formId) return false;
+    const said: string[] = [];
+    for (const r of next.rooms) {
+      if (r.verdict !== "available" || !r.price) continue;
+      const room = was.rooms.find((x) => x.id === r.id);
+      const box = root.querySelector<HTMLElement>(`[data-aiw-price-wait="${CSS.escape(r.id)}"]`);
+      if (!room || !box) continue;
+      room.price = r.price;
+      box.replaceChildren(...priceLines(r.price));
+      box.removeAttribute("data-aiw-price-wait");
+      box.removeAttribute("aria-hidden");
+      said.push(`${r.name}: ${box.textContent}`);
+    }
+    was.priceState = "shown";
+    settlePrices(said.join(". ") || null);
+    return true;
+  };
+
+  /** Read a card by id and draw it; a pending price is waited for. */
   const load = async (id: string, replay: boolean): Promise<void> => {
     const mine = ++seq;
     loading();
@@ -336,15 +408,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     draw(card, "live");
     // Only a card this page load asked for is a check (never a kept one).
     if (!replay) checked(card, "assistant");
-    if (card.priceState === "pending") {
-      // Once more after the server's wait, then whatever came is drawn.
-      const t = window.setTimeout(async () => {
-        const again = await fetchCard(card.id);
-        if (!alive || mine !== seq) return;
-        draw(again.card ?? { ...card, priceState: "none" }, "live", true);
-      }, card.retryAfterMs ?? 8000);
-      timers.push(t);
-    }
+    awaitPrice(card, mine);
   };
 
   /** The page's own check, drawn in this host. */
@@ -420,14 +484,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     checked(card, "visitor");
     root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });
     root.scrollIntoView?.({ block: "nearest" });
-    if (card.priceState === "pending") {
-      const t = window.setTimeout(async () => {
-        const again = await fetchCard(card.id);
-        if (!alive || mine !== seq) return;
-        draw(again.card ?? { ...card, priceState: "none" }, "live", true);
-      }, card.retryAfterMs ?? 8000);
-      timers.push(t);
-    }
+    awaitPrice(card, mine);
   };
 
   /** A kept card whose check is gone: its dates can be chosen again. */
@@ -653,7 +710,13 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     return b;
   };
 
-  const draw = (card: AvailabilityCard, mode: "live" | "past", pendingDone = false) => {
+  /** A total and what it covers (the price's two lines). */
+  const priceLines = (price: NonNullable<CardRoom["price"]>): HTMLElement[] => [
+    n("span", "avail-total", formatMoney(price.total, price.currency, lang)),
+    n("span", "avail-cap", `${plural(w.priceFor, price.nights, lang)} · ${w.taxesIncluded}`),
+  ];
+
+  const draw = (card: AvailabilityCard, mode: "live" | "past") => {
     clear();
     shownId = card.id;
     root.removeAttribute("aria-busy");
@@ -762,6 +825,9 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       // an empty box only when another room on this card has one, so the
       // names stay in line; a card with none is drawn as before.
       const photos = Boolean(ctx.offeringImage) && rooms.some((r) => r.offering?.photo);
+      // A price still being asked for (3.26.0): its two lines are kept,
+      // unseen, so the totals take their place without moving a line.
+      const waiting = card.priceState === "pending" && card.rooms.some((r) => r.verdict === "available" && !r.price);
       for (const r of rooms) {
         const li = n("li", "avail-room");
         li.setAttribute("data-verdict", r.verdict);
@@ -774,14 +840,17 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           li.append(n("p", "avail-reason", reasonText(reason, card.stay, w, lang)));
         if (r.verdict === "not_available" && !r.reasons.length)
           li.append(n("p", "avail-reason", w.reasonOther));
-        if (r.verdict === "available" && (r.price || card.bookingRequest)) {
+        if (r.verdict === "available" && (r.price || card.bookingRequest || waiting)) {
           const bottom = n("div", "avail-room-bottom");
           if (r.price) {
             const p = n("div", "avail-price");
-            p.append(
-              n("span", "avail-total", formatMoney(r.price.total, r.price.currency, lang)),
-              n("span", "avail-cap", `${plural(w.priceFor, r.price.nights, lang)} · ${w.taxesIncluded}`)
-            );
+            p.append(...priceLines(r.price));
+            bottom.append(p);
+          } else if (waiting) {
+            const p = n("div", "avail-price");
+            p.setAttribute("data-aiw-price-wait", r.id);
+            p.setAttribute("aria-hidden", "true");
+            p.append(n("span", "avail-total", "\u00a0"), n("span", "avail-cap", "\u00a0"));
             bottom.append(p);
           }
           if (card.bookingRequest) {
@@ -802,7 +871,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         list.append(li);
       }
       if (rooms.length) root.append(list);
-      if (card.priceState === "pending" && !pendingDone && card.rooms.some((r) => r.verdict === "available" && !r.price)) {
+      if (waiting) {
         const p = withIcon("avail-pending", '<span class="' + PREFIX + '-avail-spin" aria-hidden="true"></span>', w.pricePending);
         p.setAttribute("role", "status");
         root.append(p);
@@ -822,6 +891,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     error,
     dispose: () => {
       alive = false;
+      stopWait?.();
+      stopWait = null;
       for (const t of timers.splice(0)) clearTimeout(t);
       for (const r of ranges.splice(0)) r.destroy();
     },

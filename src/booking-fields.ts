@@ -32,6 +32,7 @@ import {
 import { fill, intlLang, plural, type BookingWords } from "./page-words";
 import {
   prefillFor,
+  selectHint,
   type SiteFormDef,
   type SiteFormExtras,
   type SiteFormField,
@@ -398,6 +399,8 @@ export function bookingExtras(
       const first = anyAt >= 0 ? f.options[anyAt]! : "";
       sel.value = typeof pre === "string" ? pre : first;
       wrap.append(sel);
+      const hint = selectHint(sel, f);
+      if (hint) wrap.append(hint.node);
       const stored = (shown: string) => {
         const at = f.options!.indexOf(shown);
         return at >= 0 && f.optionValues ? (f.optionValues[at] ?? shown) : shown;
@@ -408,6 +411,7 @@ export function bookingExtras(
         set: (v) => {
           const p = prefillFor(f, v);
           sel.value = typeof p === "string" ? p : first;
+          hint?.sync();
         },
         focus: () => sel.focus(),
       };

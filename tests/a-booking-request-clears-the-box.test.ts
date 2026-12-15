@@ -238,15 +238,19 @@ test(
         await page.open(view, { mobile: view[0] < 600 });
         await mount(page, { demo: true });
         assert.ok(await until(page, `document.querySelector(".${P}-page-demo") && document.querySelector(".${P}-page-cover")`), `${at}: a cover and the demo pill`);
-        const x = await page.evaluate<{ row: number; desc: number; demo: number }>(`(() => {
+        const x = await page.evaluate<{ row: number; name: number; desc: number; demo: number }>(`(() => {
           const text = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects()[0].left; };
           return {
             row: document.querySelector(".${P}-page-id").firstElementChild.getBoundingClientRect().left,
+            name: text(document.querySelector(".${P}-page-big")),
             desc: text(document.querySelector(".${P}-page-desc")),
             demo: document.querySelector(".${P}-page-demo").getBoundingClientRect().left,
           };
         })()`);
-        assert.ok(Math.abs(x.desc - x.row) < 1, `${at}: description ${x.desc}, the row ${x.row}`);
+        // 3.26.0: wide, the description is the name's subtitle, under the
+        // name beside the mark; on a phone it takes the row's whole width.
+        const descAt = view[0] < 640 ? x.row : x.name;
+        assert.ok(Math.abs(x.desc - descAt) < 1, `${at}: description ${x.desc}, expected ${descAt} (row ${x.row}, name ${x.name})`);
         assert.ok(Math.abs(x.demo - x.row) < 1, `${at}: demo pill ${x.demo}, the row ${x.row}`);
         if (view[0] < 640) assert.ok(Math.abs(x.row - 16) < 1, `${at}: at the page's gutter, ${x.row}`);
       }

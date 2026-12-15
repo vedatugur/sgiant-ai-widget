@@ -1081,6 +1081,10 @@ export function buildSiteForm(input: {
       const auto = f.role ? AUTOCOMPLETE[f.role] : undefined;
       if (auto && !(c instanceof HTMLSelectElement)) c.autocomplete = auto as AutoFill;
       box.appendChild(c);
+      if (c instanceof HTMLSelectElement) {
+        const hint = selectHint(c, f);
+        if (hint) box.appendChild(hint.node);
+      }
       extras?.decorate?.(f, c, box);
       const ctl = c;
       read = () =>
@@ -1991,4 +1995,36 @@ export function siteFormAddresses(settingsUrl: string): {
     forms: `${base}/site-forms`,
     submit: `${base}/site-forms/submit`,
   };
+}
+
+/** A dropdown's option hints (3.26.0). A dropdown cannot draw a line under
+ *  each option, so the chosen option's hint is the line under the field.
+ *  The line is there only when some option has a hint, holds one line's
+ *  room from the start (no jump when a choice brings or drops its hint),
+ *  swaps its words without moving, and is read politely and with the
+ *  field. The select itself stays the browser's own. */
+export function selectHint(
+  sel: HTMLSelectElement,
+  f: Pick<SiteFormField, "options" | "optionHints">
+): { node: HTMLElement; sync: () => void } | null {
+  const hints = f.optionHints;
+  const options = f.options;
+  if (!options || !hints?.some(Boolean)) return null;
+  const node = document.createElement("div");
+  node.className = `${PREFIX}-sf-select-hint`;
+  node.id = `${sel.id}-hint`;
+  node.setAttribute("aria-live", "polite");
+  const own = sel.getAttribute("data-describedby");
+  const ids = own ? `${own} ${node.id}` : node.id;
+  sel.setAttribute("data-describedby", ids);
+  sel.setAttribute("aria-describedby", ids);
+  const sync = (): void => {
+    const at = sel.value ? options.indexOf(sel.value) : -1;
+    const text = at >= 0 ? (hints[at] ?? "") : "";
+    if (node.textContent !== text) node.textContent = text;
+  };
+  sel.addEventListener("change", sync);
+  sel.addEventListener("input", sync);
+  sync();
+  return { node, sync };
 }

@@ -114,9 +114,17 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // own 12px padding on every side (a tile with no photo drew its name
   // against its top edge), the photo taking it back with negative margins
   // so a tile with one draws as it did.
+  // Moved for 3.26.0 (from e75a1fb2…, the first screen, for every page): a
+  // logo stays in the bar from the start; the identity is a grid (the
+  // name centred on the mark, the description under the name, 65ch); the
+  // greeting is 65ch; the questions are one row that scrolls on a phone;
+  // a way to reach the business is an outlined button with an ink badge,
+  // its hover for a mouse only; the phone's notice is two lines, 80ch
+  // wide elsewhere; the offerings' arrows sit in the head (44px), a
+  // photo-less tile is as tall as its words, a summary up to three lines.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "e75a1fb2d9da514512b63d7daa52aac86721850b8e0a4d25a64b60d2010b2075"
+    "739422b205e0d67817c5524293fa5d31d1c43f79716bd526d1d5a4b7d7d4f04f"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -686,7 +694,15 @@ for (const [w, h, mobile, scheme, accent] of [
         assert.ok(await until(page, `window.__ready === true`), "handed over");
         // Nothing of a handed-over page arrives a second time.
         assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-page-enter").length`), 0, "no entrance over a server-drawn page");
-        assert.equal(await page.evaluate(`document.getAnimations().filter((a) => a.playState === "running" && /gl-/.test(a.animationName || "")).length`), 0);
+        assert.deepEqual(await page.evaluate(`document.getAnimations().filter((a) => a.playState === "running" && /gl-/.test(a.animationName || "")).map((a) => a.animationName + " " + a.effect.target.className)`), []);
+        // Handed over hidden, then shown: the request row is read once it is
+        // laid out, and the bar does not say it a second time (3.26.0).
+        assert.ok(
+          await until(page, `(() => { const l = document.querySelector(".${P}-page-lead"); const q = document.querySelector(".${P}-page-top-req");
+            if (!l || !q) return true; const r = l.getBoundingClientRect();
+            return (r.top < innerHeight && r.bottom > 64) === (getComputedStyle(q).display === "none"); })()`),
+          "the bar's request button follows the row after a hand-over"
+        );
         const window_ = await page.evaluate<Record<string, string[]>>(PARTS);
         assert.ok(window_.question && window_.request && window_.contact && window_.box, JSON.stringify(window_));
         for (const part of Object.keys(server)) {

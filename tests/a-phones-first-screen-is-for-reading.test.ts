@@ -90,7 +90,9 @@ test(
         assert.equal(l.footInLog, true, `${look}: the foot is in the conversation`);
         assert.ok(l.composer <= 100, `${look}: the box and its notice take ${l.composer}px`);
         assert.ok(l.reading >= 650, `${look}: ${l.reading}px to read in`);
-        assert.equal(l.noteH, 44, `${look}: one line, a finger high`);
+        // 3.26.0: two lines (the first sentence whole), the link's reach a
+        // finger high.
+        assert.ok(l.noteH >= 44 && l.noteH <= 48, `${look}: two lines, ${l.noteH}px`);
         // The whole sentence is in the page, and the link beside it.
         assert.equal(l.noteText, `${NOTICE} Aydınlatma metni`);
         assert.equal(l.link, "Aydınlatma metni");
@@ -145,8 +147,9 @@ test(
         await page.open(vp, { mobile: true });
         await mount(page);
         const all = await reaches(page);
-        // The notice's link, the foot's privacy link and the host's button.
-        assert.ok(all.length >= 3 && all.some((t) => t.name === "Çerez ayarları"), `${tag}: ${JSON.stringify(all)}`);
+        // The notice's link and the host's button (3.26.0: an open page's
+        // foot no longer repeats the privacy link).
+        assert.ok(all.length >= 2 && all.some((t) => t.name === "Çerez ayarları"), `${tag}: ${JSON.stringify(all)}`);
         for (const t of all) assert.deepEqual({ name: t.name, up: t.up, mid: t.mid, down: t.down }, { name: t.name, up: true, mid: true, down: true }, `${tag}: ${t.name}`);
         // The words are as small as they were: only the reach grew.
         for (const t of all) assert.ok(t.h <= 44, `${tag}: ${t.name} ${t.h}px`);

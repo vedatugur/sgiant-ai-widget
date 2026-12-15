@@ -195,7 +195,8 @@ test("the strip's CSS is one: the window's sheet is written with the host's call
   assert.match(css, new RegExp(`\\.host \\.${PAGE_OFFERS_CLASS.item}\\{flex:0 0 min\\(260px,78%\\)`));
   assert.match(css, /scroll-snap-type:x mandatory/);
   assert.match(css, /aspect-ratio:4\/3/);
-  assert.match(css, /-webkit-line-clamp:2/);
+  // 3.26.0: up to three lines of a summary.
+  assert.match(css, /-webkit-line-clamp:3/);
   assert.ok(!/transition|animation/.test(css), "the shared box carries no motion: nothing moves at the hand-over");
   assert.deepEqual([PAGE_OFFERS.tileMax, PAGE_OFFERS.tileShare, PAGE_OFFERS.gap], [260, 78, 12]);
   const sheet = readFileSync(join(import.meta.dirname, "..", "src", "page-styles.ts"), "utf8");

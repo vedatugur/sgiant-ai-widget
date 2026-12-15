@@ -766,6 +766,12 @@ function build(
   // A logo is a lockup that carries the name: the heading is then for a
   // screen reader only, not the name a second time beside its picture.
   if (page.logo) h1.classList.add(`${PREFIX}-page-sr`);
+  // THE BAR'S MARK FROM THE FIRST SCREEN (3.26.0, the owner, 2026-12-15):
+  // the logo the page gives the bar (its wide logo, or its symbol when the
+  // page chose it; the host decides which it passes as `logo`) stays from
+  // the start, in a 160x32 box that fits either. A bar with no picture,
+  // only the name, still gives way to the opening view (CSS `-page-blank`).
+  if (page.logo) brand.classList.add(`${PREFIX}-page-brand-mark`);
   brand.append(h1);
   const actions = node("div", "page-actions");
   top.append(brand, actions);
@@ -881,7 +887,9 @@ function build(
   const main = node("main", "page-main");
   main.id = `${PREFIX}-page-main`;
   const foot = node("footer", "page-foot");
-  if (page.privacyUrl) {
+  // THE PRIVACY LINK ONCE (3.26.0): an open page links to it in the notice
+  // under the box, always in view; the foot says it only on a closed page.
+  if (page.privacyUrl && page.state === "off") {
     const a = outLink(node("a"), page.privacyUrl);
     a.textContent = w.privacy;
     foot.append(a);
@@ -1201,9 +1209,12 @@ function build(
     big.setAttribute("aria-hidden", "true");
     id.append(big);
     // The host's opening (3.18.0) says who the business is itself.
+    // THE DESCRIPTION IS THE NAME'S SUBTITLE (3.26.0): in the identity
+    // block, under the name (a grid, page-styles), so it reads as who the
+    // business is and the greeting under it as what to do.
     if (!openingSlot) {
+      if (page.description) id.append(node("p", "page-desc", page.description));
       hero.append(id);
-      if (page.description) hero.append(node("p", "page-desc", page.description));
       if (page.demo) hero.append(node("p", "page-demo", w.demo));
     }
 
@@ -1256,6 +1267,39 @@ function build(
       b.addEventListener("click", askForm(f, chipIndex));
       lead.append(b);
     });
+    // THE BAR'S REQUEST BUTTON WAITS FOR THE ROW TO GO (3.26.0): while the
+    // request row is on screen the bar does not say it a second time; it
+    // comes in once the row is scrolled away, or put away with the opening
+    // view (a question asked). The row is read under the bar, which the
+    // conversation scrolls beneath. With no observer, the button is shown.
+    const topReq = top.querySelector<HTMLElement>(`.${PREFIX}-page-top-req`);
+    const leadOn = `${PREFIX}-page-top-lead-on`;
+    /** Is the request row on screen, below the bar? Read from where it is
+     *  drawn (on the log's scroll, a resize, the opening placed or put
+     *  away), not from an observer that may report late. */
+    let leadRead = false;
+    const syncLeadOn = (): void => {
+      if (!topReq) return;
+      let on = false;
+      if (lead.isConnected && lead.childElementCount && lead.getClientRects().length) {
+        const r = lead.getBoundingClientRect();
+        const below = top.getBoundingClientRect().bottom;
+        const end = controls?.log.getBoundingClientRect().bottom ?? window.innerHeight;
+        on = r.bottom > below && r.top < end;
+      }
+      // The button fades in only when it comes back, never on a first
+      // paint (a server-drawn page hands over with nothing arriving).
+      if (!on && leadRead && top.classList.contains(leadOn)) top.classList.add(`${PREFIX}-page-top-req-back`);
+      top.classList.toggle(leadOn, on);
+      if (lead.isConnected && lead.getClientRects().length) leadRead = true;
+    };
+    if (topReq && lead.childElementCount) {
+      top.classList.add(leadOn);
+      window.addEventListener("resize", syncLeadOn, { passive: true });
+      cleanups.push(() => window.removeEventListener("resize", syncLeadOn));
+      // Read again once the page is shown (a host shows it in `onReady`).
+      root.addEventListener(`${PREFIX}:ready`, syncLeadOn, { once: true });
+    }
     const requests = node("div", "page-chips");
     page.forms.slice(leading.length, 3).forEach((f, i) => {
       const chip = node("button", "page-chip page-chip-req");
@@ -1310,6 +1354,31 @@ function build(
       });
     };
 
+    /** THE QUESTIONS IN ONE ROW ON A PHONE (3.26.0, page-styles): the row
+     *  says which ways it can still scroll, so its edges fade only there. */
+    let chipRow: HTMLElement | null = null;
+    const syncChipRow = (): void => {
+      if (!chipRow) return;
+      const max = chipRow.scrollWidth - chipRow.clientWidth;
+      const at = Math.abs(chipRow.scrollLeft);
+      chipRow.toggleAttribute("data-aiw-more-start", max > 1 && at > 1);
+      chipRow.toggleAttribute("data-aiw-more-end", max > 1 && at < max - 1);
+    };
+    const watchChipRow = (row: HTMLElement): void => {
+      if (chipRow === row) return syncChipRow();
+      chipRow = row;
+      row.addEventListener("scroll", syncChipRow, { passive: true });
+      const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(syncChipRow) : null;
+      sizes?.observe(row);
+      const kids = typeof MutationObserver === "function" ? new MutationObserver(syncChipRow) : null;
+      kids?.observe(row, { childList: true });
+      cleanups.push(() => {
+        row.removeEventListener("scroll", syncChipRow);
+        sizes?.disconnect();
+        kids?.disconnect();
+      });
+      syncChipRow();
+    };
     const placeOpening = (): void => {
       if (!controls) return;
       const { log, suggestionsEl } = controls;
@@ -1326,9 +1395,13 @@ function build(
       const hostLeads = !!openingSlot?.querySelector("[data-sgiant-aiw-request]");
       after.replaceChildren(...(lead.childElementCount && !hostLeads ? [lead] : []), suggestionsEl);
       suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
+      watchChipRow(suggestionsEl);
+      syncLeadOn();
+      // THE WAYS TO REACH IT ON THE FIRST SCREEN (3.26.0): right after the
+      // questions, before the offerings; on a phone they were under the box.
+      if (contacts) after.append(contacts);
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
-      if (contacts) after.append(contacts);
       placeSlots();
       placeFoot();
       // The opening view is read from its top; a conversation kept from
@@ -1362,10 +1435,12 @@ function build(
       if (own.length) hero.append(...own);
       const first = slotAt("hero-end");
       if (first.length) hero.append(...first);
+      // "before-contacts" (3.16.0) is where the ways to reach it were: after
+      // the offerings and the requests. Since 3.26.0 those ways come first,
+      // so the sections keep their place at the end of the view.
       const low = slotAt("before-contacts");
       if (!low.length) return;
-      if (contacts && contacts.parentNode === after) contacts.before(...low);
-      else after.append(...low);
+      after.append(...low);
     };
 
     /** THE SUGGESTED QUESTIONS STAY (3.9.0). On the opening view they sit
@@ -1953,6 +2028,9 @@ function build(
         // the given-way bar above, so on the scroll that hands the bar over
         // it already reads the new state and lets the bar come in (3.24.0).
         if (glass) cleanups.push(followBarWithLog(c.log, top));
+        // The bar's request button follows the request row (3.26.0).
+        c.log.addEventListener("scroll", syncLeadOn, { passive: true });
+        cleanups.push(() => c.log.removeEventListener("scroll", syncLeadOn));
         // One live answer helper, after the last visitor message (3.12.0).
         cleanups.push(
           watchAnswerHelpers(c.log, () => {
@@ -1973,11 +2051,13 @@ function build(
             dockChips();
             if (formSlot.parentNode === after && formSlot.childElementCount) after.after(formSlot);
           }
+          syncLeadOn();
         };
         const watch = new MutationObserver(syncBlank);
         watch.observe(c.panel, { attributes: true, attributeFilter: ["class"] });
         cleanups.push(() => watch.disconnect());
         syncBlank();
+        syncLeadOn();
       },
       onLogReset: () => placeOpening(),
     };

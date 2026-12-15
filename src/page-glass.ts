@@ -50,7 +50,9 @@ type Scheme = keyof typeof GLASS_TOKENS;
  * `wash`: the accent's share at the centre of each of the two washes.
  */
 export const GLASS = {
-  bar: { light: 0.72, dark: 0.76 },
+  // 3.26.0: 0.92 (was 0.72 / 0.76): the questions scrolling under the bar
+  // read through it beside its button; now only a tint of them shows.
+  bar: { light: 0.92, dark: 0.92 },
   field: { light: 0.8, dark: 0.74 },
   chip: { light: 0.74, dark: 0.74 },
   knob: { light: 0.72, dark: 0.72 },
@@ -230,7 +232,7 @@ const FADE = `-webkit-mask-image:linear-gradient(to top,transparent,black ${GLAS
 const CHIP = "background:var(--pg-glass-chip);border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi)";
 const REQUEST = (ink: string): string =>
   `background:var(--pg-glass-chip);border-color:color-mix(in srgb,${ink} 45%,transparent);box-shadow:inset 0 1px 0 var(--pg-glass-hi)`;
-const LINK = "background:var(--pg-glass-chip);border-color:var(--pg-glass-edge)";
+const LINK = "background:transparent;border-color:var(--pg-glass-edge)";
 /** The box: the most opaque of the tints, with a soft shadow. */
 const BOX = "background:var(--pg-glass-field);border-color:var(--pg-glass-edge);box-shadow:inset 0 1px 0 var(--pg-glass-hi),var(--pg-glass-shadow)";
 const SEND = (accent: string): string =>
@@ -342,11 +344,23 @@ export function pageGlassCss(): string {
     // long name ends in an ellipsis at a set width, so the bar never takes a
     // second line. Not drawn while the bar is clear or given way.
     `${G} .${P}-page-top-req{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;max-width:min(200px,36vw);min-height:var(--pg-hit);margin-inline-end:4px;padding-block:0;padding-inline:14px;border:1px solid var(--pg-accent);border-radius:22px;background:var(--pg-accent);color:var(--pg-on-accent);font:inherit;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:transform 120ms ${enter}}`,
-    `${G} .${P}-page-top-req-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+    // 3.26.0: A FORM'S NAME IS NOT CUT. A long name ("Demande de
+    // réservation") goes onto a second line, hyphenated by the page's
+    // language, before it is ever cut (after the second line only); on a
+    // phone the button takes a little more of the bar and smaller type, and
+    // the brand gives way first. Still one finger high.
+    `${G} .${P}-page-top-req-t{min-width:0;overflow:hidden;white-space:normal;overflow-wrap:break-word;hyphens:auto;text-align:center;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}`,
+    `@media (max-width:480px){${G} .${P}-page-top-req{max-width:min(200px,50vw);padding-inline:8px;font-size:13px;line-height:1.15}}`,
+    `@media (max-width:360px){${G} .${P}-page-top-req{max-width:56vw;font-size:12px}}`,
     `${G} .${P}-page-top-req:active{transform:scale(.97)}`,
     `${G} .${P}-page-top-req:focus-visible{outline-color:var(--pg-text)}`,
     `@media (hover:hover) and (pointer:fine){${G} .${P}-page-top-req:hover{filter:brightness(1.06)}}`,
     `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-top-req,${G} .${P}-page-top.${P}-page-top-hidden .${P}-page-top-req{display:none}`,
+    // 3.26.0: NOT TWICE ON ONE SCREEN. While the request row under the
+    // greeting is in view the bar leaves its button out; it fades in once
+    // the row is scrolled away or put away (./page-view).
+    `${G} .${P}-page-top.${P}-page-top-lead-on .${P}-page-top-req{display:none}`,
+    `${G} .${P}-page-top-req-back .${P}-page-top-req{animation:${P}-gl-fade 200ms ${enter}}`,
     // With the button in the bar a phone's bar is full: the brand gives way
     // first (the logo's box shrinks, the name ends in an ellipsis), so the
     // button and the controls keep their size and nothing wraps.

@@ -187,8 +187,10 @@ test(
           column: Math.round(strip.getBoundingClientRect().width),
         };
       })()`);
-      // 3.19.0: the requests lead, under the greeting.
-      assert.deepEqual(shape.order, ["requests", "questions", "offers", "contact"]);
+      // 3.19.0: the requests lead, under the greeting. 3.26.0: the ways to
+      // reach the business come before the offerings (reachable on a phone's
+      // first screen).
+      assert.deepEqual(shape.order, ["requests", "questions", "contact", "offers"]);
       assert.equal(shape.tag, "SECTION");
       assert.equal(shape.heading, "Sunduklarımız");
       assert.ok(shape.labelled);
@@ -294,13 +296,13 @@ test(
           count: host.querySelector(".${P}-offers-count").textContent,
           summaryLines: Math.round(parseFloat(getComputedStyle(host.querySelector(".${P}-offer-summary")).webkitLineClamp)),
           animated: host.querySelector(".${P}-offers").classList.contains("${P}-offers-in"),
-          arrows: [...host.querySelectorAll(".${P}-offers-nav")].map((b) => getComputedStyle(b).display),
+          arrows: [...host.querySelectorAll(".${P}-offers-nav")].map((b) => b.getClientRects().length ? "shown" : "none"),
         };
       })()`);
       assert.equal(row.label, "Sunduklarımız");
       assert.deepEqual(row.items, ["Deniz Odası", "Havalimanı transferi", "Kahvaltı", "Spa"], "four at most");
       assert.equal(row.count, "1 / 4");
-      assert.equal(row.summaryLines, 2);
+      assert.equal(row.summaryLines, 3);
       assert.equal(row.animated, true);
       assert.deepEqual(row.arrows, ["none", "none"], "no arrows on a touch screen");
       // Scrolled to its end, the count says the last.
@@ -314,13 +316,19 @@ test(
       assert.deepEqual(ev.map((e) => e.itemIds), [[SEA], [SEA, TRANSFER, "a-3", "a-4"], ["a-3"]]);
       await collect(page);
 
-      // A mouse: the arrows, the first hidden at the start.
+      // A mouse: the arrows, beside the heading (3.26.0), the first disabled
+      // at the start (it keeps its place, so the next does not move).
       await page.open([1280, 800]);
-      await mount(page, { replies: [{ say: SHOW(["Deniz Odası", "Havalimanı transferi"]) }], patch: { offerings: many } });
+      await mount(page, { replies: [{ say: SHOW(["Deniz Odası", "Havalimanı transferi", "Kahvaltı", "Spa"]) }], patch: { offerings: many } });
       await ask(page, "Neler var?");
       assert.ok(await until(page, `document.querySelector(".${P}-offer-host ul")`));
-      const arrows = await page.evaluate<string[]>(`[...document.querySelectorAll(".${P}-offer-host .${P}-offers-nav")].map((b) => b.hidden ? "hidden" : getComputedStyle(b).display)`);
-      assert.equal(arrows[0], "hidden");
+      const arrows = await page.evaluate<Record<string, any>>(`(() => {
+        const host = [...document.querySelectorAll(".${P}-offer-host")].pop();
+        const navs = [...host.querySelectorAll(".${P}-offers-nav")];
+        const head = host.querySelector(".${P}-offers-head");
+        return { inHead: navs.every((b) => head.contains(b)), disabled: navs.map((b) => b.disabled), size: navs.map((b) => Math.round(b.getBoundingClientRect().height)), shown: navs.every((b) => b.getClientRects().length > 0) };
+      })()`);
+      assert.deepEqual(arrows, { inHead: true, disabled: [true, false], size: [44, 44], shown: true });
     }, BROWSER);
   }
 );

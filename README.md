@@ -681,6 +681,39 @@ const page = createSitePage({
   `data-sgiant-aiw-bar="clear"` has the glass page's bar clear while it is at
   the top (no sheet, no line, no brand; the controls on their own dark ground
   with white ink). Scrolled, or once a question is asked, the bar is as it was.
+- **The page's first screen** (3.26.0, page mode only): the bar shows the
+  logo it is given (`page.logo`: a wide logo, or a square symbol when the
+  host passes that) from the start, in a 160x32 box that fits either; a bar
+  with only the name still waits for the scroll,
+  and its request button is hidden while the request row under the greeting
+  is on screen. The name sits centred beside the mark with the description
+  under it as a muted subtitle; the description and the greeting are capped
+  at 65ch. Below 640px the questions are one row that scrolls sideways (an
+  edge fade where there is more, keyboard and touch reachable). A long name
+  on the bar's request button wraps to two lines on a phone instead of being
+  cut, and the bar's sheet is 0.92 opaque in light and dark. The ways
+  to reach the business come before the offerings and are outlined buttons
+  with a round icon badge, no longer the questions' look. The offerings'
+  arrows sit beside the heading (44px, fine pointers only), a summary shows up
+  to three lines, a card without a photo no longer stretches, and the counter
+  says what is visible ("1–2 / 3"). On a phone the AI notice shows two lines
+  (tap the link for the rest); on an open page the privacy link is in the
+  notice only, not again in the foot; the notice is capped at 80ch on wide
+  screens. Other embedders (launcher, inline, panel) are unchanged.
+  An availability card drawn with a pending price now waits for it: it is
+  read again after the `retryAfterMs` of the newest answer (500 ms to 60 s)
+  for as long as the answer is `pending`, and stops on `shown`, on `none`,
+  after two failed reads in a row, 90 s after it was first drawn, or when
+  the page is closed. The totals are put in place in the lines kept for
+  them (nothing moves; the buttons, the focus and an open form are left
+  alone) and said in the hint's polite status region. A card drawn with its
+  price already shown asks for nothing more.
+  A `select` with `optionHints` (every mode) shows the chosen option's hint
+  as a line under the field, also in stepped forms and a booking request's
+  room type: read politely and with the field, one line's room held from the
+  start so a choice moves nothing, and no line when no option has a hint.
+  The select stays the browser's own. Until now a select's hints were read
+  but never drawn.
 - **A long form asks one step at a time** (3.25.0): a form whose fields name
   two or more `step`s shows one step with "Step n of m", Continue and Back. A
   field with `showWhen` is shown only for the named answers of an earlier

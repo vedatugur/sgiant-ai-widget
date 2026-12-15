@@ -495,7 +495,11 @@ test(
       await mount(page, { footLinks: 3 });
       const foot = await page.evaluate<{ labels: string[]; types: string[]; height: number; color: boolean; under: string }>(`(() => {
         const bs = [...document.querySelectorAll(".${P}-page-foot .${P}-page-foot-btn")];
-        const a = document.querySelector(".${P}-page-foot a");
+        // 3.26.0: an open page links its privacy notice in the notice under
+        // the box only; the foot's links are drawn in the muted ink.
+        const a = document.createElement("span");
+        a.style.color = "var(--pg-muted)";
+        document.querySelector(".${P}-page-foot").append(a);
         const cs = getComputedStyle(bs[0]);
         return { labels: bs.map((b) => b.textContent), types: bs.map((b) => b.type), height: bs[0].getBoundingClientRect().height,
           color: cs.color === getComputedStyle(a).color, under: cs.textDecorationLine };
@@ -503,7 +507,7 @@ test(
       assert.deepEqual(foot.labels, ["Bağlantı 1", "Bağlantı 2"]);
       assert.deepEqual(foot.types, ["button", "button"]);
       assert.ok(foot.height >= 32, String(foot.height));
-      assert.ok(foot.color, "the privacy link's colour");
+      assert.ok(foot.color, "the foot links' colour");
       assert.equal(foot.under, "underline");
       await page.evaluate(`document.querySelectorAll(".${P}-page-foot-btn")[1].click()`);
       await page.evaluate(`document.querySelectorAll(".${P}-page-foot-btn")[0].focus()`);

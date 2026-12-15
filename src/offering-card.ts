@@ -180,17 +180,36 @@ export function buildRow(
   };
   const prev = nav(-1);
   const next = nav(1);
-  if (items.length > 1) rail.append(prev, next);
+  // BESIDE THE HEADING (3.26.0): the arrows sat over the tiles' words; now
+  // they follow the count in the head, and are off (not gone) at an end,
+  // so nothing in the head moves as the row scrolls. Not drawn at all when
+  // every tile is in view.
+  if (items.length > 1) {
+    const arrows = n("span", `${C.nav}s`);
+    arrows.append(prev, next);
+    head.append(arrows);
+    if (!head.parentNode) strip.prepend(head);
+  }
   const sync = () => {
     const max = list.scrollWidth - list.clientWidth;
     const at = Math.abs(list.scrollLeft);
-    prev.hidden = at <= 2;
-    next.hidden = at >= max - 2;
+    prev.disabled = at <= 2;
+    next.disabled = at >= max - 2;
+    const arrows = prev.parentElement;
+    if (arrows) arrows.hidden = max <= 2;
     if (count) {
-      const first = list.querySelector<HTMLElement>(`.${C.item}`);
-      const step = (first?.offsetWidth ?? 1) + 12;
-      const i = at >= max - 2 && max > 2 ? items.length : Math.min(items.length, Math.round(at / step) + 1);
-      count.textContent = fill(w.count, { n: i, total: items.length });
+      // THE COUNT SAYS WHAT IS IN VIEW (3.26.0): "1–3 / 4" when three
+      // tiles are seen whole, "2 / 4" when one is.
+      const box = list.getBoundingClientRect();
+      const seen: number[] = [];
+      list.querySelectorAll<HTMLElement>(`.${C.item}`).forEach((li, i) => {
+        const r = li.getBoundingClientRect();
+        if (r.width && r.left >= box.left - 2 && r.right <= box.right + 2) seen.push(i + 1);
+      });
+      const first = seen.length ? Math.min(...seen) : 1;
+      const last = seen.length ? Math.max(...seen) : 1;
+      const shown = last > first ? `${first}\u2013${last}` : String(first);
+      count.textContent = fill(w.count, { n: shown, total: items.length });
     }
   };
   let frame = 0;

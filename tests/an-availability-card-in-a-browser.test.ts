@@ -182,34 +182,58 @@ test(
 );
 
 test(
-  "in a browser: with no price, nothing that looks like one; pending is asked once more, then drawn",
+  "in a browser: with no price, nothing that looks like one; a pending price is waited for and put in its kept place",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
       await page.open([1280, 800]);
       const bare = card({ priceState: "pending", retryAfterMs: 600, rooms: [{ ...card().rooms[0], price: null }, card().rooms[1]] });
-      await mount(page, { cards: [bare, card()] });
+      // 3.26.0: pending twice more, then the price (it read once more only).
+      await mount(page, { cards: [bare, bare, bare, card()] });
       await ask(page, "12-16 Haziran fiyat?");
       assert.ok(await until(page, `document.querySelector(".${P}-avail-pending")`));
       let t = await text(page, `.${P}-avail`);
       assert.doesNotMatch(t, /₺|€|TRY|\d+[.,]\d{2}/, "no figure while the price is asked for");
       assert.match(t, /otelin fiyatı alınıyor/);
-      assert.ok(await until(page, `document.querySelector(".${P}-avail-total") && !document.querySelector(".${P}-avail-pending")`));
+      // The price's two lines are kept, unseen and unread; the visitor is on
+      // the room's button.
+      const before = await page.evaluate<Record<string, any>>(`(() => {
+        const box = document.querySelector("[data-aiw-price-wait]");
+        const b = document.querySelector(".${P}-avail-room-bottom button");
+        b.focus();
+        window.__btn = b;
+        const r = box.getBoundingClientRect();
+        return { seen: getComputedStyle(box).visibility, aria: box.getAttribute("aria-hidden"), h: Math.round(r.height), top: Math.round(document.querySelector(".${P}-avail-room").getBoundingClientRect().height) };
+      })()`);
+      assert.equal(before.seen, "hidden");
+      assert.equal(before.aria, "true");
+      assert.ok(before.h > 30, `two lines kept: ${before.h}`);
+      assert.ok(await until(page, `document.querySelector(".${P}-avail-total") && !document.querySelector(".${P}-avail-pending")`, 6000));
+      const after = await page.evaluate<Record<string, any>>(`(() => {
+        const p = document.querySelector(".${P}-avail-price");
+        return { h: Math.round(p.getBoundingClientRect().height), room: Math.round(document.querySelector(".${P}-avail-room").getBoundingClientRect().height), same: document.activeElement === window.__btn, kept: !!document.querySelector("[data-aiw-price-wait]"), said: [...document.querySelectorAll(".${P}-avail [role=status]")].map((e) => e.textContent).join(" | ") };
+      })()`);
+      assert.equal(after.h, before.h, "the totals take the kept lines");
+      assert.equal(after.room, before.top, "the room does not move");
+      assert.ok(after.same, "the button the visitor is on is the same, still focused");
+      assert.equal(after.kept, false);
+      assert.match(after.said, /Deniz manzaralı oda: ₺17\.600,00/, "told politely, in the hint's own region");
       t = await text(page, `.${P}-avail`);
       assert.match(t, /₺17\.600,00/);
-      await new Promise((r) => setTimeout(r, 900));
+      await new Promise((r) => setTimeout(r, 1500));
       const reads = (await page.evaluate<Array<{ url: string }>>("window.__calls")).filter((c) => c.url.startsWith("/public/ai/availability/"));
-      assert.equal(reads.length, 2, "once more, and never again");
+      assert.equal(reads.length, 4, "read until it came, and never again");
 
-      // Still pending on the second read: drawn without a price and without the line.
+      // Pending, then none: drawn without a price and without the line.
       await page.open([1280, 800]);
-      await mount(page, { cards: [bare, bare] });
+      await mount(page, { cards: [bare, card({ priceState: "none", rooms: bare.rooms })] });
       await ask(page, "12-16 Haziran fiyat?");
       assert.ok(await until(page, `window.__calls.filter((c) => c.url.startsWith("/public/ai/availability/")).length === 2`));
       await new Promise((r) => setTimeout(r, 200));
       t = await text(page, `.${P}-avail`);
       assert.doesNotMatch(t, /₺|alınıyor/);
       assert.match(t, /Müsait/);
+      assert.equal(await page.evaluate(`document.querySelectorAll("[data-aiw-price-wait]").length`), 0);
     }, BROWSER);
   }
 );

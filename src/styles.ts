@@ -628,6 +628,9 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-site-form-label,.${PREFIX}-site-form-sub{font-size:var(--aiw-font-xs);font-weight:600;color:var(--aiw-text)}
 .${PREFIX}-site-form-sub{font-weight:500;color:var(--aiw-muted)}
 .${PREFIX}-site-form-help{font-size:var(--aiw-font-xs);color:var(--aiw-muted)}
+/* 3.26.0: the chosen option's hint under a dropdown. One line's room is held
+   from the start, so a choice with or without a hint moves nothing. */
+.${PREFIX}-sf-select-hint{min-height:calc(var(--aiw-font-xs) * 1.45);margin-top:4px;font-size:var(--aiw-font-xs);line-height:1.45;color:var(--aiw-muted)}
 .${PREFIX}-field-invalid .${PREFIX}-site-form-rule{display:none}
 /* 3.14.0: the check-in and check-out side by side only where both fit. A
    date box needs about 10.6em of its own font (169px at 16px in Chrome:

@@ -200,18 +200,19 @@ test("six questions: all drawn, each reachable at 320 and 390, on the opening vi
       assert.ok(await mount(page, [...SIX, "A seventh question?"]));
       assert.ok(await until(page, `${CHIPS}.length === 6`));
       assert.deepEqual(await page.evaluate(`${CHIPS}.map((c) => c.textContent)`), SIX);
-      // The opening view: every chip inside the screen's width (they wrap),
-      // and reachable by scrolling the conversation; the page never scrolls
+      // The opening view (3.26.0): one row that scrolls sideways; every chip
+      // is brought into the screen's width by the row (as a keyboard's focus
+      // does), and into the conversation's height; the page never scrolls
       // sideways.
       const open = await page.evaluate<{ out: number[]; pageX: number; cut: boolean[] }>(`(() => {
         const log = document.querySelector(".${P}-log");
         return {
-          out: ${CHIPS}.map((c) => c.getBoundingClientRect()).filter((r) => r.left < 0 || r.right > innerWidth + 0.5).map((r) => r.right),
+          out: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" }); return c.getBoundingClientRect(); }).filter((r) => r.left < -0.5 || r.right > innerWidth + 0.5).map((r) => r.right),
           pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          cut: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest" }); const r = c.getBoundingClientRect(), l = log.getBoundingClientRect(); return r.top >= l.top - 0.5 && r.bottom <= l.bottom + 0.5; }),
+          cut: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" }); const r = c.getBoundingClientRect(), l = log.getBoundingClientRect(); return r.top >= l.top - 0.5 && r.bottom <= l.bottom + 0.5; }),
         };
       })()`);
-      assert.deepEqual(open.out, [], `no chip off the side at ${width}`);
+      assert.deepEqual(open.out, [], `each chip scrolls into the width at ${width}`);
       assert.equal(open.pageX, 0, `no sideways page at ${width}`);
       assert.deepEqual(open.cut, SIX.map(() => true), `each chip scrolls into view at ${width}`);
 

@@ -98,7 +98,7 @@ test(
         await mount(page, { patch: {} });
         await page.evaluate(`document.querySelector(".${P}-page").classList.toggle("${P}-page-glass", ${look === "glass"})`);
         const v = await opening(page);
-        assert.deepEqual(v.order, ["lead", "questions", "offers", "contact"], look);
+        assert.deepEqual(v.order, ["lead", "questions", "contact", "offers"], look);
         assert.equal(v.afterGreeting, true, "right under the greeting");
         assert.deepEqual(v.lead.map((b) => [b.text, b.main, b.label]), [[FORMS[0]!.name, true, null], [FORMS[1]!.name, false, null]]);
         assert.equal(v.lead[0]!.top, v.lead[1]!.top, "one row");
@@ -128,7 +128,7 @@ test(
       await page.open([375, 812], { mobile: true });
       await mount(page, { patch: { forms: [THIRD, ...FORMS] } });
       let v = await opening(page);
-      assert.deepEqual(v.order, ["lead", "questions", "offers", "chips", "contact"]);
+      assert.deepEqual(v.order, ["lead", "questions", "contact", "offers", "chips"]);
       assert.deepEqual(v.lead.map((b) => [b.text, b.main]), [["Masa ayırt", true]]);
       assert.deepEqual(v.chips, FORMS.map((f) => `Talep bırak: ${f.name}`));
       await page.evaluate(`document.querySelectorAll(".${P}-page-chips > .${P}-page-chip-req")[1].click()`);
@@ -144,7 +144,7 @@ test(
       await page.open([375, 812], { mobile: true });
       await mount(page, { patch: { forms: [] } });
       v = await opening(page);
-      assert.deepEqual(v.order, ["questions", "offers", "contact"]);
+      assert.deepEqual(v.order, ["questions", "contact", "offers"]);
     }, BROWSER);
   }
 );

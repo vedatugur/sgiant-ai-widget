@@ -224,6 +224,71 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
   };
 }
 
+// ── A pending price ────────────────────────────────────────────────────────
+
+/** How long a card drawn with a pending price waits for it, at most, from
+ *  when it was first drawn (3.26.0; the server answers `pending` for up to
+ *  90 s, its waits backed off). */
+export const PRICE_WAIT_MS = 90_000;
+/** Reads in a row that may fail before the card stops waiting. */
+export const PRICE_WAIT_FAILURES = 2;
+
+/**
+ * WAITING FOR A PENDING PRICE (3.26.0). A hotel's quote can come after the
+ * card is drawn: the card is read again after the wait the NEWEST answer
+ * asked for (`retryAfterMs`, already clamped to 500 ms - 60 s by
+ * `readAvailabilityCard`), for as long as it says `pending`. It ends with
+ * `onPrice(card)` when an answer says `shown`; with `onGiveUp()` when one
+ * says `none`, after two failed reads in a row, or 90 s after `start`
+ * (a wait is cut short to end on the cap, and its read is the last). The
+ * returned stop ends it with neither (a host disposed, a new check). No DOM:
+ * the card draws what it is told.
+ */
+export function waitForPrice(o: {
+  card: AvailabilityCard;
+  read(): Promise<AvailabilityCard | null>;
+  onPrice(card: AvailabilityCard): void;
+  onGiveUp(): void;
+  now?: () => number;
+}): () => void {
+  const now = o.now ?? (() => Date.now());
+  const start = now();
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let fails = 0;
+  let wait = o.card.retryAfterMs ?? 8000;
+  const end = (fn: () => void): void => {
+    stopped = true;
+    fn();
+  };
+  const schedule = (): void => {
+    const left = PRICE_WAIT_MS - (now() - start);
+    if (left <= 0) return end(o.onGiveUp);
+    timer = setTimeout(() => void tick(), Math.min(Math.min(Math.max(wait, 500), 60_000), left));
+  };
+  const tick = async (): Promise<void> => {
+    timer = undefined;
+    if (stopped) return;
+    const got = await o.read().catch(() => null);
+    if (stopped) return;
+    if (!got) {
+      if (++fails >= PRICE_WAIT_FAILURES) return end(o.onGiveUp);
+      return schedule();
+    }
+    fails = 0;
+    if (got.priceState === "shown") return end(() => o.onPrice(got));
+    if (got.priceState !== "pending") return end(o.onGiveUp);
+    wait = got.retryAfterMs ?? wait;
+    schedule();
+  };
+  if (o.card.priceState === "pending") schedule();
+  else stopped = true;
+  return () => {
+    stopped = true;
+    if (timer !== undefined) clearTimeout(timer);
+  };
+}
+
 // ── Dates ──────────────────────────────────────────────────────────────────
 
 /** Today in a time zone, YYYY-MM-DD: the hotel's today, not the visitor's. */

@@ -144,6 +144,12 @@ const read = (page: Page) =>
     };
   })()`);
 const settled = (page: Page) => new Promise((r) => setTimeout(r, 400)).then(() => read(page));
+/** 3.26.0: the bar's request button waits until the request row under the
+ *  greeting is off screen (under the bar): it is not said twice at once. */
+const leadOff = (page: Page) =>
+  page.evaluate<boolean>(`(() => { const l = document.querySelector(".${P}-page-lead"); if (!l || !l.getClientRects().length) return true; const r = l.getBoundingClientRect(); const end = document.querySelector(".${P}-log").getBoundingClientRect().bottom; return r.bottom <= 64 || r.top >= end; })()`);
+const pastLead = (page: Page) =>
+  page.evaluate(`(() => { const log = document.querySelector(".${P}-log"), l = document.querySelector(".${P}-page-lead"); if (l) log.scrollTop += l.getBoundingClientRect().bottom; log.dispatchEvent(new Event("scroll")); })()`);
 const scrollTo = (page: Page, y: number) =>
   page.evaluate(`(() => { const l = document.querySelector(".${P}-log"); l.scrollTop = ${y}; l.dispatchEvent(new Event("scroll")); })()`);
 
@@ -342,7 +348,9 @@ test(
       await scrollTo(page, 0);
       const s = await settled(page);
       assert.deepEqual({ hidden: s.hidden, inert: s.inert, opacity: s.opacity }, { hidden: false, inert: false, opacity: "1" });
-      assert.equal(s.req?.shown, true, "the request is in the bar");
+      // 3.26.0: in the bar once the request row is scrolled away.
+      await pastLead(page);
+      assert.equal((await settled(page)).req?.shown, true, "the request is in the bar");
       assert.equal(
         await page.evaluate<number>(`window.__calls.filter((c) => c.url.endsWith("/public/ai/chat")).length`),
         1,
@@ -362,9 +370,13 @@ test(
         await mount(page, bar ? { bar } : {});
         const first = await settled(page);
         assert.equal(first.req?.text, BOOKING!.name, `${bar}: drawn`);
-        assert.equal(first.req?.shown, bar === undefined, `${bar}: shown at the top only when the bar is the bar`);
+        // 3.26.0: while the request row under the greeting is on screen, it
+        // says it; the bar's button is there only when the row is not.
+        // Over an opening at the top (host or clear) the bar has no button.
+        assert.equal(first.req?.shown, bar === undefined && (await leadOff(page)), `${bar}: not while the request row is on screen`);
         await scrollTo(page, 300);
-        assert.equal((await settled(page)).req?.shown, true, `${bar}: shown scrolled`);
+        await pastLead(page);
+        assert.equal((await settled(page)).req?.shown, true, `${bar}: shown once the row is scrolled away`);
         await page.evaluate(`document.querySelector(".${P}-page-top-req").click()`);
         assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), `${bar}: the form is drawn`);
         assert.equal(await page.evaluate<number>(`window.__calls.filter((c) => c.url.endsWith("/public/ai/chat")).length`), 0, `${bar}: no turn`);
@@ -393,7 +405,7 @@ test("in a browser: a page with no request has no request button in its bar", { 
 });
 
 test(
-  "in a browser, a 375px phone: a long request name ends in an ellipsis; the brand gives way first and nothing wraps",
+  "in a browser, a 375px and a 320px phone: a long request name is never cut (two lines, in all six languages); the brand gives way first and the bar keeps one row",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -406,6 +418,9 @@ test(
       await page.evaluate(`document.getElementById("q0").click()`);
       assert.ok(await until(page, `document.querySelectorAll(".${P}-msg.${P}-user").length === 1 && !document.querySelector(".${P}-streaming")`));
       await new Promise((r) => setTimeout(r, 400));
+      // 3.26.0: the bar's button is there once the request row is away.
+      await pastLead(page);
+      await settled(page);
       const m = await page.evaluate<Record<string, any>>(`(() => {
         const top = document.querySelector(".${P}-page-top");
         const req = top.querySelector(".${P}-page-top-req");
@@ -414,7 +429,7 @@ test(
         const tb = top.getBoundingClientRect();
         return {
           barH: Math.round(tb.height),
-          cut: t.scrollWidth > t.clientWidth,
+          cut: t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1,
           name: req.textContent,
           reqH: Math.round(req.getBoundingClientRect().height),
           oneRow: new Set(visible.map((b) => Math.round(b.getBoundingClientRect().top))).size,
@@ -425,7 +440,7 @@ test(
           overflow: document.documentElement.scrollWidth - innerWidth,
         };
       })()`);
-      assert.equal(m.cut, true, `the name is cut (${JSON.stringify(m)})`);
+      assert.equal(m.cut, false, `the name is whole (${JSON.stringify(m)})`);
       assert.equal(m.name, long, "and whole for a screen reader");
       assert.ok(m.barH <= 57, `one bar's height (${m.barH})`);
       assert.equal(m.oneRow, 1, "one row");
@@ -433,6 +448,38 @@ test(
       assert.deepEqual(m.small, [], "a finger's 44px");
       assert.equal(m.brandOver, false, "the brand does not run under the controls");
       assert.equal(m.overflow, 0);
+      // A form's name in each page language, at 375 and at 320 (3.26.0: on a
+      // live hotel the French one read "Demande de ...").
+      const names: Record<string, string> = {
+        tr: "Rezervasyon ve erken giriş talebi formu",
+        en: "Booking and early check-in request",
+        de: "Reservierungs- und Frühanreiseanfrage",
+        ru: "Запрос на бронирование и ранний заезд",
+        zh: "预订及提前入住请求表",
+        fr: "Demande de réservation et d'arrivée anticipée",
+      };
+      for (const width of [375, 320]) {
+        if (width !== 375) {
+          await page.open([width, 812], { mobile: true });
+          await mount(page, { bar: "host", name: long });
+          await page.evaluate(`document.getElementById("q0").click()`);
+          assert.ok(await until(page, `document.querySelectorAll(".${P}-msg.${P}-user").length === 1 && !document.querySelector(".${P}-streaming")`));
+          await pastLead(page);
+          await settled(page);
+        }
+        for (const [lang, name] of Object.entries(names)) {
+          const r = await page.evaluate<Record<string, any>>(`(() => {
+            document.documentElement.lang = ${JSON.stringify(lang)};
+            const top = document.querySelector(".${P}-page-top");
+            const t = top.querySelector(".${P}-page-top-req-t");
+            t.textContent = ${JSON.stringify(name)};
+            const req = t.closest("button").getBoundingClientRect();
+            return { cut: t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1, barH: Math.round(top.getBoundingClientRect().height), reqH: Math.round(req.height), inside: req.right <= innerWidth, w: t.clientWidth, sw: t.scrollWidth, h: t.clientHeight, sh: t.scrollHeight, brand: Math.round(top.querySelector(".${P}-page-brand").getBoundingClientRect().width) };
+          })()`);
+          assert.deepEqual({ cut: r.cut, inside: r.inside }, { cut: false, inside: true }, `${width} ${lang}: ${JSON.stringify(r)}`);
+          assert.ok(r.barH <= 57 && r.reqH >= 44, `${width} ${lang}: ${JSON.stringify(r)}`);
+        }
+      }
     }, BROWSER);
   }
 );
@@ -550,7 +597,7 @@ for (const bar of ["host", "clear"]) {
         assert.deepEqual({ away: s.away, onScreen: s.onScreen }, { away: false, onScreen: true }, "the bar comes in");
         const box = await page.evaluate<number[]>(`(() => { const r = document.querySelector(".${P}-page-top").getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; })()`);
         assert.equal(box[0], 0, `its box is at the top of the screen (${box})`);
-        assert.equal(s.req?.shown, true, "with the request");
+        assert.equal(s.req?.shown, await leadOff(page), "with the request once the request row is away");
         // A hand-over and its fling in one go: no leaving during its entrance.
         await scrollTo(page, 0);
         await settled(page);

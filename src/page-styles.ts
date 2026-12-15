@@ -82,8 +82,10 @@ ${pg}.${P}-page-dark .${P}-page-mark .${P}-page-logo-dark{display:block}
 ${pg}.${P}-page-dark .${P}-page-mark .${P}-page-logo-light.${P}-page-has-dark{display:none}
 ${pg} .${P}-page-name{margin:0;min-width:0;font-size:16px;font-weight:650;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* While the opening view shows the business large, the bar does not repeat it.
-   Faded, not removed: a screen reader still reads the heading. */
-${pg}.${P}-page-blank .${P}-page-brand{opacity:0}
+   Faded, not removed: a screen reader still reads the heading. 3.26.0: a
+   logo (wide, or a square symbol) stays from the first screen; only the
+   name alone gives way. */
+${pg}.${P}-page-blank .${P}-page-brand:not(.${P}-page-brand-mark){opacity:0}
 ${pg} .${P}-page-actions{flex:0 0 auto;display:flex;align-items:center;gap:2px}
 ${pg} .${P}-page-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:var(--pg-hit);min-height:var(--pg-hit);padding-block:0;padding-inline:10px;border:0;border-radius:12px;background:transparent;color:var(--pg-text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 ${pg} .${P}-page-btn:hover{background:var(--pg-raised)}
@@ -129,7 +131,7 @@ ${chat} .${P}-turnline-t{background:linear-gradient(90deg,var(--pg-muted) 30%,va
 ${chat} .${P}-form{width:100%;max-width:calc(var(--pg-col) + 32px);margin-inline:auto;padding-block:6px 8px;padding-inline:16px;border-top:0;background:transparent;flex-direction:row;flex-wrap:wrap;align-items:flex-end;column-gap:8px;row-gap:6px}
 ${chat} .${P}-form > .${P}-input{flex:1 1 0;width:auto;min-width:0}
 ${chat} .${P}-form > .${P}-form-row{flex:0 0 auto}
-${chat} .${P}-form > .${P}-saved-note{flex:1 0 100%;text-align:center}
+${chat} .${P}-form > .${P}-saved-note{flex:1 0 100%;padding-inline:max(0px,calc((100% - 80ch) / 2));text-align:center}
 ${chat} .${P}-input{font-size:16px;border-radius:22px;padding-block:11px;padding-inline:16px;background:var(--pg-raised);border-color:var(--pg-border)}
 ${chat} .${P}-input:focus{border-color:var(--pg-ink)}
 /* The box draws its own ring when focused; a second outline round it doubles it. */
@@ -141,9 +143,11 @@ ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
    of a 375px screen. There it is one line and its link: the sentence is
    whole in the page (a screen reader reads all of it) and a tap on it opens
    it whole (data-open, ./page-view). Wider screens are as they were. */
+/* 3.26.0: two lines, not one: the first sentence (that this is an AI) is
+   whole on a 320px screen; the rest is opened by a tap, as before. */
 @media (max-width:480px){
-  ${chat} .${P}-form > .${P}-saved-note{display:flex;justify-content:center;align-items:baseline;gap:6px;min-width:0}
-  ${chat} .${P}-saved-note:not([data-open]) .${P}-saved-text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+  ${chat} .${P}-form > .${P}-saved-note{display:flex;justify-content:center;align-items:flex-end;gap:6px;min-width:0;text-align:start}
+  ${chat} .${P}-saved-note:not([data-open]) .${P}-saved-text{flex:0 1 auto;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;cursor:pointer}
   ${chat} .${P}-form > .${P}-saved-note[data-open]{display:block}
   ${chat} .${P}-saved-note .${P}-saved-link{flex:0 0 auto}
 }
@@ -153,11 +157,9 @@ ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
    it, short of the box, Send and the foot. */
 @media (pointer:coarse) and (max-width:480px){
   ${chat} .${P}-form{row-gap:0;padding-block-end:env(safe-area-inset-bottom,0px)}
-  ${chat} .${P}-form > .${P}-saved-note{align-items:stretch}
-  ${chat} .${P}-saved-note:not([data-open]) .${P}-saved-text,${chat} .${P}-saved-note:not([data-open]) .${P}-saved-link{line-height:var(--pg-hit)}
-  ${chat} .${P}-saved-note[data-open]{padding-block:8px}
-  ${chat} .${P}-saved-note[data-open] .${P}-saved-link{position:relative}
-  ${chat} .${P}-saved-note[data-open] .${P}-saved-link::after{content:"";position:absolute;inset:-14px -8px}
+  ${chat} .${P}-form > .${P}-saved-note{padding-block:6px 8px}
+  ${chat} .${P}-saved-note .${P}-saved-link{position:relative}
+  ${chat} .${P}-saved-note .${P}-saved-link::after{content:"";position:absolute;inset:-14px -8px}
 }
 @media (pointer:coarse) and (min-width:481px){
   ${chat} .${P}-form{padding-block-end:22px}
@@ -206,23 +208,32 @@ ${chat} .${P}-log > .${P}-page-hero-host ~ .${P}-page-after > .${P}-suggestions{
 ${pg} .${P}-page-cover{position:relative;flex:0 0 auto;margin:0;border-radius:${H.radius}px;overflow:hidden;background:var(--pg-raised);aspect-ratio:${H.wideRatio};max-height:${H.wideMaxHeight};width:100%}
 ${pg} .${P}-page-cover picture{display:contents}
 ${pg} .${P}-page-cover img{display:block;width:100%;height:100%;object-fit:cover}
-${pg} .${P}-page-id{display:flex;align-items:flex-end;gap:14px;padding-inline:4px}
-${pg} .${P}-page-cover + .${P}-page-id{margin-top:-40px;padding-inline:16px}
+/* THE IDENTITY (3.26.0): the mark, the name centred on it, and the
+   description under the name, the name's subtitle; on a phone the
+   description takes the whole width under the row. Under a cover the
+   mark overlaps the photo, so the name sits on the mark's lower edge, in
+   the part of the row under the photo, as before. */
+${pg} .${P}-page-id{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:14px;row-gap:6px;padding-inline:4px}
+${pg} .${P}-page-id > *{grid-column:1 / -1}
+${pg} .${P}-page-id > .${P}-page-mark{grid-column:1;grid-row:1}
+${pg} .${P}-page-mark ~ .${P}-page-big,${pg} .${P}-page-mark ~ .${P}-page-desc{grid-column:2}
+${pg} .${P}-page-cover + .${P}-page-id{margin-top:-40px;padding-inline:16px;align-items:end}
 ${pg} .${P}-page-mark{flex:0 0 auto;width:72px;height:72px;border-radius:18px;background:var(--pg-bg);border:3px solid var(--pg-bg);box-shadow:0 2px 10px rgba(0,0,0,.14);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 ${pg} .${P}-page-mark img{width:100%;height:100%;object-fit:contain}
 /* A wide logo (no square symbol): a fixed 200x72 box, the logo fitted in it
    (3.6.2; the page app's server markup mirrors this box). */
 ${pg} .${P}-page-mark-wide{width:200px;padding:8px 12px}
-${pg} .${P}-page-big{margin:0;font-size:clamp(24px,4.2vw,32px);font-weight:700;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere;padding-block-start:6px}
+${pg} .${P}-page-big{margin:0;font-size:clamp(24px,4.2vw,32px);font-weight:700;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere;padding-block-start:0}
 ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:44px}
-${pg} .${P}-page-desc{margin:0;padding-inline:4px;color:var(--pg-muted);font-size:15px;line-height:1.5}
-${pg} .${P}-page-cover ~ .${P}-page-desc{padding-inline:16px}
+${pg} .${P}-page-desc{margin:0;padding-inline:0;max-width:65ch;color:var(--pg-muted);font-size:15px;line-height:1.5}
 /* 3.6.5: the demo pill starts where the name and the description start,
    with a cover as without (it sat 4px in, under a name 16px in). */
 ${pg} .${P}-page-cover ~ .${P}-page-demo{margin-inline:16px}
 ${pg} .${P}-page-demo{align-self:flex-start;margin-inline:4px;padding-block:4px;padding-inline:10px;border-radius:999px;background:color-mix(in srgb,#f59e0b 18%,var(--pg-bg));color:var(--pg-text);font-size:13px;font-weight:600}
 /* The greeting, the first thing the assistant says, a little larger. */
 ${chat}.${P}-blank .${P}-msg.${P}-assistant{font-size:18px;line-height:1.55}
+/* 3.26.0: a line of the greeting is about 65 characters on a wide screen. */
+${chat}.${P}-blank .${P}-log > .${P}-msg.${P}-assistant{max-width:65ch}
 ${pg} .${P}-page-after{display:flex;flex-direction:column;gap:18px}
 ${chat} .${P}-page-after .${P}-suggestions{padding:0;background:transparent;gap:8px}
 ${pg} .${P}-page-chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -253,6 +264,22 @@ ${chat} .${P}-suggestion[aria-pressed="true"]::before{content:"\\2713";content:"
   ${chat} .${P}-suggestions.${P}-suggestions-dock{scrollbar-width:thin}
   ${chat} .${P}-suggestions-dock::-webkit-scrollbar{display:block;height:6px}
 }
+/* 3.26.0, THE QUESTIONS IN ONE ROW ON A PHONE. Under the greeting they
+   took a line each, some 200px of a 375px screen. Below 640px they are one
+   row that scrolls sideways, from the screen's edge to its edge, a long
+   question wrapping inside its own chip (never cut). Its edges fade only
+   where there is more to scroll (data-aiw-more-start/-end, ./page-view);
+   a keyboard tabs from chip to chip and the browser brings each into view
+   (no snapping: a snap pulled a chip brought into view back out of it).
+   Room round the chips for their focus ring, given back with a margin. */
+@media (max-width:639px){
+  ${chat} .${P}-page-after > .${P}-suggestions:not(.${P}-suggestions-dock){flex-wrap:nowrap;align-items:center;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;margin-block:-4px;margin-inline:-16px;padding-block:4px;padding-inline:16px;scroll-padding-inline:16px;--aiw-fade-dir:to right;--aiw-fade-s:#000;--aiw-fade-e:#000;-webkit-mask-image:linear-gradient(var(--aiw-fade-dir),var(--aiw-fade-s),#000 28px,#000 calc(100% - 28px),var(--aiw-fade-e));mask-image:linear-gradient(var(--aiw-fade-dir),var(--aiw-fade-s),#000 28px,#000 calc(100% - 28px),var(--aiw-fade-e))}
+  ${chat} .${P}-page-after > .${P}-suggestions:not(.${P}-suggestions-dock)::-webkit-scrollbar{display:none}
+  ${chat} .${P}-page-after > .${P}-suggestions:not(.${P}-suggestions-dock) > .${P}-suggestion{flex:0 0 auto;max-width:min(280px,78vw)}
+  ${chat} .${P}-page-after > .${P}-suggestions[data-aiw-more-end]{--aiw-fade-e:transparent}
+  ${chat} .${P}-page-after > .${P}-suggestions[data-aiw-more-start]{--aiw-fade-s:transparent}
+  ${pg}[dir=rtl] .${P}-page-after > .${P}-suggestions{--aiw-fade-dir:to left}
+}
 ${pg} .${P}-page-chip-req{border-color:color-mix(in srgb,var(--pg-ink) 45%,transparent);color:var(--pg-ink);background:transparent}
 ${pg} .${P}-page-chip svg{width:18px;height:18px;flex:0 0 auto}
 /* 3.19.0: the business's request(s), first under the greeting, in one row:
@@ -271,9 +298,14 @@ ${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main{background:var(--pg-ac
 ${pg} .${P}-page-contact{display:flex;flex-direction:column;gap:8px}
 ${pg} .${P}-page-h2{margin:0;font-size:13px;font-weight:650;letter-spacing:.02em;text-transform:none;color:var(--pg-muted)}
 ${pg} .${P}-page-links{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
-${pg} .${P}-page-link{display:inline-flex;align-items:center;gap:8px;min-height:var(--pg-hit);padding-inline:14px;border-radius:12px;border:1px solid var(--pg-border);color:var(--pg-text);text-decoration:none;font-size:15px;font-weight:500}
-${pg} .${P}-page-link:hover{border-color:var(--pg-ink)}
-${pg} .${P}-page-link svg{width:18px;height:18px;flex:0 0 auto;color:var(--pg-ink)}
+/* 3.26.0: A WAY TO REACH IT IS NOT A QUESTION. A question is a filled
+   pill; a way to reach the business is an outlined button with no fill,
+   its picture in a round badge of the ink. */
+${pg} .${P}-page-link{display:inline-flex;align-items:center;gap:10px;min-height:var(--pg-hit);padding-block:0;padding-inline:6px 14px;border-radius:12px;border:1px solid var(--pg-border);background:transparent;color:var(--pg-text);text-decoration:none;font-size:15px;font-weight:600}
+@media (hover:hover) and (pointer:fine){
+  ${pg} .${P}-page-link:hover{border-color:var(--pg-ink)}
+}
+${pg} .${P}-page-link svg{box-sizing:content-box;width:16px;height:16px;padding:7px;flex:0 0 auto;border-radius:50%;background:color-mix(in srgb,var(--pg-ink) 13%,transparent);color:var(--pg-ink)}
 ${pg} .${P}-page-address{margin:0;color:var(--pg-muted);font-size:14px}
 /* WeChat (3.11.0): its button is drawn as the links are, and opens a panel
    under them with the ID, a copy button and the QR code. The panel is the
@@ -377,6 +409,8 @@ ${pg} [data-verdict="available"] .${P}-avail-badge{background:var(--pg-ok-bg);co
 ${pg} .${P}-avail-reason{margin:0;font-size:14px;color:var(--pg-muted)}
 ${pg} .${P}-avail-room-bottom{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin-top:4px}
 ${pg} .${P}-avail-price{display:flex;flex-direction:column;gap:1px;min-width:0}
+/* 3.26.0: a price still asked for keeps its two lines, unseen. */
+${pg} .${P}-avail-price[data-aiw-price-wait]{visibility:hidden}
 ${pg} .${P}-avail-total{font-size:20px;font-weight:700;line-height:1.25;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 ${pg} .${P}-avail-cap{font-size:13px;color:var(--pg-muted)}
 ${pg} .${P}-avail-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--pg-hit);padding-block:0;padding-inline:16px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-bg);color:var(--pg-text);font:inherit;font-size:15px;font-weight:600;line-height:1.2;cursor:pointer;text-align:center}
@@ -393,7 +427,7 @@ ${pg} .${P}-avail-callout strong{font-weight:650}
 ${pg} .${P}-avail-warn{background:var(--pg-warn-bg);border:1px solid var(--pg-warn-border)}
 ${pg} .${P}-avail-warn svg{color:var(--pg-warn-ink)}
 ${pg} .${P}-avail-note{display:flex;gap:8px;align-items:flex-start;padding-block:12px 0;padding-inline:16px;font-size:14px;color:var(--pg-muted)}
-${pg} .${P}-avail-rooms + .${P}-avail-note,${pg} .${P}-avail-pending + .${P}-avail-note{border-top:1px solid var(--pg-border)}
+${pg} .${P}-avail-rooms + .${P}-avail-note,${pg} .${P}-avail-pending + .${P}-avail-note,${pg} .${P}-avail-rooms + .${P}-page-sr + .${P}-avail-note{border-top:1px solid var(--pg-border)}
 ${pg} .${P}-avail-note svg{width:17px;height:17px;flex:0 0 auto;margin-top:2px}
 ${pg} .${P}-avail-demo{color:var(--pg-text);font-weight:600}
 ${pg} .${P}-avail-demo svg{color:var(--pg-warn-ink)}
@@ -473,6 +507,7 @@ ${chat} .${P}-site-form .${P}-form-title{font-size:17px;font-weight:650}
 ${chat} .${P}-site-form .${P}-lead-form{gap:14px}
 ${chat} .${P}-site-form-label{font-size:14px}
 ${chat} .${P}-site-form-sub,${chat} .${P}-site-form-help,${chat} .${P}-site-form-prefilled{font-size:13px}
+${chat} .${P}-sf-select-hint{font-size:13px;min-height:calc(13px * 1.45);color:var(--pg-muted)}
 ${chat} .${P}-site-form-pair{font-size:16px}
 ${chat} .${P}-site-form .${P}-form-err{font-size:14px}
 /* A field to fix: its control in the error colour, not a frame round its label. */
@@ -557,15 +592,19 @@ ${pg} .${P}-avail-thumb img{display:block;width:100%;height:100%;object-fit:cove
    (./page-offers); what follows is the page's own: the mouse's arrows,
    hover, press and entrance, the one-item card and the detail. */
 ${offers}
-${pg} .${OC.nav}{display:none;position:absolute;top:50%;z-index:1;width:var(--pg-hit);height:var(--pg-hit);margin-top:calc(var(--pg-hit) / -2);align-items:center;justify-content:center;padding:0;border:1px solid var(--pg-border);border-radius:50%;background:var(--pg-bg);color:var(--pg-text);box-shadow:0 2px 10px rgba(0,0,0,.14);cursor:pointer}
-${pg} .${OC.nav} svg{width:20px;height:20px}
-${pg} .${P}-offers-prev{inset-inline-start:-8px}
-${pg} .${P}-offers-next{inset-inline-end:-8px}
+/* 3.26.0: the mouse's arrows follow the count in the head (they lay over
+   the tiles' words), off at an end; the head keeps their height (the
+   contract's CSS), so nothing moves when they are drawn. */
+${pg} .${OC.nav}s{display:none;flex:0 0 auto;gap:4px}
+${pg} .${OC.nav}{display:inline-flex;width:var(--pg-hit);height:var(--pg-hit);margin:0;align-items:center;justify-content:center;padding:0;border:1px solid var(--pg-border);border-radius:50%;background:var(--pg-bg);color:var(--pg-text);cursor:pointer}
+${pg} .${OC.nav}:disabled{opacity:.4;cursor:default}
+${pg} .${OC.nav} svg{width:18px;height:18px}
 ${pg} .${P}-offers-next svg,${pg}[dir=rtl] .${P}-offers-prev svg{transform:scaleX(-1)}
 ${pg}[dir=rtl] .${P}-offers-next svg{transform:none}
 @media (pointer:fine){
-  ${pg} .${OC.nav}{display:inline-flex}
-  ${pg} .${OC.nav}[hidden]{display:none}
+  ${pg} .${OC.nav}s{display:inline-flex}
+  ${pg} .${OC.nav}s[hidden]{display:none}
+  ${pg} .${OC.nav}:not(:disabled):hover{border-color:var(--pg-ink)}
 }
 ${pg} .${OC.tile}{transition:transform 120ms var(--ease-out)}
 ${pg} .${OC.tile}:active{transform:scale(.98)}
@@ -647,11 +686,12 @@ ${pg} .${P}-offer-detail .${P}-offer-facts{font-size:15px}
   ${pg} .${P}-page-cover + .${P}-page-id{padding-inline:0}
   /* 3.6.5: the name's row has no inset here; the description and the
      demo pill start at its edge (they sat 4px in, x=20 against x=16). */
-  ${pg} .${P}-page-cover ~ .${P}-page-desc{padding-inline:0}
   ${pg} .${P}-page-cover ~ .${P}-page-demo{margin-inline:0}
   ${pg} .${P}-page-mark{width:64px;height:64px}
   ${pg} .${P}-page-mark.${P}-page-mark-wide{width:176px;padding:8px 10px}
   ${pg} .${P}-page-cover + .${P}-page-id .${P}-page-big{padding-block-start:40px}
+  /* The description under the whole row on a phone, not beside the mark. */
+  ${pg} .${P}-page-mark ~ .${P}-page-desc{grid-column:1 / -1}
 }
 @media (prefers-reduced-motion: reduce){
   /* What the business offers (3.8.0): softer, not still. Tiles and cards
