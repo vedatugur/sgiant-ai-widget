@@ -5,8 +5,8 @@
  * An item may carry a STRUCTURED price (`SitePageOffering.prices`): every
  * amount the business entered, one per currency, and the words around them.
  * WHICH currency a visitor sees and HOW it reads are the platform's own pure
- * functions, copied here WORD FOR WORD from sgiant-platform
- * `packages/shared/src/platform/site-price.ts` (at 353df0f4), so the page's
+ * functions, copied here WORD FOR WORD from sgiant-platform's
+ * shared `site-price` module (platform commit 353df0f4), so the page's
  * server, this window and the api's assistant say the same characters.
  * sgiant-frontends runs a test that compares this copy with the platform's in
  * all six languages; change neither without the other.
