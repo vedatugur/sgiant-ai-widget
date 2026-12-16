@@ -144,6 +144,9 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     askAvailability: "{name} için müsaitliğe bakmak istiyorum.",
     askRequest: "{name} için talep bırakmak istiyorum.",
     askAbout: "{name} hakkında bilgi almak istiyorum.",
+    currency: "Para birimi",
+    price: "Fiyat: ",
+    currencyNow: "Fiyatlar artık {currency} olarak gösteriliyor.",
   },
   helper: {
     send: "Gönder",

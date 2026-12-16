@@ -5435,6 +5435,8 @@ export function createAiChatWidget(
       def,
       prefill,
       extras,
+      // 3.27.0: an item's live price under a note or an option.
+      prices: page?.prices?.() ?? null,
       consentText: consent.text,
       privacyUrl: list.privacyUrl,
       // The dates its sent card repeats, in the visitor's language.

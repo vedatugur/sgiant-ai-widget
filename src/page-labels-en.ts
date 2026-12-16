@@ -138,6 +138,9 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     askAvailability: "I would like to check availability for {name}.",
     askRequest: "I would like to leave a request about {name}.",
     askAbout: "I would like to know more about {name}.",
+    currency: "Currency",
+    price: "Price: ",
+    currencyNow: "Prices are now shown in {currency}.",
   },
   helper: {
     send: "Send",

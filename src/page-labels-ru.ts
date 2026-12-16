@@ -211,6 +211,9 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     askAvailability: "Хочу проверить наличие мест: {name}.",
     askRequest: "Хочу оставить заявку: {name}.",
     askAbout: "Хочу узнать подробнее: {name}.",
+    currency: "Валюта",
+    price: "Цена: ",
+    currencyNow: "Цены теперь показаны в валюте: {currency}.",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   helper: {

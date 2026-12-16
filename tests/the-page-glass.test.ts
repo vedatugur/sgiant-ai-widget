@@ -131,9 +131,17 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // link's touch reach is 44px centred on the link (inset-block
   // calc(50% - 22px)) instead of the words' height plus 14px or 15px, which
   // gave 42px with a Linux face; nothing else in the plain sheet changed.
+  // Moved for 3.27.0 (from 0bca121b…, live prices): rules were ADDED for
+  // the strip's currency switch (none matches a page without one), a
+  // price's "Price: " for a screen reader, and an item's name and price
+  // under a form's note or option; a tile's, card's and detail's price
+  // line holds one line's room (min-height) with tabular figures. Then
+  // (6a0f6fbe…): once a question is asked the log keeps a stable scrollbar
+  // gutter on both edges (a form's card no longer widens 11px when the log
+  // starts to scroll) and the notice's link is a 24px target.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "0bca121b74d6ede6dda340a098baa4d91132d7b476001d4ae3ef1523d03479b4"
+    "774421006d4b04195f1ab6890f2c59456856f37c737fa37125d0da2bc6c2cbd3"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

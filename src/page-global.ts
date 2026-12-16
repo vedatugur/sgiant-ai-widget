@@ -45,7 +45,30 @@ export {
   offeringPhotoSrcset,
   offeringTileImg,
   pageOffersCss,
+  pageCurrencyCss,
 } from "./page-offers";
+// Live prices (3.27.0, sgiant-platform#741): the platform's own rule and
+// words, copied, for a host that draws a price on its server; and the page's
+// one currency switch.
+export {
+  SITE_PRICE_CURRENCIES,
+  SITE_PRICE_UNITS,
+  SITE_PRICE_VAT,
+  SITE_CURRENCY_SIGN,
+  readSitePrice,
+  regionOfLanguageTag,
+  siteCurrencyPreference,
+  chooseSiteCurrency,
+  formatSiteAmount,
+  formatSitePrice,
+  sitePriceForVisitor,
+  sitePriceLine,
+  siteCurrencyChoices,
+  siteSwitchCurrency,
+  siteCurrencyButton,
+  siteCurrencyName,
+  siteCurrencyLabel,
+} from "./site-price";
 // The glass look (3.10.0, the default), for a host that draws the page on
 // its server: the same backdrop, bar, questions, box and ink.
 export { pageGlassShellCss, pageGlassInk } from "./page-glass";

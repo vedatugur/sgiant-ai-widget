@@ -203,6 +203,9 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     askAvailability: "我想查看{name}的空房情况。",
     askRequest: "我想就{name}提交请求。",
     askAbout: "我想了解{name}的详情。",
+    currency: "货币",
+    price: "价格：",
+    currencyNow: "价格现以{currency}显示。",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   helper: {

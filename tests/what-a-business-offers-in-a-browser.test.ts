@@ -280,7 +280,8 @@ test(
         ratio: 75,
         img: { loading: "lazy", decoding: "async", alt: "Koya bakan balkonlu bir oda", sizes: "(min-width: 512px) 480px, calc(100vw - 32px)" },
         facts: ["Bilgi 1", "Bilgi 2", "Bilgi 3"],
-        price: "Gecelik 90 EUR'dan",
+        // 3.27.0: a screen reader hears "Fiyat: " first (a hidden word).
+        price: "Fiyat: Gecelik 90 EUR'dan",
         buttons: ["Müsaitliğe bak", "Ayrıntılar"],
         animated: true,
         raw: false,

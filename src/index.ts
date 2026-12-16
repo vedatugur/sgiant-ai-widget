@@ -74,9 +74,38 @@ export {
   offeringPhotoSrcset,
   offeringTileImg,
   pageOffersCss,
+  pageCurrencyCss,
   type OfferingPhotoRef,
   type PageOffersTokens,
 } from "./page-offers";
+// Live prices (3.27.0, sgiant-platform#741): the platform's own rule and
+// words, copied, for a host that draws a price on its server; and the page's
+// one currency switch.
+export {
+  SITE_PRICE_CURRENCIES,
+  SITE_PRICE_UNITS,
+  SITE_PRICE_VAT,
+  SITE_CURRENCY_SIGN,
+  readSitePrice,
+  regionOfLanguageTag,
+  siteCurrencyPreference,
+  chooseSiteCurrency,
+  formatSiteAmount,
+  formatSitePrice,
+  sitePriceForVisitor,
+  sitePriceLine,
+  siteCurrencyChoices,
+  siteSwitchCurrency,
+  siteCurrencyButton,
+  siteCurrencyName,
+  siteCurrencyLabel,
+  type SitePrice,
+  type SitePriceAmount,
+  type SitePriceCurrency,
+  type SitePriceUnit,
+  type SitePriceVat,
+  type SiteCurrencyHints,
+} from "./site-price";
 // A page's typefaces (3.11.0): the six pairs, their @font-face rules and
 // the files to preload, all on the page app's own site.
 export {

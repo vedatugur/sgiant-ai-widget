@@ -114,6 +114,11 @@ ${chat}{position:relative;inset:auto;z-index:auto;flex:1 1 auto;width:100%;max-w
 ${chat} .${P}-header{display:none}
 ${chat} .${P}-chatcol{background:var(--pg-bg)}
 ${chat} .${P}-log{padding-block:16px 20px;padding-inline:max(16px,calc((100% - var(--pg-col)) / 2));gap:14px;background:var(--pg-bg)}
+/* 3.27.0: once a question is asked, the log keeps a scrollbar's room on
+   both edges, so a form's card does not widen when the log starts or stops
+   scrolling (11px between steps with a classic scrollbar). Not in the
+   opening view: there the window lies exactly over the server's page. */
+${pg}:not(.${P}-page-blank) .${P}-panel.${P}-pagechat .${P}-log{scrollbar-gutter:stable both-edges}
 /* 3.6.5: WHAT IS SCROLLED TO STOPS SHORT OF THE BOX. A focused field, a
    form's button or an error brought into view by the browser or by the
    window stops this far from the conversation's edges, never flush against
@@ -139,6 +144,9 @@ ${chat} .${P}-input:focus-visible{outline:none}
 ${chat} .${P}-form-row{min-height:var(--pg-hit)}
 ${chat} .${P}-form-row .${P}-send{margin-left:0;margin-inline-start:auto;min-height:46px;min-width:var(--pg-hit);border-radius:23px;padding-inline:20px}
 ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
+/* 3.27.0: the notice's link is a 24px target at least (WCAG 2.5.8); the
+   padding grows its box, not the line. */
+${chat} .${P}-saved-link{padding-block:5px}
 /* 3.19.0, A PHONE'S FIRST SCREEN. The notice under the box took four lines
    of a 375px screen. There it is one line and its link: the sentence is
    whole in the page (a screen reader reads all of it) and a tap on it opens
@@ -582,6 +590,13 @@ ${chat} .${P}-sf-card:has(.${P}-check:checked){border-color:var(--pg-ink);box-sh
 ${chat} .${P}-sf-card:has(.${P}-check:focus-visible){outline-color:var(--pg-ink)}
 ${chat} .${P}-sf-card-t{font-size:15px;color:var(--pg-text)}
 ${chat} .${P}-sf-card-h{font-size:13px;color:var(--pg-muted)}
+/* 3.27.0: an item a note or an option names, its name and its live price:
+   one line that wraps whole words, the price's line held so a currency
+   switched does not move what is under it. */
+${chat} .${P}-sf-offer{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;margin-top:4px;font-size:14px;line-height:1.45;color:var(--pg-text)}
+${chat} .${P}-sf-offer-n{font-weight:600;overflow-wrap:anywhere}
+${chat} .${P}-sf-offer-p{min-height:1.45em;font-weight:600;font-variant-numeric:tabular-nums}
+${chat} .${P}-sf-card .${P}-sf-offer{margin-top:2px;font-size:13px}
 @media (hover:hover) and (pointer:fine){
   ${chat} .${P}-sf-card:hover{border-color:color-mix(in srgb,var(--pg-text) 70%,var(--pg-bg))}
   ${chat} .${P}-sf-back:hover{color:var(--pg-text)}
@@ -657,7 +672,7 @@ ${pg} .${P}-offer-facts{display:grid;grid-template-columns:auto minmax(0,1fr);ga
 ${pg} .${P}-offer-fact{display:contents}
 ${pg} .${P}-offer-facts dt{color:var(--pg-muted)}
 ${pg} .${P}-offer-facts dd{margin:0;font-weight:500;overflow-wrap:anywhere}
-${pg} .${P}-offer-card-price{margin:0;font-size:16px;font-weight:650;line-height:1.4}
+${pg} .${P}-offer-card-price{min-height:1.4em;margin:0;font-size:16px;font-weight:650;line-height:1.4;font-variant-numeric:tabular-nums}
 ${pg} .${P}-offer-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 ${pg} .${P}-offer-msg{margin:0;font-size:14px;color:var(--pg-err)}
 ${pg} .${P}-offer-msg[hidden]{display:none}

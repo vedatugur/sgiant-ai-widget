@@ -94,6 +94,11 @@ export const PAGE_OFFERS_CLASS = {
   name: "sgiant-aiw-offer-name",
   summary: "sgiant-aiw-offer-summary",
   price: "sgiant-aiw-offer-price",
+  /** 3.27.0: "Price: " before a price, for a screen reader only. */
+  priceSr: "sgiant-aiw-offer-price-sr",
+  /** 3.27.0: the page's currency switch, in the head after the heading. */
+  currency: "sgiant-aiw-offers-cur",
+  currencyOption: "sgiant-aiw-offers-cur-opt",
   nav: "sgiant-aiw-offers-nav",
 } as const;
 
@@ -209,6 +214,47 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     `${s} .${C.photo} img{display:block;width:100%;height:100%;object-fit:cover}` +
     `${s} .${C.name}{display:block;padding:0;font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}` +
     `${s} .${C.summary}{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;padding:0;font-size:14px;line-height:1.4;color:${t.muted}}` +
-    `${s} .${C.price}{display:block;margin-top:auto;padding-block:4px 0;padding-inline:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text}}`
+    // 3.27.0: a price line holds one line's room, so a price that changes
+    // currency after the page loads (the browser's region) moves nothing.
+    `${s} .${C.price}{display:block;min-height:1.4em;margin-top:auto;padding-block:4px 0;padding-inline:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text};font-variant-numeric:tabular-nums}` +
+    `${s} .${C.priceSr}{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}` +
+    pageCurrencyCss(s, t)
+  );
+}
+
+/**
+ * THE PAGE'S CURRENCY SWITCH (3.27.0), in the strip's head after its
+ * heading, only when a price on the page has two currencies or more:
+ *
+ *   <div class="sgiant-aiw-offers-cur" role="group" aria-label="Currency">
+ *     <button type="button" class="sgiant-aiw-offers-cur-opt" value="TRY"
+ *       aria-pressed="true" aria-label="TL (Türk lirası)" disabled>₺ TL</button>
+ *     <button type="button" class="sgiant-aiw-offers-cur-opt" value="USD"
+ *       aria-pressed="false" aria-label="USD (ABD doları)" disabled>$ USD</button>
+ *   </div>
+ *
+ * The words of each button are `siteCurrencyButton`, its name the code and
+ * `siteCurrencyName` (`siteCurrencyLabel`), the pressed one
+ * `siteSwitchCurrency` with the page's language (a server knows no region).
+ * The server's buttons are inert, like its tiles, until the window takes
+ * over. Each button 44px tall on a touch screen, 32px for a mouse (the
+ * head is 44px for a mouse already); the head wraps it under the heading
+ * when the two do not fit one line. Colours only from the strip's tokens:
+ * the pressed button is the page's colour on the text's, the others the
+ * text on the page's, each with the strip's border.
+ */
+export function pageCurrencyCss(scope: string, t: PageOffersTokens): string {
+  const s = scope;
+  const C = PAGE_OFFERS_CLASS;
+  return (
+    `${s} .${C.head}:has(.${C.currency}){flex-wrap:wrap;row-gap:4px}` +
+    `${s} .${C.currency}{display:inline-flex;flex:0 0 auto;gap:4px;margin:0;padding:0;border:0}` +
+    `${s} .${C.currencyOption}{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;min-height:44px;margin:0;padding:0 10px;` +
+    `border:1px solid ${t.border};border-radius:999px;background:${t.bg};color:${t.text};font:inherit;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;opacity:1;font-variant-numeric:tabular-nums}` +
+    `@media (pointer:fine){${s} .${C.currencyOption}{min-height:32px}}` +
+    `${s} .${C.currencyOption}[aria-pressed="true"]{border-color:${t.text};background:${t.text};color:${t.bg}}` +
+    `${s} .${C.currencyOption}:disabled{cursor:default}` +
+    `@media (hover:hover) and (pointer:fine){${s} .${C.currencyOption}[aria-pressed="false"]:not(:disabled):hover{background:${t.raised}}}` +
+    `${s} .${C.currencyOption}:focus-visible{outline:2px solid ${t.text};outline-offset:2px}`
   );
 }

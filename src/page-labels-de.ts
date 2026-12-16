@@ -210,6 +210,9 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     askAvailability: "Ich möchte die Verfügbarkeit für {name} prüfen.",
     askRequest: "Ich möchte eine Anfrage zu {name} senden.",
     askAbout: "Ich möchte mehr über {name} erfahren.",
+    currency: "Währung",
+    price: "Preis: ",
+    currencyNow: "Preise werden jetzt in {currency} angezeigt.",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   helper: {

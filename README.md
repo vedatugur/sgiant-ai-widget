@@ -721,6 +721,39 @@ const page = createSitePage({
   start so a choice moves nothing, and no line when no option has a hint.
   The select stays the browser's own. Until now a select's hints were read
   but never drawn.
+- **Live prices** (3.27.0, page mode; sgiant-platform `live_prices`): an
+  offering (and a form's `offering` / `optionOfferings`) may carry `prices`,
+  a structured price in up to four currencies (TRY, EUR, USD, GBP) with a
+  unit, "from" and VAT. The tile, card and sheet then show the formatted
+  price in the visitor's currency; without `prices` they show `price` as
+  before. The rule and the words are the platform's own (`sitePriceForVisitor`,
+  exported): a choice wins, else lira for a visitor in Türkiye (or with the
+  language `tr` and no region), else the first amount; nothing is converted.
+  The price line holds its room (1.4em, tabular figures), so a rewrite moves
+  nothing. When a price on the page has two or more currencies, one switch
+  (`sgiant-aiw-offers-cur`, a `role="group"` of buttons with `aria-pressed`,
+  44px reach on touch, 32px on fine pointers) sits in the offerings' head; a
+  press rewrites every price, form note and option at once and says the
+  choice in a polite live region. The choice is kept in page memory only (no
+  cookie, no storage). The host paints the same switch, disabled, with the
+  language-only rule (`siteCurrencyChoices`, `siteSwitchCurrency`,
+  `siteCurrencyButton`, `siteCurrencyLabel`, `sitePriceLine` are exported
+  for it); the window's region rule may then press another button, in the
+  same box. A price is read with "Price: " first by a screen reader
+  (`sgiant-aiw-offer-price-sr`), also a free-text one: the host writes it
+  too. A form's `info` note and a choice's options that name an item show
+  its name and live price (radio and multi as cards, a select on its chosen
+  option's line), and the thanks summary says the prices shown. On a page
+  with a structured price every chat turn and every form submit carries
+  `currency` (the one shown) and `locale` (`navigator.language`); a page
+  without one sends neither, as before. New words: `offers.currency`,
+  `offers.price`, `offers.currencyNow` in all six languages.
+  Also in 3.27.0: once a question is asked, the page chat's log keeps a
+  stable scrollbar gutter on both edges, so a form's card no longer widens
+  11px between steps when the log starts to scroll (not in the opening
+  view, which lies exactly over the host's page); the language button's
+  accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
+  the notice's privacy link is a 24px target at least.
 - **Wider system faces** (3.26.1; 3.26.0 was tagged but never published,
   its release run on Linux caught these): on a phone the bar's request
   button takes all the room the brand gives up, and a third line before

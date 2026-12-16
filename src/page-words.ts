@@ -315,6 +315,15 @@ export interface OfferWords {
   /** Sent as the visitor's own message when an item with nothing more to
    *  show and no action of its own is pressed (3.26.0): no sheet opens. */
   askAbout: string;
+  /** 3.27.0: the currency switch's name ("Currency"), for a screen reader
+   *  and as its buttons' group. */
+  currency: string;
+  /** 3.27.0: before a price, for a screen reader only ("Price: "),
+   *  with its own space or colon. */
+  price: string;
+  /** 3.27.0: said once the visitor picks a currency: "{currency}" is its
+   *  full name. */
+  currencyNow: string;
 }
 
 /** One language of the page: its code, its page words, its window words. */

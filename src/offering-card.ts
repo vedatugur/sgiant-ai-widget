@@ -32,6 +32,7 @@ import {
 import { itemsOfCard, type Offering } from "./offering";
 import { fill, type OfferWords } from "./page-words";
 import type { SitePageEvent } from "./page-events";
+import type { PriceBook } from "./page-price";
 
 export type OfferPlacement = "opening" | "reply" | "availability";
 
@@ -64,6 +65,17 @@ export interface OfferContext {
   /** Ask the assistant about an item, as the visitor's own message
    *  (3.26.0); absent where there is no conversation to ask in. */
   ask?(item: Offering): void;
+  /** The page's prices (3.27.0): an item's structured price in the
+   *  visitor's currency, kept up to date by the switch. Absent: its own
+   *  words, as before. */
+  prices?: PriceBook;
+}
+
+/** An item's price line, or null when it has no price at all. */
+function priceEl(item: Offering, ctx: OfferContext, tag: "span" | "p", cls: string): HTMLElement | null {
+  const full = cls.split(" ").map((c) => (c.startsWith(PREFIX) ? c : `${PREFIX}-${c}`)).join(" ");
+  if (ctx.prices) return ctx.prices.line(item, tag, full);
+  return item.price ? n(tag, cls, item.price) : null;
 }
 
 /**
@@ -75,7 +87,7 @@ export interface OfferContext {
  */
 export function offerAddsNothing(item: Offering, ctx: Pick<OfferContext, "offeringImage">): boolean {
   const photos = ctx.offeringImage ? item.photos.length : 0;
-  return !photos && !item.facts.length && !item.price && (!item.action || item.action.kind === "request");
+  return !photos && !item.facts.length && !item.price && !item.prices && (!item.action || item.action.kind === "request");
 }
 
 const ICON = {
@@ -138,7 +150,8 @@ function tile(item: Offering, ctx: OfferContext, photos: boolean, open: (item: O
   }
   b.append(n("span", C.name, item.name));
   if (item.summary) b.append(n("span", C.summary, item.summary));
-  if (item.price) b.append(n("span", C.price, item.price));
+  const price = priceEl(item, ctx, "span", C.price);
+  if (price) b.append(price);
   b.addEventListener("click", () => open(item, b));
   li.append(b);
   return li;
@@ -166,6 +179,10 @@ export function buildRow(
     list.setAttribute("aria-labelledby", h.id);
     head.append(h);
     strip.setAttribute("data-sgiant-aiw-offers", "");
+    // 3.27.0: the page's one currency switch, after the heading, when a
+    // price on the page has two currencies or more.
+    const cur = ctx.prices?.switchEl();
+    if (cur) head.append(cur);
   } else list.setAttribute("aria-label", w.title);
   const count = items.length > 1 ? n("span", C.count, fill(w.count, { n: 1, total: items.length })) : null;
   if (count) {
@@ -290,7 +307,8 @@ export function buildCard(item: Offering, ctx: OfferContext, animate: boolean): 
   body.append(h);
   if (item.summary) body.append(n("p", "offer-card-summary", item.summary));
   if (item.facts.length) body.append(factList(item.facts.slice(0, 3)));
-  if (item.price) body.append(n("p", "offer-card-price", item.price));
+  const price = priceEl(item, ctx, "p", "offer-card-price");
+  if (price) body.append(price);
   const row = n("div", "offer-actions");
   const msg = n("p", "offer-msg");
   msg.setAttribute("role", "alert");
@@ -393,7 +411,8 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
   body.append(h);
   if (item.summary) body.append(n("p", "offer-detail-summary", item.summary));
   if (item.facts.length) body.append(factList(item.facts));
-  if (item.price) body.append(n("p", "offer-card-price", item.price));
+  const price = priceEl(item, ctx, "p", "offer-card-price");
+  if (price) body.append(price);
   const msg = n("p", "offer-msg");
   msg.setAttribute("role", "alert");
   msg.hidden = true;

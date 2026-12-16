@@ -30,6 +30,8 @@ import {
   type SiteFormFiles,
 } from "./site-form-files";
 import { formatDay } from "./availability";
+import { readSitePrice, type SitePrice } from "./site-price";
+import type { PriceBook } from "./page-price";
 
 export const SITE_FORM_TAG = "site-form";
 
@@ -104,7 +106,22 @@ export interface SiteFormField {
   /** 3.25.0: one line under each option (select, radio, multi), already
    *  translated; "" for none. With them, radio and multi are cards. */
   optionHints?: string[];
+  /** 3.27.0 (`live_prices`): the item a note names, as it is now: its
+   *  name and its structured price (null: the item is off, or has none). */
+  offering?: SiteFormOffering | null;
+  /** 3.27.0: the item each option names, one per option, null for none. */
+  optionOfferings?: Array<SiteFormOffering | null>;
 }
+
+/** An item a form's note or option names (3.27.0). */
+export interface SiteFormOffering {
+  id: string;
+  name: string;
+  prices: SitePrice | null;
+}
+
+/** What a form draws a live price with (3.27.0): the page's price book. */
+export type SiteFormPrices = Pick<PriceBook, "line" | "text" | "onChange">;
 
 export interface SiteFormDef {
   id: string;
@@ -278,6 +295,20 @@ export function readSiteForms(body: unknown): SiteForms | null {
         x.optionHints.some((o) => (o as string).trim())
       )
         field.optionHints = (x.optionHints as string[]).map((o) => o.trim());
+      // 3.27.0: the items a note or the options name, each read alone.
+      if (field.type === "info") {
+        const o = readFormOffering(x.offering);
+        if (o) field.offering = o;
+      }
+      if (
+        CHOICE_TYPES.includes(field.type) &&
+        field.options &&
+        Array.isArray(x.optionOfferings) &&
+        x.optionOfferings.length === field.options.length
+      ) {
+        const list = x.optionOfferings.map(readFormOffering);
+        if (list.some(Boolean)) field.optionOfferings = list;
+      }
       if (field.type === "file") {
         if (Array.isArray(x.accept)) {
           const kinds = x.accept.filter((k): k is string => (FILE_KINDS as readonly unknown[]).includes(k));
@@ -323,6 +354,15 @@ export function readSiteForms(body: unknown): SiteForms | null {
 
 /** One sentence per language, Turkish and English always there; null when
  *  either is missing. */
+/** An item a form names, read field by field (3.27.0); null when it is
+ *  not one. */
+function readFormOffering(v: unknown): SiteFormOffering | null {
+  if (!isObj(v) || typeof v.id !== "string" || typeof v.name !== "string") return null;
+  const name = v.name.trim().slice(0, 80);
+  if (!v.id || !name) return null;
+  return { id: v.id, name, prices: readSitePrice(v.prices) };
+}
+
 function readConsent(
   raw: unknown
 ): ({ tr: string; en: string } & Record<string, string>) | null {
@@ -793,8 +833,25 @@ export function buildSiteForm(input: {
   files?: SiteFormFiles | null;
   /** 3.14.0: the visitor's language, for the dates the sent card repeats. */
   lang?: string;
+  /** 3.27.0: the page's prices; without them an item's name is drawn
+   *  under its note or option, and no price. */
+  prices?: SiteFormPrices | null;
 }): HTMLElement {
   const extras = input.extras ?? null;
+  const prices = input.prices ?? null;
+  /** An item's name and live price, under a note or an option (3.27.0). */
+  const offerLine = (o: SiteFormOffering, withName: boolean): HTMLElement | null => {
+    const price = o.prices && prices ? prices.line(o, "span", `${PREFIX}-sf-offer-p`) : null;
+    if (!price && !withName) return null;
+    const line = el("span", `${PREFIX}-sf-offer`);
+    if (withName) {
+      const nm = el("span", `${PREFIX}-sf-offer-n`);
+      nm.textContent = o.name;
+      line.appendChild(nm);
+    }
+    if (price) line.appendChild(price);
+    return line;
+  };
   const { def, words: w } = input;
   const feel = {
     progress: w.progress ?? FEEL_WORDS_EN.progress,
@@ -919,6 +976,9 @@ export function buildSiteForm(input: {
         b.textContent = f.help;
         box.appendChild(b);
       }
+      // 3.27.0: the item it names, as it is now.
+      const item = f.offering ? offerLine(f.offering, true) : null;
+      if (item) box.appendChild(item);
       holder(at).appendChild(box);
       items.push({ field: f, node: box, ctl: null, step: stepOf?.[at] ?? 1 });
       continue;
@@ -978,14 +1038,18 @@ export function buildSiteForm(input: {
       // 3.25.0: options with hints are CARDS, a bold label and a line under
       // it; each still a real radio or checkbox, its mark kept.
       const hints = f.optionHints;
-      const group = el("div", `${PREFIX}-field-group${hints ? ` ${PREFIX}-sf-cards` : ""}`);
+      // 3.27.0: an option naming an item is a card too: its item's price
+      // (and its name, when the option says another) under it.
+      const offers = f.optionOfferings;
+      const cards = !!hints || !!offers;
+      const group = el("div", `${PREFIX}-field-group${cards ? ` ${PREFIX}-sf-cards` : ""}`);
       group.setAttribute("role", f.type === "radio" ? "radiogroup" : "group");
       group.setAttribute("aria-labelledby", cap.id);
       const picked = new Set(
         Array.isArray(pre) ? pre : typeof pre === "string" ? [pre] : []
       );
       for (const [k, o] of f.options.entries()) {
-        const row = el("label", `${PREFIX}-field-check${hints ? ` ${PREFIX}-sf-card` : ""}`);
+        const row = el("label", `${PREFIX}-field-check${cards ? ` ${PREFIX}-sf-card` : ""}`);
         const c = mkInput(f.type === "radio" ? "radio" : "checkbox", `${id}-${k}`);
         c.className = `${PREFIX}-check`;
         c.name = id;
@@ -993,15 +1057,18 @@ export function buildSiteForm(input: {
         c.checked = picked.has(o);
         row.appendChild(c);
         const cap = el("span", `${PREFIX}-field-check-label`);
-        if (hints) {
+        if (cards) {
           const t = el("span", `${PREFIX}-sf-card-t`);
           t.textContent = o;
           cap.appendChild(t);
-          if (hints[k]) {
+          if (hints?.[k]) {
             const h = el("span", `${PREFIX}-sf-card-h`);
             h.textContent = hints[k]!;
             cap.appendChild(h);
           }
+          const item = offers?.[k];
+          const line = item ? offerLine(item, item.name.trim() !== o.trim()) : null;
+          if (line) cap.appendChild(line);
         } else cap.textContent = o;
         row.appendChild(cap);
         group.appendChild(row);
@@ -1082,7 +1149,7 @@ export function buildSiteForm(input: {
       if (auto && !(c instanceof HTMLSelectElement)) c.autocomplete = auto as AutoFill;
       box.appendChild(c);
       if (c instanceof HTMLSelectElement) {
-        const hint = selectHint(c, f);
+        const hint = selectHint(c, f, prices);
         if (hint) box.appendChild(hint.node);
       }
       extras?.decorate?.(f, c, box);
@@ -1758,7 +1825,7 @@ export function buildSiteForm(input: {
     later.disabled = true;
     label(w.sending, true);
     // What the sent card repeats, read now, while the fields are drawn.
-    const asked = askedOf(controls, input.lang);
+    const asked = askedOf(controls, input.lang, prices, items);
     let out: SiteFormOutcome;
     try {
       out = await input.send({
@@ -1855,8 +1922,20 @@ export function buildSiteForm(input: {
  */
 const ASKED_TYPES: readonly SiteFormFieldType[] = ["select", "radio", "multi", "date", "dateRange", "time", "number"];
 const ASKED_MAX = 6;
-function askedOf(controls: readonly Control[], lang?: string): HTMLElement | null {
+function askedOf(
+  controls: readonly Control[],
+  lang?: string,
+  prices?: SiteFormPrices | null,
+  items?: ReadonlyArray<{ field: SiteFormField; node: HTMLElement; ctl: unknown }>
+): HTMLElement | null {
   const rows: Array<[string, string]> = [];
+  /** 3.27.0: the price an option's item was shown at, after the option. */
+  const withPrice = (f: SiteFormField, option: string): string => {
+    const k = f.options?.indexOf(option) ?? -1;
+    const item = k >= 0 ? f.optionOfferings?.[k] : null;
+    const price = item && prices ? prices.text(item) : null;
+    return price ? `${option} (${price})` : option;
+  };
   const day = (iso: string) =>
     formatDay(iso, lang ?? "en", { day: "numeric", month: "short", year: "numeric" });
   for (const c of controls) {
@@ -1867,15 +1946,23 @@ function askedOf(controls: readonly Control[], lang?: string): HTMLElement | nul
     let shown = "";
     if (f.type === "select") {
       const s = c.node.querySelector("select");
-      shown = s && s.value ? (s.selectedOptions[0]?.textContent ?? "") : "";
+      shown = s && s.value ? withPrice(f, s.selectedOptions[0]?.textContent ?? "") : "";
     } else if (f.type === "radio" || f.type === "multi") {
-      shown = [...c.node.querySelectorAll<HTMLInputElement>("input:checked")].map((x) => x.value).join(", ");
+      shown = [...c.node.querySelectorAll<HTMLInputElement>("input:checked")].map((x) => withPrice(f, x.value)).join(", ");
     } else if (f.type === "dateRange") {
       shown = isObj(v) && !Array.isArray(v) && v.from && v.to ? `${day(v.from)} – ${day(v.to)}` : "";
     } else if (f.type === "date") {
       shown = typeof v === "string" && DATE.test(v) ? day(v) : "";
     } else shown = typeof v === "string" ? v : "";
     if (shown.trim()) rows.push([f.label, shown.trim()]);
+  }
+  // 3.27.0: each note shown with an item's price: the price it said.
+  for (const it of items ?? []) {
+    if (rows.length >= ASKED_MAX) break;
+    const o = it.field.offering;
+    if (it.ctl || it.node.hidden || !o?.prices || !prices) continue;
+    const price = prices.text(o);
+    if (price) rows.push([o.name, price]);
   }
   if (!rows.length) return null;
   const dl = el("dl", `${PREFIX}-sf-sent-sum`);
@@ -2005,11 +2092,15 @@ export function siteFormAddresses(settingsUrl: string): {
  *  field. The select itself stays the browser's own. */
 export function selectHint(
   sel: HTMLSelectElement,
-  f: Pick<SiteFormField, "options" | "optionHints">
+  f: Pick<SiteFormField, "options" | "optionHints" | "optionOfferings">,
+  prices?: SiteFormPrices | null
 ): { node: HTMLElement; sync: () => void } | null {
   const hints = f.optionHints;
   const options = f.options;
-  if (!options || !hints?.some(Boolean)) return null;
+  // 3.27.0: an option naming an item with a price says it here too.
+  const offers = f.optionOfferings;
+  const priced = !!prices && !!offers?.some((o) => o?.prices);
+  if (!options || !(hints?.some(Boolean) || priced)) return null;
   const node = document.createElement("div");
   node.className = `${PREFIX}-sf-select-hint`;
   node.id = `${sel.id}-hint`;
@@ -2020,11 +2111,18 @@ export function selectHint(
   sel.setAttribute("aria-describedby", ids);
   const sync = (): void => {
     const at = sel.value ? options.indexOf(sel.value) : -1;
-    const text = at >= 0 ? (hints[at] ?? "") : "";
+    const hint = at >= 0 ? (hints?.[at] ?? "") : "";
+    const item = at >= 0 ? offers?.[at] : null;
+    const price = item && prices ? prices.text(item) : null;
+    const said =
+      item && price ? `${item.name.trim() !== options[at]!.trim() ? `${item.name}: ` : ""}${price}` : "";
+    const text = [hint, said].filter(Boolean).join(" · ");
     if (node.textContent !== text) node.textContent = text;
   };
   sel.addEventListener("change", sync);
   sel.addEventListener("input", sync);
+  // A currency chosen with the page's switch: the line follows.
+  if (priced) prices!.onChange(() => (node.isConnected ? sync() : undefined));
   sync();
   return { node, sync };
 }

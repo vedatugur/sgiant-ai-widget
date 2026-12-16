@@ -14,7 +14,7 @@
  * and its public options are exactly what they were, and every other window
  * finds no hooks and runs exactly as before.
  */
-import type { SiteFormDef, SiteFormExtras } from "./site-form";
+import type { SiteFormDef, SiteFormExtras, SiteFormPrices } from "./site-form";
 import type { SitePageFormPlacement, SitePageFormRefusal } from "./page-events";
 
 /**
@@ -162,6 +162,9 @@ export interface PageHooks {
   submitExtras?(): Record<string, unknown>;
   /** The host's own fields for a turn (3.7.0), put before the window's. */
   turnExtras?(): Record<string, unknown>;
+  /** The page's prices (3.27.0): a form draws an item's live price with
+   *  them. Null: no price is drawn. */
+  prices?(): SiteFormPrices | null;
   /** A visitor's message was accepted for sending (3.7.0); not one
    *  restored from a kept conversation. */
   onVisitorMessage?(): void;

@@ -248,7 +248,7 @@ for (const [w, h, mobile] of [[375, 812, true], [1280, 800, false]] as const)
           assert.match(look.foot, /Sleeping Giant(?! ile)/);
           assert.doesNotMatch(look.foot, /sgiant/);
           // The language button says what it is, and on a phone its code.
-          assert.deepEqual(look.langBtn, { name: "Dil: Türkçe", code: mobile ? "TR" : null });
+          assert.deepEqual(look.langBtn, { name: "Dil: Türkçe (TR)", code: mobile ? "TR" : null });
           // A conversation: still no sideways scroll, the box still in sight.
           await ask(page, "x".repeat(300));
           const after = await page.evaluate<any>(`({ overflow: document.documentElement.scrollWidth - innerWidth, box: document.querySelector(".${P}-input").getBoundingClientRect().bottom <= innerHeight })`);

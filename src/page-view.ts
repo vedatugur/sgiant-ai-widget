@@ -43,6 +43,7 @@ import { askIntoHost, availabilityPart, checkIntoHost, type CardContext } from "
 import { OFFERING_TAG, type Offering } from "./offering";
 import { buildRow, offeringPart, openOfferDetail, type OfferContext } from "./offering-card";
 import { PAGE_OFFERS_CLASS } from "./page-offers";
+import { createPriceBook, type PriceBook } from "./page-price";
 import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
 import { sentSiteForm, type SiteFormDef } from "./site-form";
 import { PAGE_COVER_SIZES, pageSchemeKey } from "./page-hero";
@@ -647,6 +648,20 @@ function build(
   const cleanups: Array<() => void> = [];
   let state: SitePageState = page.state === "off" ? "off" : "ready";
   /** Tell the host (3.7.0); its throw is never the page's. */
+  /** The page's prices (3.27.0), made with the opening view. */
+  let prices: PriceBook | null = null;
+  /** What a chat turn and a form's submit say of the visitor's prices
+   *  (3.27.0, `live_prices`): the currency the page shows them and the
+   *  browser's own language, so the assistant and the request say the
+   *  currency the visitor sees. Nothing on a page with no structured
+   *  price: there is nothing to choose, and the browser's language is
+   *  then not sent at all. */
+  const priceFacts = (): Record<string, string> => {
+    const c = prices?.currency();
+    if (!prices || !c) return {};
+    const l = prices.locale();
+    return { currency: c, ...(l ? { locale: l } : {}) };
+  };
   const emit = (e: SitePageEvent): void => {
     if (o.preview || !o.onEvent) return;
     try {
@@ -791,10 +806,13 @@ function build(
     const t = node("span", "page-btn-t", current.name);
     // On a phone the name gives way to its code ("TR"), so the button still
     // says it is the language; its accessible name says it in full.
-    const code = node("span", "page-btn-code", current.code.split("-")[0]!.toUpperCase());
+    const shortCode = current.code.split("-")[0]!.toUpperCase();
+    const code = node("span", "page-btn-code", shortCode);
     code.setAttribute("aria-hidden", "true");
     btn.append(t, code);
-    btn.setAttribute("aria-label", `${w.language}: ${current.name}`);
+    // 3.27.0: the code the eye reads on a phone is in the name too (WCAG
+    // 2.5.3, label in name): "Dil: Türkçe (TR)".
+    btn.setAttribute("aria-label", `${w.language}: ${current.name} (${shortCode})`);
     const menu = node("ul", "page-menu");
     menu.hidden = true;
     menu.setAttribute("aria-label", w.language);
@@ -1319,7 +1337,15 @@ function build(
     const ownTitle = hostTitle || page.offeringsTitle;
     const ow = ownTitle ? { ...pack.offers, title: ownTitle } : pack.offers;
     let actOn: OfferContext["act"] = () => {};
+    // THE PAGE'S PRICES (3.27.0): one book, so the switch rewrites every
+    // visible price, form note and the chat's currency at once.
+    prices = createPriceBook({
+      language: page.language,
+      prices: page.offerings.map((i) => i.prices),
+      words: ow,
+    });
     const offerCtx: OfferContext = {
+      prices,
       offerings: () => page.offerings,
       offeringImage: page.offeringImage,
       words: ow,
@@ -1522,7 +1548,7 @@ function build(
       async passBody(fresh) {
         if (!pass) return {};
         const p = await pass.get(fresh);
-        return p ? { visitorPass: p } : {};
+        return { ...priceFacts(), ...(p ? { visitorPass: p } : {}) };
       },
       openForm: (formId, prefill, roomId) =>
         controls
@@ -1740,7 +1766,7 @@ function build(
         }
         waiting();
         const p = await pass.get(fresh);
-        return p ? { visitorPass: p } : {};
+        return { ...priceFacts(), ...(p ? { visitorPass: p } : {}) };
       },
       renewsOn: (code) => code === "visitor_pass_required" && pass !== null,
       waitingText: w.oneMoment,
@@ -1799,9 +1825,9 @@ function build(
         return { text: consent.en ?? "", language: "en" };
       },
       async submitBody(fresh) {
-        if (!pass) return {};
+        if (!pass) return priceFacts();
         const p = await pass.get(fresh);
-        return p ? { visitorPass: p } : {};
+        return { ...priceFacts(), ...(p ? { visitorPass: p } : {}) };
       },
       onForm(e) {
         const formKind: SitePageFormKind = e.def.kind === "booking_request" ? "booking_request" : "general";
@@ -1836,7 +1862,10 @@ function build(
         });
       },
       submitExtras: () => hostExtras(o.submitExtras, SUBMIT_KEYS),
-      turnExtras: () => hostExtras(o.turnExtras, TURN_KEYS),
+      // The visitor's currency and language with every turn (3.27.0),
+      // after the host's own fields.
+      turnExtras: () => ({ ...hostExtras(o.turnExtras, TURN_KEYS), ...priceFacts() }),
+      prices: () => prices,
       onVisitorMessage: () => emit({ type: "chat_message", index: ++messages }),
       placeForm(el) {
         if (!controls || controls.hasUserMessage() || after.parentNode !== controls.log) return false;

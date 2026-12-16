@@ -18,6 +18,7 @@
  * Pure: no DOM.
  */
 import type { OfferingPhotoRef } from "./page-offers";
+import { readSitePrice, type SitePrice } from "./site-price";
 
 /** What pressing an item's button does. */
 export type OfferingAction =
@@ -34,6 +35,10 @@ export interface Offering {
   summary: string | null;
   /** The business's own words on price ("from 90 EUR"), never reformatted. */
   price: string | null;
+  /** Its structured price (3.27.0, `live_prices`): every amount the
+   *  business entered; shown in the visitor's currency in place of `price`.
+   *  Null: `price` is shown, as before. */
+  prices: SitePrice | null;
   facts: Array<{ label: string; value: string }>;
   photos: OfferingPhotoRef[];
   action: OfferingAction;
@@ -136,6 +141,7 @@ export function readOfferings(v: unknown, formIds: ReadonlySet<string>): Offerin
       name,
       summary: text(o.summary, OFFERING_LIMITS.summary),
       price: text(o.price, OFFERING_LIMITS.price),
+      prices: readSitePrice(o.prices),
       facts,
       photos,
       action,
