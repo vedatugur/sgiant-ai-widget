@@ -31,6 +31,7 @@ import {
   CHECK_FRESH_MS,
   daysBetween,
   formatAsOf,
+  formatDayRange,
   formatMoney,
   formatStay,
   guestsText,
@@ -43,7 +44,7 @@ import {
 } from "./availability";
 import { buildDateRange, type DateRangeControl } from "./date-range";
 import { buildAges, buildStepper } from "./booking-fields";
-import { plural, type BookingWords } from "./page-words";
+import { fill, plural, type BookingWords } from "./page-words";
 import { readItem, writeItem } from "./storage";
 import type { SitePageEvent } from "./page-events";
 import { offeringPhotoSrc, offeringPhotoSrcset, PAGE_OFFER_THUMB_SIZES } from "./page-offers";
@@ -240,6 +241,10 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   let titles = 0;
   /** The wait for a pending price, ended by a new card or the host's end. */
   let stopWait: (() => void) | null = null;
+  /** Cards this one drew under itself (3.27.1: the nearest free stay). */
+  const children: Array<() => void> = [];
+  /** The found stays already shown from this card, by check id. */
+  const opened = new Set<string>();
 
   /** A live card with an answer, told to the page's host (3.7.0). */
   const checked = (card: AvailabilityCard, origin: "assistant" | "visitor") => {
@@ -382,8 +387,10 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     return true;
   };
 
-  /** Read a card by id and draw it; a pending price is waited for. */
-  const load = async (id: string, replay: boolean): Promise<void> => {
+  /** Read a card by id and draw it; a pending price is waited for.
+   *  `focus`: its heading takes the focus once drawn (a card the visitor
+   *  asked for with a button, 3.27.1). */
+  const load = async (id: string, replay: boolean, focus = false): Promise<void> => {
     const mine = ++seq;
     loading();
     // A card from a kept conversation is drawn while the window is still
@@ -408,7 +415,30 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     draw(card, "live");
     // Only a card this page load asked for is a check (never a kept one).
     if (!replay) checked(card, "assistant");
+    if (focus) {
+      root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });
+      root.scrollIntoView?.({ block: "nearest" });
+    }
     awaitPrice(card, mine);
+  };
+
+  /**
+   * THE NEAREST FREE STAY, AT THE VISITOR'S ASKING (3.27.1). The server
+   * found it with the asked check and did not place its card under the
+   * reply: it is read by its id, as any card is (no new check, nothing
+   * more asked of the hotel), and drawn as its own card under this one.
+   */
+  const showFound = (checkId: string, button: HTMLButtonElement): void => {
+    opened.add(checkId);
+    button.hidden = true;
+    const child = document.createElement("div");
+    child.className = host.className;
+    child.classList.remove(`${PREFIX}-avail-host`);
+    host.after(child);
+    const found = mountCard(child, ctx);
+    children.push(found.dispose);
+    found.load(checkId, false, true);
+    ctx.scrollDown();
   };
 
   /** The page's own check, drawn in this host. */
@@ -756,7 +786,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     // plainly, and other dates are the way on.
     const nothing =
       mode === "live" && card.status === "checked" && !card.anyAvailable && !card.bookingRequest;
-    const other = btn(w.otherDates, nothing);
+    // 3.27.1: with a found stay to look at, that is the way on, not this.
+    const other = btn(w.otherDates, nothing && !card.nearest);
     other.addEventListener("click", () => editor(card, null, other));
 
     const stay: StayQuery = {
@@ -811,7 +842,27 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         actions.append(send);
       }
     } else {
-      if (!card.anyAvailable) root.append(n("p", "avail-none", w.noneAvailable));
+      // THE HEADLINE (3.27.1): the server's code, in the window's words;
+      // a card without one, or with a code not known here, says none free.
+      if (!card.anyAvailable)
+        root.append(
+          n("p", "avail-none", card.notice?.code === "none_free_closed" ? w.noneFreeClosed : w.noneAvailable)
+        );
+      // THE NEAREST FREE STAY (3.27.1): its dates, and its card on request.
+      if (!card.anyAvailable && card.nearest) {
+        const near = card.nearest;
+        const box = n("div", "avail-nearest");
+        const said = n("p", "avail-nearest-text", fill(w.nearestDates, { dates: formatDayRange(near.checkIn, near.checkOut, lang, now()) }));
+        said.id = `${titleId}-near`;
+        box.append(said);
+        if (!opened.has(near.checkId)) {
+          const see = btn(w.seeTheseDates, true);
+          see.setAttribute("aria-describedby", said.id);
+          see.addEventListener("click", () => showFound(near.checkId, see));
+          box.append(see);
+        }
+        root.append(box);
+      }
       const list = n("ul", "avail-rooms");
       // The rooms that can be asked for first; the server's order within.
       // An item's own room first among its kind (3.8.0).
@@ -885,7 +936,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   };
 
   return {
-    load: (id: string, replay: boolean) => void load(id, replay),
+    load: (id: string, replay: boolean, focus = false) => void load(id, replay, focus),
     check: (stay: StayQuery, replaces: string | null) => void check(stay, replaces),
     ask,
     error,
@@ -895,6 +946,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       stopWait = null;
       for (const t of timers.splice(0)) clearTimeout(t);
       for (const r of ranges.splice(0)) r.destroy();
+      for (const d of children.splice(0)) d();
     },
   };
 }

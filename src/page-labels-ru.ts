@@ -156,6 +156,9 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     sendRequest: "Отправить заявку на бронирование",
     otherDates: "Выбрать другие даты",
     noneAvailable: "На эти даты свободных номеров нет.",
+    noneFreeClosed: "В эти даты отель закрыт.",
+    nearestDates: "Ближайшие свободные даты: {dates}",
+    seeTheseDates: "Посмотреть эти даты",
     cannotCheckTitle: "Сейчас мы не можем проверить наличие мест.",
     cannotCheckBody: "Вы всё равно можете отправить заявку. Отель сообщит вам о наличии мест и цене.",
     loading: "Проверяем наличие мест…",
@@ -216,6 +219,14 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     currencyNow: "Цены теперь показаны в валюте: {currency}.",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
+  places: {
+    title: "Упомянутые места",
+    ourPlace: "Мы здесь",
+    notOnMap: "Нет на карте",
+    newTab: "(откроется в новой вкладке)",
+    directions: "Маршрут",
+    article: "Читать статью",
+  },
   helper: {
     send: "Отправить",
     from: "С",

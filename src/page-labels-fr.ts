@@ -157,6 +157,9 @@ export const PAGE_PACK_FR: PageLanguagePack = {
     sendRequest: "Envoyer une demande de réservation",
     otherDates: "Essayer d’autres dates",
     noneAvailable: "Aucune chambre n’est libre pour ces dates.",
+    noneFreeClosed: "L’hôtel est fermé à ces dates.",
+    nearestDates: "Prochaines dates libres : {dates}",
+    seeTheseDates: "Voir ces dates",
     cannotCheckTitle: "Nous ne pouvons pas vérifier les disponibilités pour le moment.",
     cannotCheckBody: "Vous pouvez quand même envoyer une demande. L’hôtel vous répondra avec la disponibilité et le prix.",
     loading: "Vérification des disponibilités…",
@@ -217,6 +220,14 @@ export const PAGE_PACK_FR: PageLanguagePack = {
     currencyNow: "Les prix sont maintenant affichés en {currency}.",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
+  places: {
+    title: "Lieux mentionnés",
+    ourPlace: "Nous sommes ici",
+    notOnMap: "Absent de la carte",
+    newTab: "(s’ouvre dans un nouvel onglet)",
+    directions: "Itinéraire",
+    article: "Lire l’article",
+  },
   helper: {
     send: "Envoyer",
     from: "Du",

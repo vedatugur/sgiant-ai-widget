@@ -148,6 +148,9 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     sendRequest: "发送预订请求",
     otherDates: "选择其他日期",
     noneAvailable: "这些日期没有空房。",
+    noneFreeClosed: "酒店在这些日期不营业。",
+    nearestDates: "最近的空房日期：{dates}",
+    seeTheseDates: "查看这些日期",
     cannotCheckTitle: "目前无法查询空房情况。",
     cannotCheckBody: "您仍可以发送请求，酒店会回复您空房情况和价格。",
     loading: "正在查询空房…",
@@ -208,6 +211,14 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     currencyNow: "价格现以{currency}显示。",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
+  places: {
+    title: "提到的地点",
+    ourPlace: "我们在这里",
+    notOnMap: "未在地图上显示",
+    newTab: "（在新标签页中打开）",
+    directions: "路线",
+    article: "阅读文章",
+  },
   helper: {
     send: "发送",
     from: "开始",

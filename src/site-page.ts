@@ -163,7 +163,7 @@ export function isDevelopmentHost(hostname: string): boolean {
 }
 
 /** An https address (or http on this machine, for a developer). */
-function webAddress(value: unknown): string | null {
+export function webAddress(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
     const url = new URL(value.trim());
@@ -178,7 +178,7 @@ function webAddress(value: unknown): string | null {
 
 /** A picture's address, taken only on the very server the page reads from:
  *  every visitor's browser fetches it. */
-function apiImage(value: unknown, apiBase: string): string | null {
+export function apiImage(value: unknown, apiBase: string): string | null {
   const href = webAddress(value);
   if (!href) return null;
   try {

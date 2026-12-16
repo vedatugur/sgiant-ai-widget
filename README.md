@@ -754,6 +754,32 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **The guide's places and the nearest free dates** (3.27.1, page mode).
+  A guide's reply that ends with the server's `[[places:…]]` (sgiant-platform
+  `site-guide.yaml` `place_card`) is drawn as a card: a title, the places in
+  a list (name, kind and a short line, "Directions" opening in a new tab,
+  "Read the article" when the guide has one) and, when the card carries
+  `mapImage`, ONE map picture above the list. The picture is the 360 wide
+  variant whatever the pixel ratio, with its width and height, its alt text,
+  loaded lazily, and its credit under it when it has one; it is light or
+  dark as the page is (its own switch, not only the device), numbered as the
+  list, with a row for "We are here" and a quiet "Not shown on the map" for a
+  listed place the picture leaves out. A picture that does not load is taken
+  away and the list stays; a picture from any server but the api's is never
+  drawn (the hosted page's CSP already allows the api's pictures). A card
+  without `mapImage` is the list alone. The links are 44px on a phone. An
+  older window drops the card, as any directive it does not know.
+  An availability card with no room free now heads itself from the server's
+  `notice` code ("None of the rooms are free for these dates." or "The hotel is closed
+  on these dates."), and with `nearest` it names those dates ("Nearest free
+  dates: 2–5 January") with a "See these dates" button that draws their card,
+  read by its id (`GET /public/ai/availability/{checkId}`, no new check);
+  "Try other dates" is then the quieter button. An older window ignores both
+  fields. New words: `booking.noneFreeClosed`, `booking.nearestDates`,
+  `booking.seeTheseDates` and `places.*` in all six languages.
+  Also in 3.27.1: a form opened from the opening view (before any question)
+  keeps the log's stable scrollbar gutter while it is on screen, so its
+  steps no longer move 11px; the takeover is unchanged.
 - **Wider system faces** (3.26.1; 3.26.0 was tagged but never published,
   its release run on Linux caught these): on a phone the bar's request
   button takes all the room the brand gives up, and a third line before

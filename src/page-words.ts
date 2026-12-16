@@ -1,4 +1,5 @@
 import type { AnswerHelperWords } from "./answer-helper";
+import type { PlaceWords } from "./place-card";
 import type { WidgetLabels } from "./labels";
 
 /**
@@ -141,6 +142,13 @@ export interface BookingWords {
   sendRequest: string;
   otherDates: string;
   noneAvailable: string;
+  /** 3.27.1: the headline when every room is closed on the dates (the
+   *  card's notice `none_free_closed`); `noneAvailable` otherwise. */
+  noneFreeClosed: string;
+  /** 3.27.1: the nearest free stay the server found, `{dates}` its range. */
+  nearestDates: string;
+  /** 3.27.1: the button that shows that stay's card. */
+  seeTheseDates: string;
   cannotCheckTitle: string;
   cannotCheckBody: string;
   loading: string;
@@ -338,6 +346,8 @@ export interface PageLanguagePack {
   offers: OfferWords;
   /** The answer helper under a question (3.12.0, ./answer-helper). */
   helper: AnswerHelperWords;
+  /** The guide's place card (3.27.1, ./place-card). */
+  places: PlaceWords;
 }
 
 /** `{token}` filled from `params`; a token with no value is left as it is. */

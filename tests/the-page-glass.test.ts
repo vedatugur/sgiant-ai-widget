@@ -139,9 +139,14 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // (6a0f6fbe…): once a question is asked the log keeps a stable scrollbar
   // gutter on both edges (a form's card no longer widens 11px when the log
   // starts to scroll) and the notice's link is a 24px target.
+  // Moved for 3.27.1 (from 774421006d…): rules were ADDED for the guide's
+  // place card (map picture, numbered list, 44px links on a phone) and an
+  // availability card's nearest free dates (none matches a page without
+  // them); the log keeps the same stable gutter in the opening view while
+  // a form opened there is on screen. Nothing else changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "774421006d4b04195f1ab6890f2c59456856f37c737fa37125d0da2bc6c2cbd3"
+    "e617ccd29ea197fa1649bcaa5cafac4ffc2326070dc49578f97eadf28dd3b83f"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

@@ -78,6 +78,33 @@ export interface AvailabilityCard {
     prefill: Record<string, string | number | { from: string; to: string }>;
   } | null;
   isDemo: boolean;
+  /**
+   * 3.27.1: the card's headline, a code the window words (channel-calendar
+   * `shape`): only on a checked card with no room free. A code this window
+   * does not know is read as `none_free`.
+   */
+  notice?: { code: "none_free" | "none_free_closed" };
+  /**
+   * 3.27.1: the one free stay the server found for the asked dates; its own
+   * card was not placed under the reply, and is read by `checkId` when the
+   * visitor asks (channel-calendar `nearest_on_the_card`).
+   */
+  nearest?: { checkIn: string; checkOut: string; nights: number; checkId: string };
+}
+
+const CHECK_ID = /^[A-Za-z0-9-]{1,80}$/;
+
+/** A card's headline code, when it has one. */
+function readNotice(v: unknown, checked: boolean, any: boolean): AvailabilityCard["notice"] | undefined {
+  if (!checked || any || !isObj(v) || typeof v.code !== "string") return undefined;
+  return { code: v.code === "none_free_closed" ? "none_free_closed" : "none_free" };
+}
+
+/** The found stay a card names, when it is a stay and not the card's own. */
+function readNearest(v: unknown, own: string, any: boolean): AvailabilityCard["nearest"] | undefined {
+  if (any || !isObj(v) || !isIsoDate(v.checkIn) || !isIsoDate(v.checkOut) || v.checkOut <= v.checkIn) return undefined;
+  if (typeof v.checkId !== "string" || !CHECK_ID.test(v.checkId) || v.checkId === own) return undefined;
+  return { checkIn: v.checkIn, checkOut: v.checkOut, nights: daysBetween(v.checkIn, v.checkOut), checkId: v.checkId };
 }
 
 /** The hotels' default zone (channel-calendar.yaml `types.dates`). */
@@ -208,6 +235,9 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
   const retry = typeof body.retryAfterMs === "number" && Number.isFinite(body.retryAfterMs)
     ? Math.min(Math.max(body.retryAfterMs, 500), 60_000)
     : undefined;
+  const anyAvailable = rooms.some((r) => r.verdict === "available");
+  const notice = readNotice(body.notice, body.status === "checked", anyAvailable);
+  const nearest = body.status === "checked" ? readNearest(body.nearest, body.id, anyAvailable) : undefined;
   return {
     v: 1,
     id: body.id,
@@ -215,12 +245,14 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
     asOf: typeof body.asOf === "string" && !Number.isNaN(Date.parse(body.asOf)) ? body.asOf : null,
     timeZone: validZone(body.timeZone),
     stay,
-    anyAvailable: rooms.some((r) => r.verdict === "available"),
+    anyAvailable,
     rooms,
     priceState,
     ...(priceState === "pending" ? { retryAfterMs: retry ?? 8000 } : {}),
     bookingRequest,
     isDemo: body.isDemo === true,
+    ...(notice ? { notice } : {}),
+    ...(nearest ? { nearest } : {}),
   };
 }
 
@@ -390,6 +422,32 @@ export function formatStay(from: string, to: string, lang: string, now: Date = n
   const a = formatDay(from, lang, cross ? { ...day, year: "numeric" } : day);
   const b = formatDay(to, lang, cross || to.slice(0, 4) !== thisYear ? { ...day, year: "numeric" } : day);
   return `${a} – ${b}`;
+}
+
+/**
+ * A stay as one short range, "2–5 Ocak" / "Jan 2 – 5" / "2.–5. Jan.", in the
+ * page's language by `Intl` (3.27.1): the year only when it is not this
+ * one, both ends when the months or years differ.
+ */
+export function formatDayRange(from: string, to: string, lang: string, now: Date = new Date()): string {
+  const year = from.slice(0, 4) !== String(now.getUTCFullYear()) || to.slice(0, 4) !== from.slice(0, 4);
+  const opts: Intl.DateTimeFormatOptions = {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+    ...(year ? { year: "numeric" } : {}),
+  };
+  const a = new Date(`${from}T00:00:00Z`);
+  const b = new Date(`${to}T00:00:00Z`);
+  try {
+    const f = new Intl.DateTimeFormat(intlLang(lang), opts) as Intl.DateTimeFormat & {
+      formatRange?: (x: Date, y: Date) => string;
+    };
+    if (typeof f.formatRange === "function") return f.formatRange(a, b);
+    return `${f.format(a)} – ${f.format(b)}`;
+  } catch {
+    return `${from} – ${to}`;
+  }
 }
 
 /**

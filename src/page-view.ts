@@ -41,6 +41,7 @@ import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stay
 import { ANSWER_TAG, answerPart, injectAnswerHelperStyles, watchAnswerHelpers } from "./answer-helper";
 import { askIntoHost, availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
 import { OFFERING_TAG, type Offering } from "./offering";
+import { PLACES_TAG, placesPart } from "./place-card";
 import { buildRow, offeringPart, openOfferDetail, type OfferContext } from "./offering-card";
 import { PAGE_OFFERS_CLASS } from "./page-offers";
 import { createPriceBook, type PriceBook } from "./page-price";
@@ -274,7 +275,7 @@ const PAGE_BG = { light: "#ffffff", dark: "#111317" } as const;
  * visitor pass, its language), so each page builds its own; the names are
  * fixed here.
  */
-export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG, OFFERING_TAG, ANSWER_TAG];
+export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG, OFFERING_TAG, ANSWER_TAG, PLACES_TAG];
 
 /** Codes of a refusal that is not "we are busy". */
 const NOT_BUSY = new Set([
@@ -743,6 +744,8 @@ function build(
   /** Paints a host's own light/dark control (3.24.0); set once the host's
    *  opening is known, further down. */
   let paintHostScheme: () => void = () => {};
+  /** What follows the page's light or dark (3.27.1: a place card's map). */
+  const schemeWatchers = new Set<() => void>();
   const isDark = (): boolean =>
     scheme === "dark" ||
     (scheme === "auto" && (chosen ? chosen === "dark" : media?.matches === true));
@@ -759,6 +762,7 @@ function build(
       schemeBtn.title = label;
     }
     paintHostScheme();
+    for (const f of schemeWatchers) f();
   };
   const onMedia = (): void => paintScheme();
   media?.addEventListener?.("change", onMedia);
@@ -1603,6 +1607,17 @@ function build(
         send: (text) => controls?.send(text),
         box: () => controls?.input ?? null,
         today: () => todayIn(hotelZone),
+      }),
+      // A guide's place card (3.27.1): its map follows the page's own
+      // light or dark, not only the device's.
+      [PLACES_TAG]: placesPart({
+        api,
+        words: pack.places,
+        dark: isDark,
+        onScheme: (f) => {
+          schemeWatchers.add(f);
+          return () => schemeWatchers.delete(f);
+        },
       }),
     };
     /** A check the page runs itself, drawn as a new card under the form. */

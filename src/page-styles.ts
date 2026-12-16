@@ -119,6 +119,10 @@ ${chat} .${P}-log{padding-block:16px 20px;padding-inline:max(16px,calc((100% - v
    scrolling (11px between steps with a classic scrollbar). Not in the
    opening view: there the window lies exactly over the server's page. */
 ${pg}:not(.${P}-page-blank) .${P}-panel.${P}-pagechat .${P}-log{scrollbar-gutter:stable both-edges}
+/* 3.27.1: and in the opening view while a form opened there is on screen,
+   so its steps hold their place too. Never at takeover: no form is open
+   then, and the window still lies exactly over the server's page. */
+${pg}.${P}-page-blank .${P}-panel.${P}-pagechat .${P}-log:has(.${P}-page-form-slot .${P}-site-form form){scrollbar-gutter:stable both-edges}
 /* 3.6.5: WHAT IS SCROLLED TO STOPS SHORT OF THE BOX. A focused field, a
    form's button or an error brought into view by the browser or by the
    window stops this far from the conversation's edges, never flush against
@@ -456,6 +460,10 @@ ${pg} .${P}-avail-primary:hover{border-color:var(--pg-accent);filter:brightness(
 ${pg} .${P}-avail-btn:disabled{opacity:.6;cursor:default;filter:none}
 ${pg} .${P}-avail-room-bottom .${P}-avail-btn{margin-inline-start:auto}
 ${pg} .${P}-avail-none{margin:0;padding-block:12px 2px;padding-inline:16px;font-weight:600}
+/* 3.27.1: the nearest free stay the server found, and its button. */
+${pg} .${P}-avail-nearest{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-block:12px 0;margin-inline:16px;padding-block:12px;padding-inline:14px;border-radius:12px;background:var(--pg-ok-bg);color:var(--pg-text)}
+${pg} .${P}-avail-nearest-text{margin:0;flex:1 1 12em;font-weight:600}
+${pg} .${P}-avail-nearest .${P}-avail-btn{flex:0 0 auto}
 ${pg} .${P}-avail-callout{display:flex;gap:10px;align-items:flex-start;margin-block:12px 0;margin-inline:16px;padding-block:12px;padding-inline:14px;border-radius:12px;background:var(--pg-raised);font-size:15px}
 ${pg} .${P}-avail-callout svg{width:20px;height:20px;flex:0 0 auto;margin-top:1px;color:var(--pg-muted)}
 ${pg} .${P}-avail-callout strong{font-weight:650}
@@ -715,6 +723,34 @@ ${pg} .${P}-offer-sheet .${P}-offer-detail-summary{font-size:16px;line-height:1.
 ${pg} .${P}-offer-sheet .${P}-offer-msg{font-size:14px;color:var(--pg-err)}
 ${pg} .${P}-offer-detail .${P}-offer-facts{font-size:15px}
 
+/* THE GUIDE'S PLACE CARD (3.27.1): one bordered block like the others; the
+   map at its own width or less, its box held by its width and height. */
+${chat} .${P}-place-host{padding:0;border:0;background:transparent;animation:none}
+${pg} .${P}-place-card{border:1px solid var(--pg-border);border-radius:18px;background:var(--pg-bg);color:var(--pg-text);overflow:hidden;font-size:15px;line-height:1.45}
+${pg} .${P}-place-title{margin:0;padding-block:14px 10px;padding-inline:16px;font-size:17px;font-weight:650;line-height:1.3}
+${pg} .${P}-place-map{margin-block:0 4px;margin-inline:16px;padding:0}
+${pg} .${P}-place-map img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-raised)}
+${pg} .${P}-place-credit{margin-block-start:4px;font-size:12px;color:var(--pg-muted)}
+${pg} .${P}-place-list{list-style:none;margin:0;padding-block:4px 8px;padding-inline:0}
+${pg} .${P}-place-row{display:flex;gap:12px;align-items:flex-start;padding-block:10px;padding-inline:16px}
+${pg} .${P}-place-row + .${P}-place-row{border-top:1px solid var(--pg-border)}
+${pg} .${P}-place-n{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-top:1px;border-radius:50%;background:var(--pg-text);color:var(--pg-bg);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+${pg} .${P}-place-n-none{background:transparent;border:1.5px dashed var(--pg-border)}
+${pg} .${P}-place-n-home{background:var(--pg-accent);color:var(--pg-on-accent)}
+${pg} .${P}-place-n-home svg{width:15px;height:15px}
+${pg} .${P}-place-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+${pg} .${P}-place-name{font-weight:650;overflow-wrap:anywhere}
+${pg} .${P}-place-line{color:var(--pg-muted);font-size:14px}
+${pg} .${P}-place-off-note{color:var(--pg-muted);font-size:13px;font-style:italic}
+${pg} .${P}-place-acts{display:flex;flex-wrap:wrap;gap:8px;margin-block-start:6px}
+${pg} .${P}-place-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding-block:0;padding-inline:12px;border:1px solid var(--pg-border);border-radius:10px;color:var(--pg-text);font-size:14px;font-weight:600;text-decoration:none}
+${pg} .${P}-place-btn:hover{border-color:var(--pg-ink)}
+${pg} .${P}-place-btn svg{width:16px;height:16px;flex:0 0 auto}
+${pg} .${P}-place-article{color:var(--pg-ink)}
+
+@media (max-width:639px),(pointer:coarse){
+  ${pg} .${P}-place-btn{min-height:var(--pg-hit)}
+}
 @media (max-width:639px){
   ${pg} .${P}-avail-room-bottom .${P}-avail-btn{flex:1 1 100%}
 }
