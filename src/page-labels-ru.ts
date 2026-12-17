@@ -55,6 +55,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     reload: "Обновить страницу",
     demo: "Это демоверсия; отправленные вами заявки не обрабатываются.",
     checkingAvailability: "Проверяю наличие мест…",
+    searchingCatalogue: "Ищет среди наших предложений…",
     writeAgainAt: "Вы сможете написать снова после {time}.",
     writeAgainOn: "Вы сможете написать снова {date} после {time}.",
   },
@@ -65,6 +66,8 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     savedNotice: "Вы общаетесь с ИИ-помощником. Ваши сообщения сохраняются, их читает «{name}», и для ответа они передаются поставщику ИИ за рубежом.",
     savedNoticeNoName: "Вы общаетесь с ИИ-помощником. Ваши сообщения сохраняются, их читает компания, и для ответа они передаются поставщику ИИ за рубежом.",
     savedNoticePrivacy: "Конфиденциальность",
+    savedNoticeShort: "Вы общаетесь с ИИ-помощником · Сообщения сохраняются",
+    savedNoticeMore: "Подробнее",
     siteFormOptional: "(необязательно)",
     siteFormPrefilled: "Заполнено на основе вашего чата; можно изменить.",
     siteFormSend: "Отправить заявку",
@@ -217,6 +220,8 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     currency: "Валюта",
     price: "Цена: ",
     currencyNow: "Цены теперь показаны в валюте: {currency}.",
+    stockOnRequest: "Под заказ",
+    stockOut: "Нет в наличии",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   places: {

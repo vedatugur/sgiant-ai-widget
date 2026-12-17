@@ -42,7 +42,14 @@ export interface Offering {
   facts: Array<{ label: string; value: string }>;
   photos: OfferingPhotoRef[];
   action: OfferingAction;
+  /** Its stock state when a visitor must be told (3.28.0, site-page.yaml
+   *  `offerings`): "on_request" or "out_of_stock". Absent for an item in
+   *  stock or a room type, and never "in stock" on screen. */
+  availability?: OfferingStock;
 }
+
+/** The stock states a visitor is told of (3.28.0). */
+export type OfferingStock = "on_request" | "out_of_stock";
 
 /** The catalogue's limits (`SITE_OFFERING_LIMITS` in the platform). */
 export const OFFERING_LIMITS = {
@@ -57,6 +64,11 @@ export const OFFERING_LIMITS = {
   photoAlt: 160,
   /** At most this many items on one card. */
   perCard: 4,
+  /** A large catalogue's answer (3.28.0): the most a turn reads
+   *  (`CATALOG_LIMITS.turnItems`), kept only to draw cards by id. */
+  perAnswer: 300,
+  /** Ids in one read by id (`CATALOG_LIMITS.publicItems`). */
+  perRead: 12,
 } as const;
 
 /** The card's tag in a reply. The model's own request, `show-offerings`,
@@ -101,15 +113,22 @@ export function readCardOffering(v: unknown): { id: string; photo: OfferingPhoto
 
 /**
  * The items of a page's answer. `formIds`: the page's open forms; a request
- * action naming any other form has nothing to open, and is none.
+ * action naming any other form has nothing to open, and is none. `max`:
+ * how many are kept (the page's strip: 24; 3.28.0 a card's lookup reads
+ * more).
  */
-export function readOfferings(v: unknown, formIds: ReadonlySet<string>): Offering[] {
+export function readOfferings(
+  v: unknown,
+  formIds: ReadonlySet<string>,
+  max: number = OFFERING_LIMITS.perSite
+): Offering[] {
   if (!Array.isArray(v)) return [];
   const out: Offering[] = [];
-  for (const o of v.slice(0, OFFERING_LIMITS.perSite * 2)) {
-    if (out.length >= OFFERING_LIMITS.perSite) break;
+  const seen = new Set<string>();
+  for (const o of v.slice(0, max * 2)) {
+    if (out.length >= max) break;
     if (!isObj(o) || typeof o.id !== "string" || !ID.test(o.id)) continue;
-    if (out.some((x) => x.id === o.id)) continue;
+    if (seen.has(o.id)) continue;
     const name = text(o.name, OFFERING_LIMITS.name);
     if (!name) continue;
     const facts: Offering["facts"] = [];
@@ -136,6 +155,7 @@ export function readOfferings(v: unknown, formIds: ReadonlySet<string>): Offerin
       )
         action = { kind: "request", formId: o.action.formId };
     }
+    seen.add(o.id);
     out.push({
       id: o.id,
       name,
@@ -145,6 +165,10 @@ export function readOfferings(v: unknown, formIds: ReadonlySet<string>): Offerin
       facts,
       photos,
       action,
+      // Only a state a visitor must be told; anything else is in stock.
+      ...(o.availability === "on_request" || o.availability === "out_of_stock"
+        ? { availability: o.availability }
+        : {}),
     });
   }
   return out;
@@ -171,4 +195,14 @@ export function itemsOfCard(spec: unknown, offerings: readonly Offering[]): Offe
   return ids
     .map((id) => offerings.find((o) => o.id === id))
     .filter((o): o is Offering => o !== undefined);
+}
+
+/**
+ * THE READ BY ID'S ANSWER (3.28.0, site-catalog.yaml `items_by_id`):
+ * `{ language, items, offeringImage }`, each item as the page's answer
+ * carries it. Null when it is not that shape; the items read as the page's.
+ */
+export function readItemsAnswer(body: unknown, formIds: ReadonlySet<string>): Offering[] | null {
+  if (!isObj(body) || !Array.isArray(body.items)) return null;
+  return readOfferings(body.items, formIds, OFFERING_LIMITS.perRead);
 }

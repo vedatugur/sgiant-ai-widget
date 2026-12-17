@@ -144,9 +144,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // availability card's nearest free dates (none matches a page without
   // them); the log keeps the same stable gutter in the opening view while
   // a form opened there is on screen. Nothing else changed.
+  // Moved for 3.28.0 (from e617ccd2…): rules were ADDED for the bar's
+  // Rehber link (-page-top-guide), an item's stock badge (the strip's
+  // contract, -offer-stock) and the short notice's sentence and button
+  // (-saved-full, -saved-more); none matches a page without them.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "e617ccd29ea197fa1649bcaa5cafac4ffc2326070dc49578f97eadf28dd3b83f"
+    "d9d70b5a87aefbfc8f9660d53cc031c33f4ca454b185662d3f36a789717efe32"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

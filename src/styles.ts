@@ -561,6 +561,14 @@ export function injectStyles(): void {
 .${PREFIX}-saved-note{margin:0;font-size:11px;line-height:1.35;color:var(--aiw-muted)}
 /* The notice's privacy link (3.8.0): inline, underlined, so it is a link by its shape and not its colour alone. */
 .${PREFIX}-saved-link{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+/* 3.28.0, disclosure "short": the line, its button (24px at least, 44px reach on a touch screen) and the whole sentence under it, opened in the flow. */
+.${PREFIX}-saved-line,.${PREFIX}-saved-sentence{margin:0}
+.${PREFIX}-saved-more{position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:24px;min-height:24px;margin:-4px 0;padding:0;border:0;border-radius:var(--aiw-radius-pill);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.${PREFIX}-saved-more:hover,.${PREFIX}-saved-more[aria-expanded="true"]{color:var(--aiw-text)}
+.${PREFIX}-saved-more:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+@media (pointer:coarse){.${PREFIX}-saved-more::after{content:"";position:absolute;inset:-10px}}
+.${PREFIX}-saved-full{margin-top:6px;padding:8px 10px;border:1px solid var(--aiw-border);border-radius:var(--aiw-radius-md);background:var(--aiw-surface-raised);color:var(--aiw-text);text-align:start;overflow-wrap:anywhere}
+.${PREFIX}-saved-full[hidden]{display:none}
 /* The flag reason form (#433) reuses the lead card, and adds one row so
    Cancel and Flag sit together at the end rather than stacking full width. */
 .${PREFIX}-flag-row{display:flex;align-items:center;justify-content:flex-end;gap:6px}

@@ -72,6 +72,15 @@ export const WIDGET_LABELS = {
   savedNotice: "You are chatting with an AI assistant. Your messages are saved, read by {name}, and sent to an AI provider abroad to produce the answers.",
   savedNoticeNoName: "You are chatting with an AI assistant. Your messages are saved, read by the business, and sent to an AI provider abroad to produce the answers.",
   savedNoticePrivacy: "Privacy",
+  /**
+   * 3.28.0, `disclosure: "short"` only (a host's choice; the default keeps
+   * the whole sentence in view): the one line in view, and the name of the
+   * button beside it that opens the whole sentence (`savedNotice`) and the
+   * privacy link. The English and Turkish lines and names approved by the
+   * owner, 2026-12-17 (the cross-border words stay in the whole sentence).
+   */
+  savedNoticeShort: "You're chatting with an AI assistant · Messages are saved",
+  savedNoticeMore: "Details",
   // Site forms (#550): the form a customer built, drawn in the chat on
   // their site. Words 35–46 and 29 as approved by the owner on 29 Oct 2026.
   siteFormOptional: "(optional)",

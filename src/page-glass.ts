@@ -329,6 +329,8 @@ export function pageGlassCss(): string {
     `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-btn{background:color-mix(in srgb,${GLASS_TOKENS.dark.bg} 70%,transparent);color:${GLASS_TOKENS.dark.text};border-radius:999px;border-color:transparent}`,
     `@media (hover:hover) and (pointer:fine){${G} .${P}-page-top.${P}-page-top-clear .${P}-page-btn:hover{background:color-mix(in srgb,${GLASS_TOKENS.dark.bg} 84%,transparent)}}`,
     `${G} .${P}-page-top.${P}-page-top-clear :focus-visible{outline-color:${GLASS_TOKENS.dark.text}}`,
+    // 3.28.0: the Rehber's link reads on the photo as the controls do.
+    `${G} .${P}-page-top.${P}-page-top-clear .${P}-page-top-guide{background:color-mix(in srgb,${GLASS_TOKENS.dark.bg} 70%,transparent);color:${GLASS_TOKENS.dark.text};border-radius:999px}`,
     // THE BAR GIVES WAY TO A HOST'S OWN CONTROLS (3.24.0). An opening with
     // data-sgiant-aiw-bar="host" draws the language and light/dark controls
     // into its own design, so while it is at the top the window's bar is not

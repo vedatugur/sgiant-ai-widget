@@ -85,6 +85,15 @@ export interface SitePageCover {
   focus: { x: number; y: number } | null;
 }
 
+/**
+ * THE PAGE'S REHBER (3.28.0, site-page.yaml `guide`): the part's title in
+ * the page's language and its home. Only what the bar's link needs.
+ */
+export interface SitePageGuideLink {
+  title: string;
+  address: string;
+}
+
 export interface SitePageForm {
   id: string;
   name: string;
@@ -132,6 +141,10 @@ export interface SitePage {
    *  null when the answer has none, and the page's own "What we offer" is
    *  used. */
   offeringsTitle: string | null;
+  /** The page's Rehber (3.28.0), linked from the bar as the server's page
+   *  links it: null when the answer has none, it has no published article,
+   *  or its title or address does not fit. */
+  guide: SitePageGuideLink | null;
   visitorPass: { required: boolean };
   indexable: boolean;
   demo: boolean;
@@ -308,6 +321,16 @@ function readFocus(v: unknown): { x: number; y: number } | null {
   return pct(v.x) && pct(v.y) ? { x: v.x as number, y: v.y as number } : null;
 }
 
+/** The Rehber's link, read as the page app reads it (a published article
+ *  at least: `articles` > 0), or null. */
+function readGuide(v: unknown): SitePageGuideLink | null {
+  if (!isObj(v)) return null;
+  if (typeof v.articles !== "number" || !(v.articles > 0)) return null;
+  const title = text(typeof v.title === "string" ? v.title.replace(/\s+/g, " ") : v.title, 60);
+  const address = webAddress(v.address);
+  return title && address ? { title, address } : null;
+}
+
 /**
  * The page in a `GET /public/ai/site-page` answer, or null when it is not one
  * the window can draw (see above). `apiBase` is the api's address: pictures
@@ -378,6 +401,7 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
     offerings: off ? [] : readOfferings(body.offerings, new Set(forms.map((f) => f.id))),
     offeringImage: off ? null : apiImage(body.offeringImage, apiBase),
     offeringsTitle: off ? null : text(body.offeringsTitle, 60),
+    guide: off ? null : readGuide(body.guide),
     // Asked for unless the page says, with a real false, that it needs none:
     // a pass sent where it is not needed is ignored, a missing one refused.
     visitorPass: { required: pass.required !== false },

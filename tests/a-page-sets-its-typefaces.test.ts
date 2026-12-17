@@ -29,7 +29,7 @@ const V1 = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "site-p
 const P = "sgiant-aiw";
 const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
 
-test("the answer's typeface: one of the six, else null", () => {
+test("the answer's typeface: one of the thirteen (six before 3.28.0), else null", () => {
   assert.deepEqual(TYPEFACE_IDS, [
     "rufina-urbanist",
     "playfair-source",
@@ -37,6 +37,13 @@ test("the answer's typeface: one of the six, else null", () => {
     "cormorant-montserrat",
     "pt-serif-pt-sans",
     "montserrat-inter",
+    "fraunces-manrope",
+    "dm-serif-dm-sans",
+    "space-grotesk-inter",
+    "bricolage-inter",
+    "eb-garamond-nunito-sans",
+    "unbounded-manrope",
+    "alegreya-alegreya-sans",
   ]);
   for (const id of TYPEFACE_IDS) assert.equal(readSitePage({ ...V1, typeface: id }, "https://api.example")!.typeface, id);
   for (const bad of [undefined, null, "", "Rufina-Urbanist", "inter", 3, { id: "lora-inter" }])
@@ -80,10 +87,11 @@ test("the catalogue names no address off the page's own site, and every rule swa
   const pt = typefaceCss("pt-serif-pt-sans");
   assert.deepEqual([...new Set([...pt.matchAll(/font-family:"PT Sans";[^;]*;font-weight:(\d+)/g)].map((m) => m[1]))], ["400", "700"]);
   assert.deepEqual([...new Set([...pt.matchAll(/font-family:"PT Serif";[^;]*;font-weight:(\d+)/g)].map((m) => m[1]))], ["700"]);
-  // The two families without Cyrillic say so; the eight others have it.
+  // The families without Cyrillic say so; the others have it (3.28.0: five
+  // of the eleven new families have none).
   assert.deepEqual(
     Object.values(TYPEFACE_FAMILIES).filter((f: { cyrillic: boolean }) => !f.cyrillic).map((f: { name: string }) => f.name),
-    ["Rufina", "Urbanist"]
+    ["Rufina", "Urbanist", "Fraunces", "DM Serif Display", "DM Sans", "Space Grotesk", "Bricolage Grotesque"]
   );
 });
 

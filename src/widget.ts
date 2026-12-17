@@ -462,6 +462,16 @@ export interface AiChatWidgetOptions {
    */
   privacyHref?: string;
   /**
+   * How the notice under the box is shown (3.28.0). `"full"`, the default
+   * (also for any other value): the whole sentence in view, as before.
+   * `"short"`: one short line ("You're chatting with an AI assistant ·
+   * Messages are saved", `savedNoticeShort`) and a button beside it
+   * (`savedNoticeMore`) that opens the whole sentence, unchanged, with the
+   * privacy link: a disclosure (aria-expanded, aria-controls; Escape
+   * closes it and gives the focus back). Only with `siteChat`.
+   */
+  disclosure?: "full" | "short";
+  /**
    * A PREVIEW of a site's window, drawn inside the app where its owner sets
    * it up (sgiant-platform#592): open from the start, placed in `container`
    * (which the host makes `position: relative`) instead of over the page,
@@ -1205,6 +1215,7 @@ import {
 // URL safety moved to `./safe-url.ts` (#320): what the widget will navigate
 // to, given that model output is untrusted.
 import { isSafeRelPath } from "./safe-url";
+import { shortSavedNotice } from "./saved-notice";
 
 /**
  * Renders one custom `[[<tag>:{json}]]` directive into `host` (already
@@ -4272,7 +4283,21 @@ export function createAiChatWidget(
   // business (by name, when the window has one) reads the messages, and that
   // they go to an AI provider abroad; and it links to the privacy notice
   // when there is one.
-  if (opts.siteChat) {
+  if (opts.siteChat && opts.disclosure === "short") {
+    // 3.28.0: the short line and the whole sentence behind its button
+    // (./saved-notice). Nothing of the sentence or its link is dropped.
+    const business = typeof opts.businessName === "string" ? opts.businessName.trim() : "";
+    form.append(
+      shortSavedNotice({
+        short: L("savedNoticeShort"),
+        more: L("savedNoticeMore"),
+        full: business ? L("savedNotice", { name: business }) : L("savedNoticeNoName"),
+        privacyHref: privacyLink(opts.privacyHref),
+        privacyLabel: L("savedNoticePrivacy"),
+        onToggle: () => growComposer(),
+      })
+    );
+  } else if (opts.siteChat) {
     const savedNote = el("p", `${PREFIX}-saved-note`);
     const business = typeof opts.businessName === "string" ? opts.businessName.trim() : "";
     // The sentence in its own box (3.19.0): an assistant page on a phone

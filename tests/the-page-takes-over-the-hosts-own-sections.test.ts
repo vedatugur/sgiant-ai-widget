@@ -213,7 +213,9 @@ test(
         assert.ok((at.scrolled as number) > 0, "the conversation scrolled");
         assert.equal(at.gap, Math.round((at.under as number) + 12), `below the bar by its scroll-margin-top: ${JSON.stringify(at)}`);
         assert.equal(at.doc, 0, "the document did not scroll");
-        assert.equal(at.hash, "", "the address is left as it is");
+        // 3.28.0: the address takes the place, as the server's page does
+        // (a link copied from it opens there).
+        assert.equal(at.hash, "#s-q3", "the address says where");
 
         await page.evaluate(`document.querySelector("#s-faq a[data-contact]").click()`);
         assert.deepEqual(

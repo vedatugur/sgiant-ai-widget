@@ -51,6 +51,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     reload: "刷新页面",
     demo: "这是演示页面，您发送的请求不会被处理。",
     checkingAvailability: "正在查询空房…",
+    searchingCatalogue: "正在查找我们提供的项目…",
     writeAgainAt: "您可以在 {time} 之后再次发送消息。",
     writeAgainOn: "您可以在 {date} {time} 之后再次发送消息。",
   },
@@ -61,6 +62,8 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     savedNotice: "您正在与 AI 助手对话。您的消息会被保存，{name} 可以查看，并会发送给境外的 AI 服务商以生成回复。",
     savedNoticeNoName: "您正在与 AI 助手对话。您的消息会被保存，商家可以查看，并会发送给境外的 AI 服务商以生成回复。",
     savedNoticePrivacy: "隐私",
+    savedNoticeShort: "您正在与 AI 助手对话 · 消息会被保存",
+    savedNoticeMore: "详情",
     siteFormOptional: "（选填）",
     siteFormPrefilled: "已根据您的聊天内容填写，可以修改。",
     siteFormSend: "提交请求",
@@ -209,6 +212,8 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     currency: "货币",
     price: "价格：",
     currencyNow: "价格现以{currency}显示。",
+    stockOnRequest: "需预订",
+    stockOut: "已售完",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   places: {

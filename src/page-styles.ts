@@ -87,6 +87,13 @@ ${pg} .${P}-page-name{margin:0;min-width:0;font-size:16px;font-weight:650;line-h
    name alone gives way. */
 ${pg}.${P}-page-blank .${P}-page-brand:not(.${P}-page-brand-mark){opacity:0}
 ${pg} .${P}-page-actions{flex:0 0 auto;display:flex;align-items:center;gap:2px}
+/* 3.28.0: the Rehber's link, between the business and the controls, as the
+   server's bar has it. One line; a long title ends in an ellipsis (its
+   whole title is its name and its tooltip), and on a narrow bar it gives
+   way after the brand, never below a finger's width. */
+${pg} .${P}-page-top-guide{flex:0 100 auto;display:block;box-sizing:border-box;min-width:var(--pg-hit);max-width:40vw;min-height:var(--pg-hit);padding-inline:12px;border-radius:12px;color:var(--pg-text);font-size:15px;font-weight:600;line-height:var(--pg-hit);text-align:center;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+${pg} .${P}-page-top-guide:hover{background:var(--pg-raised)}
+@media (max-width:480px){${pg} .${P}-page-top-guide{max-width:32vw;padding-inline:8px;font-size:14px}}
 ${pg} .${P}-page-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:var(--pg-hit);min-height:var(--pg-hit);padding-block:0;padding-inline:10px;border:0;border-radius:12px;background:transparent;color:var(--pg-text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 ${pg} .${P}-page-btn:hover{background:var(--pg-raised)}
 ${pg} .${P}-page-btn svg{width:20px;height:20px;flex:0 0 auto}
@@ -148,6 +155,9 @@ ${chat} .${P}-input:focus-visible{outline:none}
 ${chat} .${P}-form-row{min-height:var(--pg-hit)}
 ${chat} .${P}-form-row .${P}-send{margin-left:0;margin-inline-start:auto;min-height:46px;min-width:var(--pg-hit);border-radius:23px;padding-inline:20px}
 ${chat} .${P}-saved-note{font-size:12px;color:var(--pg-muted)}
+/* 3.28.0, the short notice: its sentence on the page's raised surface, in the page's text. */
+${chat} .${P}-saved-full{background:var(--pg-raised);border-color:var(--pg-border);color:var(--pg-text);font-size:13px;line-height:1.5}
+${chat} .${P}-saved-more:hover,${chat} .${P}-saved-more[aria-expanded="true"]{color:var(--pg-text)}
 /* 3.27.0: the notice's link is a 24px target at least (WCAG 2.5.8); the
    padding grows its box, not the line. */
 ${chat} .${P}-saved-link{padding-block:5px}

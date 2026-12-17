@@ -754,6 +754,50 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A large catalogue, stock words, the Rehber's link, a shorter notice**
+  (3.28.0, page mode).
+  *Cards by id*: a reply's card (`[[offering:{"ids":[…]}]]`) may name an
+  item the page's answer does not carry (a large catalogue's index or
+  search turn). The answer's own items are known at once (up to the 300 a
+  turn reads; the strip still draws its 24); any other is read with
+  `GET <apiBase>/public/ai/site-page/items?slug&ids&lang` (sgiant-platform
+  site-catalog.yaml `items_by_id`): the ids of one task together, 12 a
+  read, each id once per page load (an id the api leaves out is not asked
+  again), cancelled when the page is destroyed. An item that cannot be read
+  is not drawn, and a card none of whose items can be read is not drawn at
+  all: never a broken card. A page whose cards name only its answer's items
+  reads nothing.
+  *Stock badges*: an item whose `availability` is `on_request` or
+  `out_of_stock` carries a small word after its name on its tile, its card
+  and its detail ("Sipariş üzerine" / "Tükendi", "On request" / "Out of
+  stock", in all six languages, the page app's own words). Never "in
+  stock". A word in a pill, text on the raised surface (4.5:1 in both
+  themes). Its class is the strip's contract: `PAGE_OFFERS_CLASS.stock`,
+  `<span class="sgiant-aiw-offer-stock" data-stock="…">` after the name.
+  *The Rehber's link*: an answer with `guide` (and a published article)
+  puts its title in the bar, linking its home in the same tab, between the
+  business and the controls, as the server's bar has it; a page without
+  one has the bar it had.
+  *A catalogue search's status*: a `status` frame `searching_catalogue`
+  says "Searching what we offer…" ("Sunduklarımızda arıyor…"); a status the
+  page has no words for now says "Thinking…" (it was ignored).
+  *A section's link keeps its place*: an `#id` link in a taken section (a
+  catalogue's group chip) now also puts `#id` in the address
+  (`history.replaceState`, so Back is unchanged), and a page opened at an
+  address with `#id` opens the conversation at that element.
+  *A shorter notice, when the host asks* (`disclosure: "short"` on
+  `createSitePage`, `createSitePagePreview` and the window; default
+  `"full"`, which is the page as before): one line ("You're chatting with
+  an AI assistant · Messages are saved", `savedNoticeShort`) and an ⓘ
+  button (`savedNoticeMore`, aria-expanded and aria-controls) that opens
+  the whole sentence, word for word, with the privacy link, in the flow
+  under the line; Escape closes it and gives the focus back.
+  *Seven more typeface pairs*: `fraunces-manrope`, `dm-serif-dm-sans`,
+  `space-grotesk-inter`, `bricolage-inter`, `eb-garamond-nunito-sans`,
+  `unbounded-manrope`, `alegreya-alegreya-sans` (files under the page's own
+  `/fonts/`, as `allTypefaceFiles()` lists them); the six are unchanged.
+  New words: `page.searchingCatalogue`, `offers.stockOnRequest`,
+  `offers.stockOut`, `savedNoticeShort`, `savedNoticeMore`.
 - **The guide's places and the nearest free dates** (3.27.1, page mode).
   A guide's reply that ends with the server's `[[places:…]]` (sgiant-platform
   `site-guide.yaml` `place_card`) is drawn as a card: a title, the places in
@@ -1488,8 +1532,10 @@ three points.
   sideways, as in 3.9.0.
 - **Typefaces** (`src/page-typefaces.ts`). The answer's `typeface` may be
   one of `rufina-urbanist`, `playfair-source`, `lora-inter`,
-  `cormorant-montserrat`, `pt-serif-pt-sans`, `montserrat-inter` (heading /
-  body); anything else, null or absent is the system faces. The page puts
+  `cormorant-montserrat`, `pt-serif-pt-sans`, `montserrat-inter` and, since
+  3.28.0, `fraunces-manrope`, `dm-serif-dm-sans`, `space-grotesk-inter`,
+  `bricolage-inter`, `eb-garamond-nunito-sans`, `unbounded-manrope`,
+  `alegreya-alegreya-sans` (heading / body); anything else, null or absent is the system faces. The page puts
   the pair's `@font-face` rules in a style element of its own and the two
   stacks on its root (`--pg-font-heading` on the names and headings,
   `--pg-font-body` on the rest, the chat and its box included), each
@@ -1500,8 +1546,9 @@ three points.
   draws. For the page app: `typefacePreloads(id, base, language)` gives the
   exact hrefs to `<link rel="preload" as="font" type="font/woff2"
   crossorigin>` (only the pair's files; en, de, fr Latin; tr Latin and
-  Latin Extended; ru Cyrillic where the family has it, Rufina and Urbanist
-  have none; zh nothing), `typefaceCss(id, base)` the rules for its own
+  Latin Extended; ru Cyrillic where the family has it; Rufina, Urbanist,
+  Fraunces, DM Serif Display, DM Sans, Space Grotesk and Bricolage
+  Grotesque have none; zh nothing), `typefaceCss(id, base)` the rules for its own
   server-drawn page, and `allTypefaceFiles()` the names its `fonts/`
   folder must hold (`<id>@<version>/<id>-<subset>-wght-normal.woff2` for a
   variable font, `-<weight>-normal.woff2` for a static one; Fontsource's

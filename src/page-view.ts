@@ -25,7 +25,7 @@ import { createAiChatWidget, privacyLink, type AiChatWidgetHandle, type AiChatWi
 import type { WidgetLabels } from "./labels";
 import { readSitePage, type SitePage, type SitePageContact } from "./site-page";
 import { pagePack } from "./page-labels";
-import { fill, intlLang } from "./page-words";
+import { fill, intlLang, type PageWords } from "./page-words";
 import { attachPage, type PageControls, type PageHooks } from "./page-hooks";
 import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
 import { forgetSiteChats, siteChatKey } from "./site-chat";
@@ -40,7 +40,8 @@ import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers, todayIn } from "./availability";
 import { ANSWER_TAG, answerPart, injectAnswerHelperStyles, watchAnswerHelpers } from "./answer-helper";
 import { askIntoHost, availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
-import { OFFERING_TAG, type Offering } from "./offering";
+import { OFFERING_LIMITS, OFFERING_TAG, readOfferings, type Offering } from "./offering";
+import { createItemReader, type ItemReader } from "./page-items";
 import { PLACES_TAG, placesPart } from "./place-card";
 import { buildRow, offeringPart, openOfferDetail, type OfferContext } from "./offering-card";
 import { PAGE_OFFERS_CLASS } from "./page-offers";
@@ -216,6 +217,13 @@ export interface SitePageOptions {
    */
   privacyHref?: string;
   /**
+   * The notice under the box (3.28.0): `"full"`, the default (also for any
+   * other value), the whole sentence in view as before; `"short"`, one
+   * short line with a button that opens the whole sentence and the privacy
+   * link (the window's `disclosure`). Also in `createSitePagePreview`.
+   */
+  disclosure?: "full" | "short";
+  /**
    * How the page looks (3.10.0). `"glass"`, the default (also for any value
    * but `"plain"`): a soft backdrop drawn from the business's accent, a
    * frosted top bar the conversation scrolls under, the box and the
@@ -293,8 +301,16 @@ const NOT_BUSY = new Set([
  */
 const DAILY_LIMIT = new Set(["visitor_daily_limit"]);
 
-/** Statuses a page has words for (3.6.2): see `statusText`. */
-type PageStatus = "checking_availability";
+/**
+ * Statuses a page has words for (3.6.2): see `statusText`. 3.28.0:
+ * `searching_catalogue`, for the catalogue's search tool, which the
+ * platform may send from any day on; a status with no words here (one the
+ * platform adds later) puts the line back to "Thinking…".
+ */
+const PAGE_STATUSES = {
+  checking_availability: "checkingAvailability",
+  searching_catalogue: "searchingCatalogue",
+} as const satisfies Record<string, keyof PageWords>;
 
 const ICON = {
   globe:
@@ -449,6 +465,17 @@ function typesText(t: EventTarget | null): boolean {
   if (e.tagName !== "INPUT") return false;
   const type = (e as HTMLInputElement).type;
   return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"].includes(type);
+}
+
+/** The id an `#id` names, decoded; null for a bare "#". */
+function idOfHash(hash: string): string | null {
+  const raw = hash.replace(/^#/, "");
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 function outLink(a: HTMLAnchorElement, href: string): HTMLAnchorElement {
@@ -793,7 +820,21 @@ function build(
   if (page.logo) brand.classList.add(`${PREFIX}-page-brand-mark`);
   brand.append(h1);
   const actions = node("div", "page-actions");
-  top.append(brand, actions);
+  top.append(brand);
+  // THE REHBER'S LINK IN THE BAR (3.28.0): the server's page links the
+  // page's Rehber from its bar (its title, to its home); the window's bar
+  // takes that bar's place, so it carries the same link. A plain link, in
+  // the keyboard's order between the business and the page's controls. A
+  // page without a Rehber has none, and its bar is as it was.
+  if (page.guide) {
+    // The same tab, as the server's link: it is the business's own page.
+    const g = node("a", "page-top-guide", page.guide.title);
+    g.href = page.guide.address;
+    g.title = page.guide.title;
+    if (o.preview) g.addEventListener("click", (e) => e.preventDefault());
+    top.append(g);
+  }
+  top.append(actions);
 
   // The language menu: links to the page in each language it offers.
   let langBtn: HTMLButtonElement | null = null;
@@ -1009,6 +1050,9 @@ function build(
     slotsIn ? slots.filter((s) => s.place === place).map((s) => s.el) : [];
   const inSlot = (n: Element): HTMLElement | null =>
     slotsIn ? (slots.find((s) => s.el.contains(n))?.el ?? null) : null;
+  /** Scrolls the conversation to an element of a taken section, by its id
+   *  (3.16.0; set once the window is mounted). False when there is none. */
+  let scrollToSlotId: (id: string) => boolean = () => false;
 
   // THE HOST'S OWN BAR CONTROLS (3.24.0). An opening may draw the page's
   // language and light/dark controls into its own design, marked
@@ -1348,9 +1392,38 @@ function build(
       prices: page.offerings.map((i) => i.prices),
       words: ow,
     });
+    // ITEMS BY ID (3.28.0, ./page-items): a large catalogue's card may name
+    // an item past the strip's 24. The answer's own items are known at once
+    // (up to the 300 a turn reads); any other is read from the api when a
+    // card names it. A page whose items are all in its answer reads nothing.
+    // A preview reads nothing from a server.
+    const items: ItemReader | null = o.preview
+      ? null
+      : createItemReader({
+          api,
+          slug: page.slug,
+          language: page.language,
+          formIds: new Set(page.forms.map((f) => f.id)),
+          seed: readOfferings(
+            (o.page as { offerings?: unknown } | null)?.offerings,
+            new Set(page.forms.map((f) => f.id)),
+            OFFERING_LIMITS.perAnswer
+          ).slice(page.offerings.length),
+          onItems: (got) => prices?.add(got.map((i) => i.prices)),
+        });
+    if (items) cleanups.push(() => items.stop());
+    const itemById = (id: string): Offering | undefined =>
+      page.offerings.find((i) => i.id === id) ?? items?.item(id);
     const offerCtx: OfferContext = {
       prices,
       offerings: () => page.offerings,
+      ...(items
+        ? {
+            item: (id: string) => items.item(id),
+            read: (ids: readonly string[]) => items.read(ids),
+            placed: () => controls?.scrollDown(),
+          }
+        : {}),
       offeringImage: page.offeringImage,
       words: ow,
       root: () => (root.isConnected ? root : null),
@@ -1578,9 +1651,9 @@ function build(
       onEvent: emit,
       // A room's photo (3.8.0): its item's, opening the item's detail.
       offeringImage: page.offeringImage,
-      offeringName: (id) => page.offerings.find((i) => i.id === id)?.name ?? null,
+      offeringName: (id) => itemById(id)?.name ?? null,
       openOffering: (id, opener) => {
-        const item = page.offerings.find((i) => i.id === id);
+        const item = itemById(id);
         if (item) openOfferDetail(item, opener, offerCtx, "availability");
       },
       itemDetails: ow.itemDetails,
@@ -1798,9 +1871,9 @@ function build(
         else setState("error");
       },
       statusText: (status) =>
-        (({ checking_availability: w.checkingAvailability }) as Record<PageStatus, string>)[
-          status as PageStatus
-        ] ?? null,
+        Object.prototype.hasOwnProperty.call(PAGE_STATUSES, status)
+          ? w[PAGE_STATUSES[status as keyof typeof PAGE_STATUSES]]
+          : null,
       locked: () => lockedNow,
       onError(card, code, transport, until) {
         if (transport && typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -1990,28 +2063,38 @@ function build(
         // A SECTION'S IN-PAGE LINK (3.16.0): `#id` of an element in a taken
         // section scrolls the conversation, the box that scrolls, to it,
         // below the bar where the bar lies over it (glass) and by the
-        // element's own scroll-margin-top. The address is left as it is.
-        const onSectionAnchor = (e: MouseEvent): void => {
-          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          const a = (e.target as Element | null)?.closest?.("a[href]");
-          if (!a || !inSlot(a)) return;
-          const href = a.getAttribute("href") ?? "";
-          if (!href.startsWith("#") || href.length < 2) return;
-          let id = href.slice(1);
-          try {
-            id = decodeURIComponent(id);
-          } catch {
-            /* the id as written */
-          }
-          const to = (a.ownerDocument ?? document).getElementById(id);
-          if (!to || !inSlot(to) || !c.log.contains(to)) return;
-          e.preventDefault();
+        // element's own scroll-margin-top. 3.28.0: and the address takes
+        // the `#id`, as the server's page does, so a link copied from it
+        // opens at that place (a catalogue's group); the entry is replaced,
+        // not added, so Back leaves the page as before.
+        scrollToSlotId = (id: string): boolean => {
+          const to = doc.getElementById(id);
+          if (!to || !inSlot(to) || !c.log.contains(to)) return false;
           const log = c.log;
           const box = log.getBoundingClientRect();
           const under = Math.max(0, top.offsetTop + top.offsetHeight - (box.top - root.getBoundingClientRect().top));
           const margin = parseFloat(getComputedStyle(to).scrollMarginTop) || 0;
           const at = log.scrollTop + (to.getBoundingClientRect().top - box.top) - under - margin;
           log.scrollTop = Math.max(0, Math.min(at, log.scrollHeight - log.clientHeight));
+          return true;
+        };
+        const onSectionAnchor = (e: MouseEvent): void => {
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          const a = (e.target as Element | null)?.closest?.("a[href]");
+          if (!a || !inSlot(a)) return;
+          const href = a.getAttribute("href") ?? "";
+          if (!href.startsWith("#") || href.length < 2) return;
+          const id = idOfHash(href);
+          if (!id || !scrollToSlotId(id)) return;
+          e.preventDefault();
+          if (o.preview) return;
+          try {
+            const url = new URL(location.href);
+            url.hash = href;
+            if (url.href !== location.href) history.replaceState(history.state, "", url.href);
+          } catch {
+            /* an address the page may not change: the scroll stands */
+          }
         };
         // A HOST'S QUESTION (3.18.0): `[data-sgiant-aiw-ask]` in a taken
         // section is asked as a suggested question is.
@@ -2061,7 +2144,8 @@ function build(
         // name, and whether it is open.
         const note = c.form.querySelector<HTMLElement>(`.${PREFIX}-saved-note`);
         const noteText = note?.querySelector<HTMLElement>(`.${PREFIX}-saved-text`) ?? null;
-        if (note && noteText && narrow) {
+        // A short notice (3.28.0) has its own button, and is not cut.
+        if (note && noteText && narrow && !note.hasAttribute("data-aiw-disclosure")) {
           const syncNote = (): void => {
             if (narrow.matches) {
               noteText.setAttribute("role", "button");
@@ -2158,6 +2242,7 @@ function build(
       ...(privacyLink(o.privacyHref) ?? page.privacyUrl
         ? { privacyHref: (privacyLink(o.privacyHref) ?? page.privacyUrl)! }
         : {}),
+      ...(o.disclosure === "short" ? { disclosure: "short" as const } : {}),
       ...(o.preview ? { preview: true } : {}),
       container: main,
       ...(o.preview ? {} : { persistKey: siteChatKey(page.siteKey) }),
@@ -2505,6 +2590,13 @@ function build(
       }
       give();
       giveOffers();
+      // AN ADDRESS WITH A PLACE IN IT (3.28.0): the server's page scrolled
+      // the window to `#id`; the conversation, which scrolls now, opens at
+      // the same element of a taken section (a catalogue's group).
+      if (!o.preview && location.hash.length > 1) {
+        const id = idOfHash(location.hash);
+        if (id) scrollToSlotId(id);
+      }
       root.dispatchEvent(new CustomEvent(`${PREFIX}:ready`, { bubbles: true }));
       markReady();
     });
@@ -2610,6 +2702,8 @@ export function createSitePagePreview(o: {
   /** The look to preview (see `SitePageOptions.look`): glass by default,
    *  `"plain"` for the old one. Its entrance is not played. */
   look?: PageLook;
+  /** The notice under the box (3.28.0), as `createSitePage`'s. */
+  disclosure?: "full" | "short";
 }): SitePageHandle | null {
   // No address: no picture is taken (each must be on the api's own server).
   const apiBase = o.apiBase ?? "";
@@ -2623,6 +2717,7 @@ export function createSitePagePreview(o: {
       preview: true,
       ...(o.labels ? { labels: o.labels } : {}),
       ...(o.look ? { look: o.look } : {}),
+      ...(o.disclosure ? { disclosure: o.disclosure } : {}),
       ...(o.fontBase !== undefined ? { fontBase: o.fontBase } : {}),
     },
     page

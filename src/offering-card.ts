@@ -29,7 +29,7 @@ import {
   PAGE_OFFERS_CLASS as C,
   type OfferingPhotoRef,
 } from "./page-offers";
-import { itemsOfCard, type Offering } from "./offering";
+import { cardIds, type Offering } from "./offering";
 import { fill, type OfferWords } from "./page-words";
 import type { SitePageEvent } from "./page-events";
 import type { PriceBook } from "./page-price";
@@ -69,6 +69,29 @@ export interface OfferContext {
    *  visitor's currency, kept up to date by the switch. Absent: its own
    *  words, as before. */
   prices?: PriceBook;
+  /**
+   * AN ITEM BY ID (3.28.0): one the page knows besides `offerings()` (a
+   * large catalogue's answer past the strip, or one read by id before).
+   */
+  item?(id: string): Offering | undefined;
+  /**
+   * Reads items the page does not know (3.28.0, `GET …/site-page/items`):
+   * "read" when the api answered (an id it left out is not offered),
+   * "failed" when it could not be read, "gone" when the page was taken
+   * down meanwhile. Absent: a card draws what the page knows, as before.
+   */
+  read?(ids: readonly string[]): Promise<"read" | "failed" | "gone">;
+  /** A card drawn after its reply (its items read by id): the page may
+   *  keep the conversation's end in view. */
+  placed?(): void;
+}
+
+/** An item's stock badge (3.28.0), or null for an item in stock. */
+function stockEl(item: Offering, w: OfferWords): HTMLElement | null {
+  if (item.availability !== "on_request" && item.availability !== "out_of_stock") return null;
+  const b = n("span", C.stock, item.availability === "on_request" ? w.stockOnRequest : w.stockOut);
+  b.setAttribute("data-stock", item.availability);
+  return b;
 }
 
 /** An item's price line, or null when it has no price at all. */
@@ -149,6 +172,8 @@ function tile(item: Offering, ctx: OfferContext, photos: boolean, open: (item: O
     b.append(box);
   }
   b.append(n("span", C.name, item.name));
+  const stock = stockEl(item, ctx.words);
+  if (stock) b.append(stock);
   if (item.summary) b.append(n("span", C.summary, item.summary));
   const price = priceEl(item, ctx, "span", C.price);
   if (price) b.append(price);
@@ -305,6 +330,8 @@ export function buildCard(item: Offering, ctx: OfferContext, animate: boolean): 
   const h = n("h3", "offer-card-name", item.name);
   h.id = nameId;
   body.append(h);
+  const stock = stockEl(item, w);
+  if (stock) body.append(stock);
   if (item.summary) body.append(n("p", "offer-card-summary", item.summary));
   if (item.facts.length) body.append(factList(item.facts.slice(0, 3)));
   const price = priceEl(item, ctx, "p", "offer-card-price");
@@ -347,28 +374,52 @@ function factList(facts: ReadonlyArray<{ label: string; value: string }>): HTMLE
  * The page's renderer for `[[offering:{"ids":[…]}]]`. A host the window
  * marked `data-replay` is a card from a kept conversation: drawn from the
  * page's items now, without motion and without telling the host.
+ *
+ * 3.28.0, A LARGE CATALOGUE: a card may name an item the page's answer
+ * does not carry. Those are read by id (`ctx.read`) and the card is drawn
+ * once they are, in its own order. An item that cannot be read is not
+ * drawn; when none of the card's items can be, nothing is drawn at all,
+ * never a broken card. A card whose items the page knows is drawn at once,
+ * and reads nothing.
  */
 export function offeringPart(ctx: OfferContext) {
   return (host: HTMLElement, spec: unknown): void => {
     const replay = host.hasAttribute("data-replay");
     host.classList.add(`${PREFIX}-offer-host`);
-    const items = itemsOfCard(spec, ctx.offerings());
-    if (!items.length) {
-      host.append(n("p", "offer-gone", ctx.words.gone));
-      return;
-    }
-    host.append(
-      items.length === 1
-        ? buildCard(items[0]!, ctx, !replay)
-        : buildRow(items, ctx, { heading: false, placement: "reply", animate: !replay })
-    );
-    if (!replay)
-      ctx.emit({
-        type: "view_item_list",
-        itemIds: items.map((i) => i.id),
-        itemNames: items.map((i) => i.name),
-        placement: "reply",
-      });
+    const ids = cardIds(spec) ?? [];
+    const find = (id: string): Offering | undefined =>
+      ctx.offerings().find((o) => o.id === id) ?? ctx.item?.(id);
+    const known = (): Offering[] => ids.map(find).filter((o): o is Offering => o !== undefined);
+    const draw = (items: Offering[], late: boolean): void => {
+      if (!items.length) {
+        host.append(n("p", "offer-gone", ctx.words.gone));
+        return;
+      }
+      host.append(
+        items.length === 1
+          ? buildCard(items[0]!, ctx, !replay)
+          : buildRow(items, ctx, { heading: false, placement: "reply", animate: !replay })
+      );
+      if (!replay)
+        ctx.emit({
+          type: "view_item_list",
+          itemIds: items.map((i) => i.id),
+          itemNames: items.map((i) => i.name),
+          placement: "reply",
+        });
+      if (late) ctx.placed?.();
+    };
+    const missing = ids.filter((id) => !find(id));
+    if (!missing.length || !ctx.read) return draw(known(), false);
+    host.setAttribute("aria-busy", "true");
+    void ctx.read(missing).then((out) => {
+      host.removeAttribute("aria-busy");
+      if (out === "gone") return;
+      const items = known();
+      // Could not be read: what the page knows, or nothing at all.
+      if (out === "failed" && !items.length) return;
+      draw(items, true);
+    });
   };
 }
 
@@ -409,6 +460,8 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
   h.id = nameId;
   h.tabIndex = -1;
   body.append(h);
+  const stock = stockEl(item, w);
+  if (stock) body.append(stock);
   if (item.summary) body.append(n("p", "offer-detail-summary", item.summary));
   if (item.facts.length) body.append(factList(item.facts));
   const price = priceEl(item, ctx, "p", "offer-card-price");

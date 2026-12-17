@@ -1,6 +1,6 @@
 /**
- * A PAGE'S TYPEFACES (3.11.0): six pairs a business can choose, heading and
- * body, served from the page app's OWN origin.
+ * A PAGE'S TYPEFACES (3.11.0): pairs a business can choose, heading and
+ * body (six; thirteen since 3.28.0), served from the page app's OWN origin.
  *
  * NOTHING THIRD-PARTY LOADS. No Google Fonts, no Adobe, no CDN: every file
  * named here is a path under `base` (default `/fonts/`), which must be a
@@ -20,8 +20,9 @@
  *
  * Subsets: latin, latin-ext and cyrillic, each with Google Fonts' standard
  * `unicode-range`, so a browser fetches a subset only when the page uses a
- * letter in it. Rufina and Urbanist have no Cyrillic; a Russian page with
- * either draws those letters in the system face.
+ * letter in it. Rufina, Urbanist (and since 3.28.0 Fraunces, DM Serif
+ * Display, DM Sans, Space Grotesk and Bricolage Grotesque) have no
+ * Cyrillic; a Russian page with one draws those letters in the system face.
  *
  * Pure: no DOM, so the page app can call it on its server for its preload
  * links and its own CSS.
@@ -62,8 +63,7 @@ export interface TypefaceFamily {
 
 /**
  * THE FAMILIES. Versions are the upstream releases the files should be;
- * Cyrillic is recorded as each family publishes it (Rufina and Urbanist
- * have none; the eight others do).
+ * Cyrillic is recorded as each family publishes it.
  */
 export const TYPEFACE_FAMILIES = {
   rufina: { name: "Rufina", id: "rufina", version: "1.0", variable: null, weights: [400, 700], cyrillic: false, kind: "serif" },
@@ -76,11 +76,26 @@ export const TYPEFACE_FAMILIES = {
   montserrat: { name: "Montserrat", id: "montserrat", version: "9.000", variable: { min: 100, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
   ptSerif: { name: "PT Serif", id: "pt-serif", version: "1.000", variable: null, weights: [400, 700], cyrillic: true, kind: "serif" },
   ptSans: { name: "PT Sans", id: "pt-sans", version: "2.005", variable: null, weights: [400, 700], cyrillic: true, kind: "sans-serif" },
+  // 3.28.0, seven more pairs (the owner, 2026-12-17: "add more typeface
+  // options"). All SIL OFL 1.1, Fontsource's builds; Cyrillic as Fontsource
+  // lists each family's subsets. The versions are the upstream releases
+  // the folders are named for: check them against the files fetched.
+  fraunces: { name: "Fraunces", id: "fraunces", version: "1.000", variable: { min: 100, max: 900 }, weights: [], cyrillic: false, kind: "serif" },
+  manrope: { name: "Manrope", id: "manrope", version: "4.505", variable: { min: 200, max: 800 }, weights: [], cyrillic: true, kind: "sans-serif" },
+  dmSerifDisplay: { name: "DM Serif Display", id: "dm-serif-display", version: "1.000", variable: null, weights: [400], cyrillic: false, kind: "serif" },
+  dmSans: { name: "DM Sans", id: "dm-sans", version: "4.004", variable: { min: 100, max: 900 }, weights: [], cyrillic: false, kind: "sans-serif" },
+  spaceGrotesk: { name: "Space Grotesk", id: "space-grotesk", version: "2.000", variable: { min: 300, max: 700 }, weights: [], cyrillic: false, kind: "sans-serif" },
+  bricolage: { name: "Bricolage Grotesque", id: "bricolage-grotesque", version: "1.001", variable: { min: 200, max: 800 }, weights: [], cyrillic: false, kind: "sans-serif" },
+  ebGaramond: { name: "EB Garamond", id: "eb-garamond", version: "1.001", variable: { min: 400, max: 800 }, weights: [], cyrillic: true, kind: "serif" },
+  nunitoSans: { name: "Nunito Sans", id: "nunito-sans", version: "3.101", variable: { min: 200, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
+  unbounded: { name: "Unbounded", id: "unbounded", version: "1.701", variable: { min: 200, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
+  alegreya: { name: "Alegreya", id: "alegreya", version: "2.008", variable: { min: 400, max: 900 }, weights: [], cyrillic: true, kind: "serif" },
+  alegreyaSans: { name: "Alegreya Sans", id: "alegreya-sans", version: "2.008", variable: null, weights: [100, 300, 400, 500, 700, 800, 900], cyrillic: true, kind: "sans-serif" },
 } as const satisfies Record<string, TypefaceFamily>;
 
 type FamilyKey = keyof typeof TYPEFACE_FAMILIES;
 
-/** The six pairs, heading and body. */
+/** The pairs, heading and body: six since 3.11.0, thirteen since 3.28.0. */
 export const TYPEFACE_PAIRS = {
   "rufina-urbanist": { heading: "rufina", body: "urbanist" },
   "playfair-source": { heading: "playfair", body: "sourceSans" },
@@ -88,6 +103,14 @@ export const TYPEFACE_PAIRS = {
   "cormorant-montserrat": { heading: "cormorant", body: "montserrat" },
   "pt-serif-pt-sans": { heading: "ptSerif", body: "ptSans" },
   "montserrat-inter": { heading: "montserrat", body: "inter" },
+  // 3.28.0: the platform's next seven, in its order, after the six.
+  "fraunces-manrope": { heading: "fraunces", body: "manrope" },
+  "dm-serif-dm-sans": { heading: "dmSerifDisplay", body: "dmSans" },
+  "space-grotesk-inter": { heading: "spaceGrotesk", body: "inter" },
+  "bricolage-inter": { heading: "bricolage", body: "inter" },
+  "eb-garamond-nunito-sans": { heading: "ebGaramond", body: "nunitoSans" },
+  "unbounded-manrope": { heading: "unbounded", body: "manrope" },
+  "alegreya-alegreya-sans": { heading: "alegreya", body: "alegreyaSans" },
 } as const satisfies Record<string, { heading: FamilyKey; body: FamilyKey }>;
 
 export type TypefaceId = keyof typeof TYPEFACE_PAIRS;

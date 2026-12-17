@@ -53,6 +53,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     reload: "Seite neu laden",
     demo: "Dies ist eine Demo; die von Ihnen gesendeten Anfragen werden nicht bearbeitet.",
     checkingAvailability: "Ich prüfe die Verfügbarkeit …",
+    searchingCatalogue: "Sucht in unserem Angebot …",
     writeAgainAt: "Sie können ab {time} Uhr wieder schreiben.",
     writeAgainOn: "Sie können ab {date}, {time} Uhr wieder schreiben.",
   },
@@ -63,6 +64,8 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     savedNotice: "Sie schreiben mit einem KI-Assistenten. Ihre Nachrichten werden gespeichert, von {name} gelesen und zur Beantwortung an einen KI-Anbieter im Ausland übermittelt.",
     savedNoticeNoName: "Sie schreiben mit einem KI-Assistenten. Ihre Nachrichten werden gespeichert, vom Unternehmen gelesen und zur Beantwortung an einen KI-Anbieter im Ausland übermittelt.",
     savedNoticePrivacy: "Datenschutz",
+    savedNoticeShort: "Sie schreiben mit einem KI-Assistenten · Nachrichten werden gespeichert",
+    savedNoticeMore: "Details",
     siteFormOptional: "(optional)",
     siteFormPrefilled: "Aus Ihrem Chat ausgefüllt; Sie können es ändern.",
     siteFormSend: "Anfrage senden",
@@ -216,6 +219,8 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     currency: "Währung",
     price: "Preis: ",
     currencyNow: "Preise werden jetzt in {currency} angezeigt.",
+    stockOnRequest: "Auf Anfrage",
+    stockOut: "Ausverkauft",
   },
   // MACHINE-DRAFTED, NOT YET REVIEWED (3.12.0).
   places: {

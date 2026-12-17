@@ -1105,11 +1105,13 @@ export function createTurnStream(ctx: TurnStreamContext) {
               // WHAT THE ANSWER IS DOING, ON AN ASSISTANT PAGE (3.6.2): a
               // `status` frame while a tool runs (`checking_availability`)
               // puts its words on the status line, which the first words of
-              // the answer clear. A status the page has no words for is
-              // ignored; the window a website loads ignores them all.
+              // the answer clear. A status the page has no words for (3.28.0:
+              // one the platform adds later) says "Thinking…", as the line
+              // does before any status; the window a website loads ignores
+              // them all.
               if (frame.type === "status" && page && live() && typeof frame.status === "string") {
                 const said = page.statusText?.(frame.status) ?? null;
-                if (said) onTurnStatus(turnKey(), said);
+                onTurnStatus(turnKey(), said || L("statusThinking"));
               }
               // Inline data widget (render_chart). Flush the current text first so
               // the chart lands AFTER it, in order — not below the whole reply.

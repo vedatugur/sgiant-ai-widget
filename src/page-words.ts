@@ -70,6 +70,10 @@ export interface PageWords {
   /** The status line while the assistant checks the hotel's calendar
    *  (3.6.2, a `checking_availability` status frame). */
   checkingAvailability: string;
+  /** The status line while the assistant searches the business's
+   *  catalogue (3.28.0, a `searching_catalogue` status frame; the platform
+   *  does not send it yet). */
+  searchingCatalogue: string;
   /** Over the box held shut by the visitor's daily limit (3.6.2): when it
    *  opens again. `{time}` today; `{date}` and `{time}` a later day. */
   writeAgainAt: string;
@@ -218,6 +222,8 @@ export const VISITOR_WINDOW_KEYS = [
   "savedNotice",
   "savedNoticeNoName",
   "savedNoticePrivacy",
+  "savedNoticeShort",
+  "savedNoticeMore",
   "siteFormOptional",
   "siteFormPrefilled",
   "siteFormSend",
@@ -332,6 +338,10 @@ export interface OfferWords {
   /** 3.27.0: said once the visitor picks a currency: "{currency}" is its
    *  full name. */
   currencyNow: string;
+  /** 3.28.0: an item's stock badge (`availability`), on its tile, its card
+   *  and its detail. Never a word for "in stock". */
+  stockOnRequest: string;
+  stockOut: string;
 }
 
 /** One language of the page: its code, its page words, its window words. */

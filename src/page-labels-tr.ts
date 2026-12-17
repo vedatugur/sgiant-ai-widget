@@ -48,6 +48,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     reload: "Sayfayı yenile",
     demo: "Bu bir demo; gönderdiğiniz talepler işleme alınmaz.",
     checkingAvailability: "Müsaitliğe bakıyorum…",
+    searchingCatalogue: "Sunduklarımızda arıyor…",
     writeAgainAt: "Saat {time} sonrasında yeniden yazabilirsiniz.",
     writeAgainOn: "{date}, saat {time} sonrasında yeniden yazabilirsiniz.",
   },
@@ -150,6 +151,8 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     currency: "Para birimi",
     price: "Fiyat: ",
     currencyNow: "Fiyatlar artık {currency} olarak gösteriliyor.",
+    stockOnRequest: "Sipariş üzerine",
+    stockOut: "Tükendi",
   },
   places: {
     title: "Sözü geçen yerler",

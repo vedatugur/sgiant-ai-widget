@@ -30,6 +30,7 @@
  *           <button type="button" class="sgiant-aiw-offer-tile" disabled>
  *             <span class="sgiant-aiw-offer-photo"><img …></span>
  *             <span class="sgiant-aiw-offer-name">…</span>
+ *             <span class="sgiant-aiw-offer-stock" data-stock="out_of_stock">…</span>
  *             <span class="sgiant-aiw-offer-summary">…</span>
  *             <span class="sgiant-aiw-offer-price">…</span>
  *           </button>
@@ -45,6 +46,12 @@
  * there is no photo span at all. A summary or a price the item does not
  * have is not written. Every text as the answer gives it (a name is a
  * proper name; a price is the business's own words).
+ *
+ * THE STOCK BADGE (3.28.0): only for an item whose `availability` is
+ * "on_request" or "out_of_stock", after its name, its `data-stock` that
+ * value and its words the page's own (`stockOnRequest`, `stockOut`; the
+ * page app's page-words say the same). Never written for an item in stock.
+ * A word in a pill, not a colour: the text on the raised surface.
  *
  * Pure strings: no DOM, so the page app can call it on its server.
  */
@@ -94,6 +101,9 @@ export const PAGE_OFFERS_CLASS = {
   name: "sgiant-aiw-offer-name",
   summary: "sgiant-aiw-offer-summary",
   price: "sgiant-aiw-offer-price",
+  /** 3.28.0: an item's stock badge, after its name (on its tile, its card
+   *  under a reply and its detail). */
+  stock: "sgiant-aiw-offer-stock",
   /** 3.27.0: "Price: " before a price, for a screen reader only. */
   priceSr: "sgiant-aiw-offer-price-sr",
   /** 3.27.0: the page's currency switch, in the head after the heading. */
@@ -217,6 +227,10 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     // 3.27.0: a price line holds one line's room, so a price that changes
     // currency after the page loads (the browser's region) moves nothing.
     `${s} .${C.price}{display:block;min-height:1.4em;margin-top:auto;padding-block:4px 0;padding-inline:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text};font-variant-numeric:tabular-nums}` +
+    // 3.28.0: the stock badge, a word in a pill (text on raised: 4.5:1 in
+    // both themes; never a colour alone).
+    `${s} .${C.stock}{display:inline-block;align-self:flex-start;max-width:100%;box-sizing:border-box;margin:2px 0 0;padding:1px 8px;border:1px solid ${t.border};border-radius:999px;` +
+    `background:${t.raised};color:${t.text};font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
     `${s} .${C.priceSr}{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}` +
     pageCurrencyCss(s, t)
   );

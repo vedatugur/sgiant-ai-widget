@@ -104,6 +104,9 @@ const mount = (page: Page, o: { patch?: Record<string, unknown>; replies?: Reply
       if (url.startsWith("/public/ai/availability/")) return json(o.cards?.shown);
       if (url.includes("/site-forms/submit")) return json({ ok: true, id: "7a2b3c4d-5e6f-4a8b-9c0d-1e2f3a4b5c6d", thanks: null }, 201);
       if (url.includes("/site-forms")) return json(forms);
+      // 3.28.0: an item the page no longer carries is read by id; this
+      // business offers nothing past its answer.
+      if (url.startsWith("/public/ai/site-page/items")) return json({ language: "tr", items: [], offeringImage: "https://api.example/img?" });
       const said = (o.replies ?? [])[db.chats++] ?? { say: "Tamam." };
       save();
       const reply = w.__serverReply(said.say, said.cards ?? [], undefined, page.offerings ?? []);

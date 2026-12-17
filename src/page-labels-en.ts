@@ -50,6 +50,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     reload: "Reload the page",
     demo: "This is a demo; the requests you send are not processed.",
     checkingAvailability: "Checking availability…",
+    searchingCatalogue: "Searching what we offer…",
     writeAgainAt: "You can write again at {time}.",
     writeAgainOn: "You can write again on {date} at {time}.",
   },
@@ -144,6 +145,8 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     currency: "Currency",
     price: "Price: ",
     currencyNow: "Prices are now shown in {currency}.",
+    stockOnRequest: "On request",
+    stockOut: "Out of stock",
   },
   places: {
     title: "Places mentioned",
