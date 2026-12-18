@@ -474,6 +474,28 @@ ${pg} .${P}-avail-none{margin:0;padding-block:12px 2px;padding-inline:16px;font-
 ${pg} .${P}-avail-nearest{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-block:12px 0;margin-inline:16px;padding-block:12px;padding-inline:14px;border-radius:12px;background:var(--pg-ok-bg);color:var(--pg-text)}
 ${pg} .${P}-avail-nearest-text{margin:0;flex:1 1 12em;font-weight:600}
 ${pg} .${P}-avail-nearest .${P}-avail-btn{flex:0 0 auto}
+/* 3.29.0: several rooms at once. Each room's guests under the head; which
+   rooms this card's prices are for; the server's totals, a sum per room
+   type with its words beside it (never a colour alone). */
+${pg} .${P}-avail-party-rooms{list-style:none;margin:0;padding-block:10px 12px;padding-inline:16px;display:flex;flex-direction:column;gap:4px;font-size:14px;background:var(--pg-raised);border-top:1px solid var(--pg-border)}
+${pg} .${P}-avail-party-room{display:flex;flex-wrap:wrap;gap:2px 10px}
+${pg} .${P}-avail-party-name{font-weight:600;min-width:5.5em}
+${pg} .${P}-avail-party-this{margin:0;padding-block:10px;padding-inline:16px;font-size:14px;color:var(--pg-muted);border-top:1px solid var(--pg-border)}
+${pg} .${P}-avail-party-totals{display:flex;flex-direction:column;gap:10px;padding-block:14px;padding-inline:16px;border-top:1px solid var(--pg-border)}
+${pg} .${P}-avail-party-h{margin:0;font-size:15px;font-weight:650}
+${pg} .${P}-avail-party-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+${pg} .${P}-avail-ptotal{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-raised)}
+${pg} .${P}-avail-ptotal-name{font-weight:600;overflow-wrap:anywhere}
+${pg} .${P}-avail-ptotal-rooms{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:14px}
+${pg} .${P}-avail-ptotal-row,${pg} .${P}-avail-ptotal-sum{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+${pg} .${P}-avail-ptotal-amount{font-variant-numeric:tabular-nums;white-space:nowrap}
+${pg} .${P}-avail-ptotal-sum{margin-top:4px;padding-top:6px;border-top:1px dashed var(--pg-border)}
+${pg} .${P}-avail-ptotal-label{font-weight:600}
+${pg} .${P}-avail-ptotal-sum .${P}-avail-total{white-space:nowrap}
+${pg} .${P}-avail-party-wait{display:flex;gap:10px;align-items:center;color:var(--pg-muted);font-size:14px}
+${pg} .${P}-avail-party-wait[hidden]{display:none}
+${pg} .${P}-avail-party-none{margin:0;font-size:14px;color:var(--pg-muted)}
+${pg} .${P}-avail-party-totals + .${P}-avail-note{border-top:1px solid var(--pg-border)}
 ${pg} .${P}-avail-callout{display:flex;gap:10px;align-items:flex-start;margin-block:12px 0;margin-inline:16px;padding-block:12px;padding-inline:14px;border-radius:12px;background:var(--pg-raised);font-size:15px}
 ${pg} .${P}-avail-callout svg{width:20px;height:20px;flex:0 0 auto;margin-top:1px;color:var(--pg-muted)}
 ${pg} .${P}-avail-callout strong{font-weight:650}

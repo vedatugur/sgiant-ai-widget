@@ -32,6 +32,7 @@ import {
   daysBetween,
   formatAsOf,
   formatDayRange,
+  formatList,
   formatMoney,
   formatStay,
   guestsText,
@@ -39,7 +40,9 @@ import {
   reasonText,
   todayIn,
   waitForPrice,
+  PRICE_WAIT_MS,
   type AvailabilityCard,
+  type CardParty,
   type CardRoom,
 } from "./availability";
 import { buildDateRange, type DateRangeControl } from "./date-range";
@@ -343,7 +346,9 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         if (!alive || mine !== seq || shownId !== card.id) return;
         ctx.onCard?.(next);
         if (!fillPrices(card, next)) return draw(next, "live");
+        fillParty(card, next);
         ctx.onLive?.(next);
+        awaitParty(card, mine);
       },
       onGiveUp: () => {
         stopWait = null;
@@ -387,6 +392,109 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     return true;
   };
 
+  /**
+   * SEVERAL ROOMS' TOTALS THAT COME LATER (3.29.0). A party's totals are
+   * still coming (`complete: false`) when another room's price is: the
+   * server fills them on a later read of this card. While this card's own
+   * price is pending its wait reads the card anyway; otherwise the card is
+   * read again here, every `retryAfterMs` (8 s), for at most the price's
+   * 90 s, and the totals are put in place when they are complete.
+   */
+  const awaitParty = (card: AvailabilityCard, mine: number): void => {
+    if (!card.party || card.party.complete || card.priceState === "pending") return;
+    const start = now().getTime();
+    const tick = async (): Promise<void> => {
+      if (!alive || mine !== seq || shownId !== card.id) return;
+      const got = (await fetchCard(card.id)).card;
+      if (!alive || mine !== seq || shownId !== card.id) return;
+      if (got?.party) fillParty(card, got);
+      if (card.party?.complete) return;
+      if (now().getTime() - start + 8000 > PRICE_WAIT_MS) {
+        // Given up: the cards show each room's own prices.
+        const note = root.querySelector<HTMLElement>(`.${PREFIX}-avail-party-wait`);
+        if (note) note.hidden = true;
+        return;
+      }
+      timers.push(setTimeout(() => void tick(), card.retryAfterMs ?? 8000) as unknown as number);
+    };
+    timers.push(setTimeout(() => void tick(), card.retryAfterMs ?? 8000) as unknown as number);
+  };
+
+  /** Put a later read's party totals in place of the ones drawn. */
+  const fillParty = (was: AvailabilityCard, next: AvailabilityCard): void => {
+    const box = root.querySelector<HTMLElement>(`[data-aiw-party-totals]`);
+    if (!was.party || !next.party || !box) return;
+    const before = JSON.stringify(was.party.totals);
+    was.party = { ...was.party, totals: next.party.totals, complete: next.party.complete };
+    if (before === JSON.stringify(next.party.totals) && !next.party.complete) return;
+    const party = was.party;
+    const fresh = partyTotals(was, party);
+    box.replaceWith(fresh);
+    // Said politely, in the totals' own region, a moment after it is in
+    // the page (a region filled as it arrives is not always read).
+    const live = fresh.querySelector<HTMLElement>(`.${PREFIX}-avail-party-live`);
+    const said = totalsSaid(party);
+    if (live && said)
+      timers.push(
+        setTimeout(() => {
+          live.textContent = said;
+        }, 100) as unknown as number
+      );
+  };
+
+  /** The totals as one sentence, for a screen reader told they came. */
+  const totalsSaid = (party: CardParty): string =>
+    party.totals
+      .map((t) => `${t.name}: ${plural(w.partyTotal, party.rooms.length, lang)} ${formatMoney(t.total, t.currency, lang)}`)
+      .join(". ");
+
+  /**
+   * THE PARTY'S TOTALS (3.29.0), the server's numbers as they came: per room
+   * type each room's total and the sum, with "Total for N rooms" in words
+   * beside it (never a colour alone), the nights and "taxes included". No
+   * figure here is added up by the window.
+   */
+  const partyTotals = (card: AvailabilityCard, party: CardParty): HTMLElement => {
+    const box = n("section", "avail-party-totals");
+    box.setAttribute("data-aiw-party-totals", "");
+    const hid = `${PREFIX}-apt-${card.id.slice(0, 12)}-${++titles}`;
+    box.setAttribute("aria-labelledby", hid);
+    const h = n("h4", "avail-party-h", w.partyTotalsTitle);
+    h.id = hid;
+    box.append(h);
+    const room = (i: number) => fill(w.partyRoom, { n: String(i + 1) });
+    if (party.totals.length) {
+      const list = n("ul", "avail-party-list");
+      for (const t of party.totals) {
+        const li = n("li", "avail-ptotal");
+        li.append(n("div", "avail-ptotal-name", t.name));
+        const per = n("ul", "avail-ptotal-rooms");
+        t.perRoom.forEach((amount, i) => {
+          const row = n("li", "avail-ptotal-row");
+          row.append(n("span", "avail-ptotal-room", room(i)), n("span", "avail-ptotal-amount", formatMoney(amount, t.currency, lang)));
+          per.append(row);
+        });
+        li.append(per);
+        const sum = n("div", "avail-ptotal-sum");
+        sum.append(
+          n("span", "avail-ptotal-label", plural(w.partyTotal, party.rooms.length, lang)),
+          n("span", "avail-total", formatMoney(t.total, t.currency, lang))
+        );
+        li.append(sum, n("div", "avail-cap", `${plural(w.priceFor, card.stay.nights, lang)} · ${w.taxesIncluded}`));
+        list.append(li);
+      }
+      box.append(list);
+    }
+    if (!party.complete) {
+      const wait = withIcon("avail-party-wait", '<span class="' + PREFIX + '-avail-spin" aria-hidden="true"></span>', w.partyTotalsComing);
+      box.append(wait);
+    } else if (!party.totals.length) box.append(n("p", "avail-party-none", w.partyNoTotal));
+    const live = n("div", "avail-party-live page-sr");
+    live.setAttribute("role", "status");
+    box.append(live);
+    return box;
+  };
+
   /** Read a card by id and draw it; a pending price is waited for.
    *  `focus`: its heading takes the focus once drawn (a card the visitor
    *  asked for with a button, 3.27.1). */
@@ -420,6 +528,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       root.scrollIntoView?.({ block: "nearest" });
     }
     awaitPrice(card, mine);
+    awaitParty(card, mine);
   };
 
   /**
@@ -515,6 +624,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });
     root.scrollIntoView?.({ block: "nearest" });
     awaitPrice(card, mine);
+    awaitParty(card, mine);
   };
 
   /** A kept card whose check is gone: its dates can be chosen again. */
@@ -768,7 +878,15 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         ICON.cal,
         `${formatStay(card.stay.checkIn, card.stay.checkOut, lang)} · ${plural(w.nights, card.stay.nights, lang)}`
       ),
-      withIcon("avail-mi", ICON.people, guestsText(card.stay.adults, card.stay.childrenAges, w, lang))
+      withIcon(
+        "avail-mi",
+        ICON.people,
+        // 3.29.0: a card for several rooms says how many; each room's
+        // guests are listed under the head.
+        card.party
+          ? plural(w.partyFor, card.party.rooms.length, lang)
+          : guestsText(card.stay.adults, card.stay.childrenAges, w, lang)
+      )
     );
     head.append(meta);
     if (card.status === "checked" && card.asOf) {
@@ -776,6 +894,21 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       if (at) head.append(withIcon("avail-asof", ICON.clock, w.asOf.replace("{time}", at)));
     }
     root.append(head);
+    // SEVERAL ROOMS (3.29.0): each room's guests, in the party's order.
+    const party = card.party;
+    const roomName = (i: number) => fill(w.partyRoom, { n: String(i + 1) });
+    if (party) {
+      const list = n("ol", "avail-party-rooms");
+      party.rooms.forEach((r, i) => {
+        const li = n("li", "avail-party-room");
+        li.append(
+          n("span", "avail-party-name", roomName(i)),
+          n("span", "avail-party-guests", guestsText(r.adults, r.childrenAges, w, lang))
+        );
+        list.append(li);
+      });
+      root.append(list);
+    }
 
     const msg = n("div", "avail-msg");
     msg.setAttribute("role", "alert");
@@ -921,7 +1054,15 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         }
         list.append(li);
       }
+      // 3.29.0: which of the party's rooms this card's prices are for (the
+      // rooms with these guests share it), then the server's totals.
+      if (party && rooms.length) {
+        const mine = party.rooms.flatMap((r, i) => (r.checkId === card.id ? [roomName(i)] : []));
+        if (mine.length)
+          root.append(n("p", "avail-party-this", fill(w.partyThisCard, { rooms: formatList(mine, lang) })));
+      }
       if (rooms.length) root.append(list);
+      if (party) root.append(partyTotals(card, party));
       if (waiting) {
         const p = withIcon("avail-pending", '<span class="' + PREFIX + '-avail-spin" aria-hidden="true"></span>', w.pricePending);
         p.setAttribute("role", "status");

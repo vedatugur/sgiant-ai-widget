@@ -90,7 +90,31 @@ export interface AvailabilityCard {
    * visitor asks (channel-calendar `nearest_on_the_card`).
    */
   nearest?: { checkIn: string; checkOut: string; nights: number; checkId: string };
+  /**
+   * 3.29.0: SEVERAL ROOMS AT ONCE (sgiant-platform public-api.yaml, the
+   * card's `party`; channel-calendar `several_rooms`). Only on the first
+   * card of a check for 2 to 4 rooms: each room's guests and the card that
+   * shows its rooms and prices, and per room type free for every room each
+   * room's total and their sum, ADDED UP BY THE SERVER. The window draws
+   * these numbers as they came and never adds anything itself. The rooms
+   * left per room type the server keeps beside them are never read here: a
+   * card says no room count.
+   */
+  party?: CardParty;
 }
+
+/** The rooms of one several-room check and the server's totals. */
+export interface CardParty {
+  rooms: Array<{ adults: number; childrenAges: number[]; checkId: string }>;
+  /** One per room type that fits every room: `perRoom` in the order of
+   *  `rooms`, `total` the server's sum, all in `currency`. */
+  totals: Array<{ roomTypeId: string; name: string; perRoom: string[]; total: string; currency: string }>;
+  /** False: a room's total was still coming; a later read fills them. */
+  complete: boolean;
+}
+
+/** The most rooms one check asks for (the platform's PARTY_ROOMS_MAX). */
+export const PARTY_ROOMS_MAX = 4;
 
 const CHECK_ID = /^[A-Za-z0-9-]{1,80}$/;
 
@@ -105,6 +129,44 @@ function readNearest(v: unknown, own: string, any: boolean): AvailabilityCard["n
   if (any || !isObj(v) || !isIsoDate(v.checkIn) || !isIsoDate(v.checkOut) || v.checkOut <= v.checkIn) return undefined;
   if (typeof v.checkId !== "string" || !CHECK_ID.test(v.checkId) || v.checkId === own) return undefined;
   return { checkIn: v.checkIn, checkOut: v.checkOut, nights: daysBetween(v.checkIn, v.checkOut), checkId: v.checkId };
+}
+
+/**
+ * A card's `party`, read field by field (3.29.0): undefined unless it names
+ * 2 to 4 rooms, each with its guests and a check id. A total is kept only
+ * with one plain decimal amount per room and the server's sum beside them;
+ * nothing is added up here, and a total that does not fit is left out, not
+ * mended.
+ */
+export function readParty(v: unknown): CardParty | undefined {
+  if (!isObj(v) || !Array.isArray(v.rooms)) return undefined;
+  if (v.rooms.length < 2 || v.rooms.length > PARTY_ROOMS_MAX) return undefined;
+  const rooms: CardParty["rooms"] = [];
+  for (const r of v.rooms) {
+    if (!isObj(r)) return undefined;
+    const adults = int(r.adults, 1, 99);
+    if (adults === null || typeof r.checkId !== "string" || !CHECK_ID.test(r.checkId)) return undefined;
+    const childrenAges = Array.isArray(r.childrenAges)
+      ? r.childrenAges.filter((a): a is number => int(a, 0, 17) !== null).slice(0, 12)
+      : [];
+    rooms.push({ adults, childrenAges, checkId: r.checkId });
+  }
+  const totals: CardParty["totals"] = [];
+  for (const t of Array.isArray(v.totals) ? v.totals.slice(0, 30) : []) {
+    if (!isObj(t) || typeof t.name !== "string" || !t.name.trim()) continue;
+    if (typeof t.total !== "string" || !MONEY.test(t.total)) continue;
+    if (typeof t.currency !== "string" || !/^[A-Z]{3}$/.test(t.currency)) continue;
+    if (!Array.isArray(t.perRoom) || t.perRoom.length !== rooms.length) continue;
+    if (!t.perRoom.every((x): x is string => typeof x === "string" && MONEY.test(x))) continue;
+    totals.push({
+      roomTypeId: typeof t.roomTypeId === "string" ? t.roomTypeId.slice(0, 80) : "",
+      name: t.name.trim().slice(0, 120),
+      perRoom: [...(t.perRoom as string[])],
+      total: t.total,
+      currency: t.currency,
+    });
+  }
+  return { rooms, totals, complete: v.complete !== false };
 }
 
 /** The hotels' default zone (channel-calendar.yaml `types.dates`). */
@@ -238,6 +300,7 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
   const anyAvailable = rooms.some((r) => r.verdict === "available");
   const notice = readNotice(body.notice, body.status === "checked", anyAvailable);
   const nearest = body.status === "checked" ? readNearest(body.nearest, body.id, anyAvailable) : undefined;
+  const party = body.status === "checked" ? readParty(body.party) : undefined;
   return {
     v: 1,
     id: body.id,
@@ -253,6 +316,7 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
     isDemo: body.isDemo === true,
     ...(notice ? { notice } : {}),
     ...(nearest ? { nearest } : {}),
+    ...(party ? { party } : {}),
   };
 }
 
@@ -515,7 +579,12 @@ export function formatList(items: string[], lang: string): string {
   }
 }
 
-/** "2 adults, 1 child (age 4)". */
+/** The youngest age that is a child's, not an infant's (3.29.0: an infant
+ *  is 0 to 1, as the platform's lodging rules count them). */
+export const CHILD_FROM_AGE = 2;
+
+/** "2 adults, 1 child (age 4)"; 3.29.0: "… and 1 infant (0–1)" for an age
+ *  under 2, so an age of 0 never reads as "age 0". */
 export function guestsText(
   adults: number,
   ages: readonly number[],
@@ -523,15 +592,18 @@ export function guestsText(
   lang: string
 ): string {
   const parts = [plural(w.adults, adults, lang)];
-  if (ages.length) {
+  const kids = ages.filter((a) => a >= CHILD_FROM_AGE);
+  const infants = ages.length - kids.length;
+  if (kids.length) {
     const list = formatList(
-      ages.map((a) => new Intl.NumberFormat(intlLang(lang)).format(a)),
+      kids.map((a) => new Intl.NumberFormat(intlLang(lang)).format(a)),
       lang
     );
     parts.push(
-      `${plural(w.children, ages.length, lang)} (${plural(w.childAges, ages.length, lang, { ages: list })})`
+      `${plural(w.children, kids.length, lang)} (${plural(w.childAges, kids.length, lang, { ages: list })})`
     );
   }
+  if (infants) parts.push(plural(w.infants, infants, lang));
   return formatList(parts, lang);
 }
 

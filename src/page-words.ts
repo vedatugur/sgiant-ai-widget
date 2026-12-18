@@ -112,6 +112,9 @@ export interface BookingWords {
   /** After the children: their ages, `{ages}` a list ("4 and 7"); by the
    *  number of children. */
   childAges: Plural;
+  /** 3.29.0: `{n}` infants, aged 0 to 1 (an age under 2 is not listed
+   *  among the children's ages). */
+  infants: Plural;
   /** When the calendar answered: `{time}` in the hotel's time. */
   asOf: string;
   available: string;
@@ -153,6 +156,22 @@ export interface BookingWords {
   nearestDates: string;
   /** 3.27.1: the button that shows that stay's card. */
   seeTheseDates: string;
+  /** 3.29.0, SEVERAL ROOMS AT ONCE (the card's `party`): the card's guests
+   *  line, `{n}` rooms ("For 2 rooms"). */
+  partyFor: Plural;
+  /** One room of the party, `{n}` its place ("Room 2"). */
+  partyRoom: string;
+  /** Which rooms this card's prices are for, `{rooms}` a list of
+   *  `partyRoom`. */
+  partyThisCard: string;
+  /** The totals' heading. */
+  partyTotalsTitle: string;
+  /** Beside the server's sum: `{n}` rooms. */
+  partyTotal: Plural;
+  /** A room's total is still coming (`complete: false`): words, no figure. */
+  partyTotalsComing: string;
+  /** No room type fits every room with a price: no total, each card's own. */
+  partyNoTotal: string;
   cannotCheckTitle: string;
   cannotCheckBody: string;
   loading: string;

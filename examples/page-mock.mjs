@@ -22,6 +22,13 @@ const FORM_STAY = "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37";
 const FORM_TRANSFER = "9a1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f40";
 /** A callback request (3.11.0): a name, and an e-mail or a phone, at least one. */
 export const FORM_CONTACT = "5c2e8a41-6d3b-4f9e-a7c0-3b1d9e5f7a62";
+/** 3.29.0: the lodging preset's "send to reception" form (sgiant-platform
+ *  site-presets.ts RECEPTION_PRESET_FORM). */
+export const FORM_RECEPTION = "7e3b1c90-4a2d-4f81-9b6e-2d5c8a1f0e93";
+const RECEPTION_FORM = {
+  tr: { name: "Resepsiyona ilet", fullName: "Adınız soyadınız", phone: "Telefon veya WhatsApp (ülke koduyla)", email: "E-posta", language: "Size hangi dilde dönelim?", dates: "Konaklama tarihleri (biliniyorsa)", guests: "Kişiler (yetişkin, çocuk ve yaşları)", summary: "Talebinizin özeti", summaryHelp: "Sohbetten hazırlandı; göndermeden önce okuyup düzeltebilirsiniz.", urgent: "Acil / bugün giriş yapacağım", thanks: "Teşekkürler! Talebiniz resepsiyona iletildi; paylaştığınız iletişim bilgisi üzerinden size dönülecek." },
+  en: { name: "Send to reception", fullName: "Your name", phone: "Phone or WhatsApp (with country code)", email: "Email", language: "Which language should we answer in?", dates: "Stay dates (if known)", guests: "Guests (adults, children and their ages)", summary: "Summary of your request", summaryHelp: "Prepared from the chat; read and change it before sending.", urgent: "Urgent / arriving today", thanks: "Thank you! Your request was sent to reception; they will get back to you through the contact you gave." },
+};
 const CONTACT_FORM = {
   tr: { name: "Geri arama talebi", fullName: "Adınız" },
   en: { name: "Callback request", fullName: "Your name" },
@@ -307,6 +314,25 @@ const KIND_WORDS = {
   available: /oda|room|zimmer|номер|房|müsait|available|frei|chambre|libre/i,
 };
 
+/**
+ * 3.29.0, a lodging page's new answers: a check for several rooms (the
+ * first card carries the party and the server's totals) and the "send to
+ * reception" form, opened with the server's prefill. `?lodging` on the
+ * example puts these among the opening questions.
+ */
+export const CANNED_LODGING = {
+  tr: { party: "12–16 Haziran için 3 oda: ikisi 2 yetişkin, biri 2 yetişkin, 4 yaşında çocuk ve bebek", reception: "Erken giriş mümkün mü? Resepsiyona sorar mısınız?" },
+  en: { party: "3 rooms for 12–16 June: two for 2 adults, one for 2 adults, a child of 4 and a baby", reception: "Is an early check-in possible? Can you ask reception?" },
+};
+const PARTY_WORDS = /\b[2-4] oda|\b[2-4] rooms|iki oda|üç oda|two rooms|three rooms|[2-4] zimmer|[2-4] номер|[2-4] ?间|[2-4] chambres/i;
+const RECEPTION_WORDS = /resepsiyon|reception|rezeption|ресепшн|前台|réception/i;
+/** The party the canned question asks for: two rooms alike, one other. */
+const PARTY = [
+  { adults: 2, childrenAges: [] },
+  { adults: 2, childrenAges: [] },
+  { adults: 2, childrenAges: [4, 0] },
+];
+
 /** The stay every canned question asks about. */
 const STAY = { checkIn: "2027-06-12", checkOut: "2027-06-16", adults: 2, childrenAges: [6] };
 /** The stay the "full" question asks about: nothing is free. */
@@ -571,6 +597,59 @@ export function createPageMock(o) {
       frames.push({ type: "error", code: "visitor_daily_limit", retry: false, message: r.daily ?? REPLY.en.daily });
       return stream(frames);
     }
+    // SEVERAL ROOMS (3.29.0): one read per different guests, the first card
+    // carrying the party; the totals are the server's (here, this stand-in's).
+    if (PARTY_WORDS.test(q) && /\d/.test(q)) {
+      const pending = KIND_WORDS.pending.test(q);
+      const ids = new Map();
+      for (const r of PARTY) {
+        const key = `${r.adults}|${r.childrenAges.join(",")}`;
+        if (!ids.has(key)) {
+          const id = crypto.randomUUID();
+          ids.set(key, id);
+          checks.set(id, { kind: pending && ids.size > 1 ? "pending" : "available", stay: { ...STAY, ...r }, threadId, lang, gets: 0, inParty: true });
+        }
+      }
+      const made = [...ids.values()];
+      checks.get(made[0]).party = PARTY.map((r) => ({ ...r, checkId: ids.get(`${r.adults}|${r.childrenAges.join(",")}`) }));
+      frames.push({ type: "status", status: "checking_availability" }, { wait: 1500 });
+      const lead = lang === "tr"
+        ? "3 oda için baktım. Her odanın fiyatı kendi kartında; tüm odaların toplamı ilk kartta."
+        : "I checked 3 rooms. Each room's prices are on its card; the total for all rooms is on the first card.";
+      const reply = serverReply(lead, made);
+      for (const w of words(reply.words, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      frames.push({ type: "assistant_delta", text: reply.tail });
+      frames.push({ type: "done", messageId: crypto.randomUUID() });
+      return stream(frames);
+    }
+    // SEND TO RECEPTION (3.29.0): the server opens the form with its own
+    // prefill: a summary from the visitor's words, the newest checked stay
+    // and the reply's language; never a name, phone or e-mail. (The platform
+    // does not fill the urgent box; "acil"/"urgent" here ticks it, to see
+    // that a checkbox's suggestion is drawn.)
+    if (RECEPTION_WORDS.test(q)) {
+      const t = RECEPTION_FORM[lang] ?? RECEPTION_FORM.en;
+      const stay = [...checks.values()].filter((c) => c.threadId === threadId).at(-1)?.stay ?? STAY;
+      const guests = lang === "tr"
+        ? `${stay.adults} yetişkin${stay.childrenAges.length ? `, ${stay.childrenAges.length} çocuk (yaş: ${stay.childrenAges.join(", ")})` : ""}`
+        : `${stay.adults} adults${stay.childrenAges.length ? `, ${stay.childrenAges.length} children (ages ${stay.childrenAges.join(", ")})` : ""}`;
+      const reason = lang === "tr" ? "Erken giriş talebi: otel personelinin karar vermesi gerekiyor." : "Early check-in request: hotel staff must decide.";
+      const prefill = {
+        "reception-summary": `${reason}\n\n“${String(body.content ?? "").trim()}”`,
+        "reception-language": lang === "tr" ? "Türkçe" : "English",
+        "reception-dates": { from: stay.checkIn, to: stay.checkOut },
+        "reception-guests": guests,
+        ...(/acil|urgent/i.test(q) ? { "reception-urgent": true } : {}),
+      };
+      const said = lang === "tr"
+        ? "Bunu otel personeli değerlendirmeli. Aşağıdaki formu kontrol edip resepsiyona gönderebilirsiniz."
+        : "Hotel staff need to decide this. Check the form below and send it to reception.";
+      const reply = serverReply(said, [], { id: FORM_RECEPTION, prefill });
+      for (const w of words(reply.words, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      frames.push({ type: "assistant_delta", text: reply.tail });
+      frames.push({ type: "done", messageId: crypto.randomUUID() });
+      return stream(frames);
+    }
     // Two checks in one turn (3.6.3): two cards, after the words.
     const two = /iki tarih|both|beide|обе|同时|les deux/.test(q) && /\d/.test(q);
     // A model's slip the window must survive (3.6.3, `bracket` in the
@@ -703,6 +782,27 @@ export function createPageMock(o) {
             f("notes", "textarea", false),
           ],
         },
+        // 3.29.0: send to reception, as the lodging preset makes it.
+        (() => {
+          const t = RECEPTION_FORM[lang] ?? RECEPTION_FORM.en;
+          const r = (id, type, label, required, extra = {}) => ({ id: `reception-${id}`, type, label, required, ...extra });
+          return {
+            id: FORM_RECEPTION,
+            name: t.name,
+            thanks: t.thanks,
+            contactRule: "email_or_phone",
+            fields: [
+              r("name", "text", t.fullName, true),
+              r("phone", "phone", t.phone, false),
+              r("email", "email", t.email, false),
+              r("language", "select", t.language, false, { role: "language", options: ["Türkçe", "English", "Deutsch", "Русский", "中文", "Français"] }),
+              r("dates", "dateRange", t.dates, false, { role: "dates" }),
+              r("guests", "text", t.guests, false, { role: "guests" }),
+              r("summary", "textarea", t.summary, true, { role: "summary", help: t.summaryHelp }),
+              r("urgent", "checkbox", t.urgent, false, { role: "urgent" }),
+            ],
+          };
+        })(),
         { id: FORM_TRANSFER, name: lang === "tr" ? "Transfer talebi" : "Transfer", thanks: null, fields: [{ id: "name", type: "text", label: w.first_name, required: true }] },
         // 3.11.0: one way to reach the visitor, either.
         {
@@ -721,15 +821,19 @@ export function createPageMock(o) {
   }
 
   /** A card as the api answers it, for a kind of check and a stay. */
-  function card(id, kind, stay, lang, gets) {
+  function card(id, kind, stay, lang, gets, noParty = false) {
     const w = BOOKING[lang] ?? BOOKING.en;
     const currency = lang === "tr" ? "TRY" : "EUR";
     const nights = Math.round((Date.parse(stay.checkOut) - Date.parse(stay.checkIn)) / 86400000);
     const guests = stay.adults + stay.childrenAges.length;
     const asOf = new Date(Date.now() - 3 * 60_000).toISOString();
     const priced = !(kind === "pending" && gets < 2);
+    // In a party (3.29.0) a child of 2 or more adds a fifth to the night, so
+    // its rooms have totals of their own; an infant adds nothing. Every
+    // other card is priced as before.
+    const kids = checks.get(id)?.inParty ? stay.childrenAges.filter((x) => x >= 2).length : 0;
     const price = (r) =>
-      priced ? { total: (r.night[currency] * nights).toFixed(2), currency, nights, taxesIncluded: true, asOf } : null;
+      priced ? { total: ((Math.round(r.night[currency] * 100) * nights * (5 + kids)) / 500).toFixed(2), currency, nights, taxesIncluded: true, asOf } : null;
     // The rooms an item names carry its first photo (3.8.0): the sea room
     // is the fixture's "Deniz Odası", the family room the demo's own.
     const ROOM_ITEMS = {
@@ -777,7 +881,34 @@ export function createPageMock(o) {
         },
       },
       isDemo: true,
+      ...(noParty ? {} : partyOf(id, lang)),
     };
+  }
+
+  /**
+   * THE PARTY ON A SEVERAL-ROOM CHECK'S FIRST CARD (3.29.0), made as the
+   * platform's `partyTotals` makes it: per room type free with a price on
+   * every room's card, each room's total and their sum (in cents, so no
+   * float is summed). `complete: false` while a room's price is coming.
+   * This stand-in is the server: the page itself never adds.
+   */
+  function partyOf(id, lang) {
+    const c = checks.get(id);
+    if (!c?.party) return {};
+    const cards = new Map([...new Set(c.party.map((r) => r.checkId))].map((k) => {
+      const x = checks.get(k);
+      return [k, card(k, x.kind, x.stay, lang, x.gets, true)];
+    }));
+    const complete = [...cards.values()].every((k) => k.priceState !== "pending");
+    const first = cards.get(c.party[0].checkId);
+    const totals = [];
+    for (const t of first.rooms) {
+      const per = c.party.map((r) => cards.get(r.checkId).rooms.find((x) => x.id === t.id && x.verdict === "available")?.price ?? null);
+      if (per.some((p) => !p)) continue;
+      const cents = per.reduce((n, p) => n + Math.round(Number(p.total) * 100), 0);
+      totals.push({ roomTypeId: t.id, name: t.name, perRoom: per.map((p) => p.total), total: (cents / 100).toFixed(2), currency: per[0].currency });
+    }
+    return { party: { rooms: c.party, roomsLeft: {}, totals, complete } };
   }
 
   /** A booking request, judged as the api's gate would. */
@@ -872,6 +1003,8 @@ export function createPageMock(o) {
       const c = checks.get(id);
       if (!c || c.threadId !== url.searchParams.get("threadId")) return json({ code: "NOT_FOUND" }, 404);
       c.gets++;
+      // A party's other rooms are read as the first card is (3.29.0).
+      if (c.party) for (const r of c.party) if (r.checkId !== id) checks.get(r.checkId).gets = Math.max(checks.get(r.checkId).gets, c.gets);
       return json(card(id, c.kind, c.stay, c.lang, c.gets));
     }
     return json({ code: "NOT_FOUND" }, 404);

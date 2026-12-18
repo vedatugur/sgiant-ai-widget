@@ -148,9 +148,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Rehber link (-page-top-guide), an item's stock badge (the strip's
   // contract, -offer-stock) and the short notice's sentence and button
   // (-saved-full, -saved-more); none matches a page without them.
+  // Moved for 3.29.0 (from d9d70b5a…): rules were ADDED for an
+  // availability card's several rooms (-avail-party-*, -avail-ptotal-*: each
+  // room's guests, which rooms the card's prices are for, the server's
+  // totals); none matches a card without a party. Nothing else changed.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "d9d70b5a87aefbfc8f9660d53cc031c33f4ca454b185662d3f36a789717efe32"
+    "b7f9b05a95ae4ca6e0436a89d349845c0bb8234ad7589f1c5ab1dcaad0381f50"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

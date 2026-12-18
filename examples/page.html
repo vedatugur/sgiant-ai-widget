@@ -45,7 +45,11 @@
       // bracket in a chunk of its own, 3.6.3), and one with "talep" or
       // "request" in it (the model's form directive between the words and
       // the card, 3.6.3).
-      import { createPageMock, CANNED, CANNED_TWO, KEPT_CHECKS } from "./page-mock.mjs";
+      // ?lodging (3.29.0: a check for three rooms, whose first card carries
+      //         the server's totals, and "ask reception", which opens the
+      //         send-to-reception form with the server's prefill; add
+      //         "acil"/"urgent" to the question to see its box ticked)
+      import { createPageMock, CANNED, CANNED_LODGING, CANNED_TWO, KEPT_CHECKS } from "./page-mock.mjs";
       const qs = new URLSearchParams(location.search);
       const lang = qs.get("lang") || "tr";
       const fixture = qs.get("fixture") || "v1";
@@ -96,6 +100,8 @@
         }
         if (qs.has("avail") && CANNED[answer.language])
           answer.suggestions = [...Object.values(CANNED[answer.language]), CANNED_TWO[answer.language]];
+        if (qs.has("lodging"))
+          answer.suggestions = Object.values(CANNED_LODGING[answer.language] ?? CANNED_LODGING.en);
         if (qs.has("kept")) {
           // A conversation from earlier, kept in this tab: its two cards are
           // read again, one as an earlier check, one whose check is gone.

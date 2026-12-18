@@ -1403,6 +1403,32 @@ the thread was opened with, and a page sends none (the server keys its
 threads by an address hash the browser never sees). The page's own kept
 copy is the conversation it restores.
 
+**Several rooms at once (3.29.0).** A check for 2 to 4 rooms puts `party`
+on its first card (sgiant-platform `public-api.yaml`, channel-calendar
+`several_rooms`): each room's guests and the check whose card shows that
+room's prices, and per room type free for every room each room's total and
+their sum, added up by the server. The card's guests line says "For 3
+rooms", each room's guests are listed under the head ("Room 3: 2 adults,
+1 child (age 4) and 1 infant (aged 0–1)"), a line says which rooms the
+card's own prices are for, and under the rooms "Total for all rooms" draws
+each room type's per-room totals and "Total for 3 rooms" beside the
+server's sum, in words, never by colour alone. The window adds nothing up:
+a total that is not a plain decimal per room is left out, and the rooms
+left the server keeps beside the totals are never read. With `complete:
+false` it says the total will appear once every room's price has come and
+reads the card again until it does (at most the price's 90 s). A card
+without `party` is drawn as before. Since 3.29.0 an age under 2 on any card
+reads as an infant ("1 infant (aged 0–1)"), never "age 0".
+
+**Send to reception (3.29.0).** A lodging page's reception request is an
+ordinary site form the server opens with its own prefill: a summary in a
+textarea (shown whole, up to ten rows), the language as a select, the stay
+as a date range and the guests as text; never a name, phone or e-mail. A
+form already open and not sent, opened again by the server, takes the new
+values in every field the visitor has not changed (until 3.28.0 only the
+fields a page draws its own way, a booking request's dates, guests and
+room, took a second prefill); what the visitor changed stays theirs.
+
 The card is the page's only: the window a website loads does not draw it.
 `npm run page:mock` and `examples/page.html?server&avail` show every state
 (`&kept` for a kept conversation; an email starting with `late@` is turned

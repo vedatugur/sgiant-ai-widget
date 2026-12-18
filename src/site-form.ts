@@ -784,12 +784,29 @@ export function enterOnce(node: HTMLElement, ms = ENTER_MAX_MS): void {
  *  together, then the consent, then the buttons. */
 const ENTER_LAST = 6;
 
+/**
+ * A box's height for what is in it (3.29.0): a suggestion of several lines
+ * (a reception request's summary: the reason, then the visitor's own words)
+ * is shown whole, not its first line with the rest under a scroll. Counted
+ * from the text, as the box is drawn before it is in the page: each line
+ * as long as 44 characters wraps, 3 rows at least, 10 at most. The visitor
+ * may still drag it taller.
+ */
+function fitRows(box: HTMLTextAreaElement): void {
+  const lines = box.value
+    .split("\n")
+    .reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 44)), 0);
+  box.rows = Math.min(10, Math.max(3, lines));
+}
+
 /** The forms drawn, each with how to put values in later. */
 const prefillers = new WeakMap<HTMLElement, (prefill: Record<string, unknown>) => void>();
 
 /**
- * Put values into a form already drawn, in the fields the page drew its own
- * way (the dates, the guests, the room). False when the node is not a form
+ * Put values into a form already drawn: the fields the page drew its own
+ * way (the dates, the guests, the room) and, since 3.29.0, every field the
+ * form drew itself that the visitor has not changed (a reception request's
+ * summary, dates, guests and language). False when the node is not a form
  * that can take them.
  */
 export function prefillSiteForm(node: HTMLElement, prefill: Record<string, unknown>): boolean {
@@ -934,6 +951,15 @@ export function buildSiteForm(input: {
 
   const controls: Control[] = [];
   let anyPrefilled = false;
+  /** "Filled from your chat", once, at the top (under a held send's line). */
+  let prefilledNote: HTMLElement | null = null;
+  const showPrefilled = () => {
+    if (prefilledNote) return;
+    prefilledNote = el("div", `${PREFIX}-site-form-prefilled`);
+    prefilledNote.textContent = w.prefilled;
+    const sum = form.querySelector(`:scope > .${PREFIX}-sf-sum`);
+    form.insertBefore(prefilledNote, sum ? sum.nextSibling : form.firstChild);
+  };
   /** 3.25.0: the boxes their conditions hide now. */
   const ruledOut = new Set<HTMLElement>();
   // One send at a time: Enter, a second click or a script's requestSubmit
@@ -997,6 +1023,8 @@ export function buildSiteForm(input: {
     }
     let read: () => SiteFormValue | undefined;
     let chosen: (() => number[]) | undefined;
+    /** 3.29.0: put a later suggestion into a field the form drew itself. */
+    let own: ((v: SiteFormValue) => void) | undefined;
     let fileCtl: ReturnType<typeof drawFileField> | null = null;
     const custom = f.type === "file" ? null : extras?.drawField?.(f, pre, {
       id,
@@ -1025,6 +1053,9 @@ export function buildSiteForm(input: {
       const c = mkInput("checkbox", id);
       c.className = `${PREFIX}-check`;
       c.checked = pre === "true";
+      own = (v) => {
+        c.checked = v === "true";
+      };
       row.appendChild(c);
       const cap = el("span", `${PREFIX}-field-check-label`);
       cap.textContent = f.required ? f.label : `${f.label} ${w.optional}`;
@@ -1074,6 +1105,10 @@ export function buildSiteForm(input: {
         group.appendChild(row);
       }
       box.appendChild(group);
+      own = (v) => {
+        const on = new Set(Array.isArray(v) ? v : typeof v === "string" ? [v] : []);
+        for (const x of group.querySelectorAll<HTMLInputElement>("input")) x.checked = on.has(x.value);
+      };
       chosen = () =>
         [...group.querySelectorAll<HTMLInputElement>("input")].flatMap((x, k) => (x.checked ? [k] : []));
       read = () => {
@@ -1101,6 +1136,11 @@ export function buildSiteForm(input: {
       const from = half(w.checkIn, "from", range?.from);
       const to = half(w.checkOut, "to", range?.to);
       box.appendChild(pair);
+      own = (v) => {
+        if (typeof v !== "object" || Array.isArray(v)) return;
+        from.value = v.from;
+        to.value = v.to;
+      };
       read = () => ({ from: from.value, to: to.value });
     } else {
       box.appendChild(caption(f, id));
@@ -1145,6 +1185,7 @@ export function buildSiteForm(input: {
       const max = MAX_LENGTH[f.type];
       if (max && !(c instanceof HTMLSelectElement)) c.maxLength = max;
       if (typeof pre === "string") c.value = pre;
+      if (c instanceof HTMLTextAreaElement) fitRows(c);
       const auto = f.role ? AUTOCOMPLETE[f.role] : undefined;
       if (auto && !(c instanceof HTMLSelectElement)) c.autocomplete = auto as AutoFill;
       box.appendChild(c);
@@ -1154,6 +1195,11 @@ export function buildSiteForm(input: {
       }
       extras?.decorate?.(f, c, box);
       const ctl = c;
+      own = (v) => {
+        if (typeof v !== "string") return;
+        ctl.value = v;
+        if (ctl instanceof HTMLTextAreaElement) fitRows(ctl);
+      };
       read = () =>
         ctl instanceof HTMLSelectElement
           ? storedOption(f, ctl.value).trim()
@@ -1177,6 +1223,30 @@ export function buildSiteForm(input: {
     box.appendChild(err);
     holder(at).appendChild(box);
     custom?.mount?.(box);
+    // A LATER SUGGESTION REACHES EVERY FIELD THE FORM DREW ITSELF (3.29.0).
+    // Until 3.28.0 a form already open took a second suggestion only in the
+    // fields a page drew its own way (a booking request's dates, guests and
+    // room): a reception request opened again by the server kept its old
+    // summary, no dates and no language. Now a field the visitor has not
+    // changed takes the new value; one they changed keeps what they wrote.
+    let ownSet: ((raw: unknown) => void) | undefined;
+    if (!custom && own) {
+      let changed = false;
+      const mark = () => {
+        changed = true;
+      };
+      box.addEventListener("input", mark);
+      box.addEventListener("change", mark);
+      const put = own;
+      ownSet = (raw) => {
+        if (changed) return;
+        const v = prefillFor(f, raw);
+        if (v === undefined) return;
+        put(v);
+        prefilledIds.add(f.id);
+        showPrefilled();
+      };
+    }
     controls.push({
       field: f,
       node: box,
@@ -1185,7 +1255,7 @@ export function buildSiteForm(input: {
       ...(chosen ? { chosen } : {}),
       ...(custom ? { custom: true } : {}),
       ...(custom?.check ? { check: custom.check } : {}),
-      ...(custom?.set ? { set: custom.set } : {}),
+      ...(custom?.set ? { set: custom.set } : ownSet ? { set: ownSet } : {}),
       ...(custom?.focus ? { focus: custom.focus } : {}),
       ...(custom?.invalid ? { invalid: custom.invalid } : {}),
       ...(fileCtl
@@ -1210,11 +1280,7 @@ export function buildSiteForm(input: {
     settle();
   });
 
-  if (anyPrefilled) {
-    const note = el("div", `${PREFIX}-site-form-prefilled`);
-    note.textContent = w.prefilled;
-    form.insertBefore(note, form.firstChild);
-  }
+  if (anyPrefilled) showPrefilled();
   // A held send's one sentence, at the top of the form (3.14.0).
   const summary = el("div", `${PREFIX}-sf-sum`);
   summary.hidden = true;
