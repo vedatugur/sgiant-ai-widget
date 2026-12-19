@@ -420,7 +420,6 @@ export function pageGlassCss(): string {
     `@keyframes ${P}-gl-settle{from{transform:scale(1.04)}to{transform:none}}`,
     `${chat} .${P}-msg{animation:${P}-gl-rise 240ms ${enter}}`,
     `${chat} .${P}-msg.${P}-msg-still{animation:none}`,
-    `${chat} .${P}-suggestions.${P}-suggestions-dock{animation:${P}-gl-fade 220ms ${enter}}`,
     // 8
     `${G} .${P}-page-scrim{${frost(GLASS.blur.scrim, 1.2)};animation:${P}-offer-fade var(--duration-fast) ${enter}}`,
     `${G} .${P}-page-dialog{box-shadow:0 0 0 1px var(--pg-glass-edge),0 24px 64px -16px rgba(0,0,0,.4)}`,

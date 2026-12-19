@@ -74,6 +74,8 @@ ${pg} .${P}-page-brand{flex:1 1 auto;min-width:0;display:flex;align-items:center
    into it, a narrow one sits at its start, and nothing moves when it loads. */
 ${pg} .${P}-page-brand img{display:block;flex:0 0 auto;height:32px;width:min(160px,40vw);object-fit:contain;object-position:left center}
 ${pg}[dir=rtl] .${P}-page-brand img{object-position:right center}
+${pg} .${P}-page-brand-home{display:inline-flex;align-items:center;flex:0 0 auto;min-width:44px;min-height:var(--pg-hit,44px);color:inherit;text-decoration:none;border-radius:6px}
+${pg} .${P}-page-brand-home:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 ${pg} .${P}-page-brand .${P}-page-logo-dark{display:none}
 ${pg}.${P}-page-dark .${P}-page-brand .${P}-page-logo-dark{display:block}
 ${pg}.${P}-page-dark .${P}-page-brand .${P}-page-logo-light.${P}-page-has-dark{display:none}
@@ -270,13 +272,12 @@ ${chat} .${P}-suggestion,${pg} .${P}-page-chip{display:inline-flex;align-items:c
    conversation, never from the box. A question already asked carries a
    check mark and stays pressable; every chip is off while an answer is
    coming, as Send is. */
-${chat} .${P}-suggestions.${P}-suggestions-dock{flex:0 0 auto;flex-wrap:nowrap;box-sizing:border-box;width:100%;max-width:calc(var(--pg-col) + 32px);margin-inline:auto;padding-block:4px;padding-inline:16px;gap:8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:16px;scrollbar-width:none;background:transparent;animation:${P}-chips-in 180ms var(--ease-out)}
+${chat} .${P}-suggestions.${P}-suggestions-dock{flex:0 0 auto;flex-wrap:nowrap;box-sizing:border-box;width:100%;max-width:calc(var(--pg-col) + 32px);margin-inline:auto;padding-block:4px;padding-inline:16px;gap:8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:16px;scrollbar-width:none;background:transparent}
 ${chat} .${P}-suggestions-dock::-webkit-scrollbar{display:none}
 ${chat} .${P}-suggestions-dock .${P}-suggestion{display:block;flex:0 0 auto;max-width:min(100%,340px);min-height:var(--pg-hit);padding-block:0;padding-inline:14px;font-size:14px;line-height:calc(var(--pg-hit) - 2px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;scroll-snap-align:start}
 ${chat} .${P}-suggestions-dock .${P}-suggestion:disabled{opacity:.5;cursor:default}
 ${chat} .${P}-suggestion[aria-pressed="true"]{background:transparent}
 ${chat} .${P}-suggestion[aria-pressed="true"]::before{content:"\\2713";content:"\\2713" / "";margin-inline-end:6px;font-weight:700;color:var(--pg-ink)}
-@keyframes ${P}-chips-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 /* A screen this short is a phone with its keyboard open (or turned on its
    side): the conversation keeps the room, the questions wait for the
    keyboard to go. Important: the window shows and hides the row inline. */
@@ -815,8 +816,6 @@ ${pg} .${P}-place-article{color:var(--pg-ink)}
   ${pg} .${P}-page-brand{transition:none}
   ${pg} .${P}-avail-spin{animation-duration:2.4s}
   ${chat} .${P}-turnline-t{animation:none;color:var(--pg-muted);background:none}
-  /* The questions' row above the box (3.9.0) fades in, without the rise. */
-  @keyframes ${P}-chips-in{from{opacity:0}to{opacity:1}}
   /* The WeChat panel (3.11.0) too. */
   @keyframes ${P}-wechat-in{from{opacity:0}to{opacity:1}}
 }

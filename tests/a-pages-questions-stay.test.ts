@@ -69,19 +69,26 @@ const CHIPS = `[...document.querySelectorAll(".${P}-suggestions > .${P}-suggesti
 const DOCKED = `${ROW}.classList.contains("${P}-suggestions-dock")`;
 const ANSWERED = `document.querySelectorAll(".${P}-msg.${P}-assistant").length >= 2 && !${CHIPS}[0].disabled`;
 
-test("pressed, a question stays above the box, marked, off while the answer comes, and back with a new conversation", { skip: SKIP_WITHOUT_CHROME }, async () => {
+test("from the first screen the questions are above the box (3.30.0); pressed, one is marked and off while the answer comes; a new conversation leaves them there", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     await page.open([390, 780], { mobile: true });
     assert.ok(await mount(page));
     assert.ok(await until(page, `${CHIPS}.length === 4`));
-    // The opening view: under the greeting, inside the conversation.
-    assert.equal(await page.evaluate(`${ROW}.closest(".${P}-log") !== null`), true);
+    // The opening view (3.30.0, the owner, 2026-12-18): already above the
+    // box, out of the conversation.
+    assert.ok(await until(page, DOCKED), "above the box from the first screen");
+    assert.equal(await page.evaluate(`${ROW}.closest(".${P}-log")`), null);
+    assert.equal(
+      await page.evaluate(`${ROW}.compareDocumentPosition(document.querySelector(".${P}-form")) & 4`),
+      4,
+      "above the box"
+    );
     assert.equal(await page.evaluate(`${ROW}.getAttribute("role")`), "group");
     assert.equal(await page.evaluate(`${ROW}.getAttribute("aria-label")`), "Önerilen sorular");
 
     // The second question, pressed: the answer is held back.
     await page.evaluate(`document.activeElement.blur(); ${CHIPS}[1].click()`);
-    assert.ok(await until(page, DOCKED), "the row moved above the box");
+    assert.ok(await until(page, DOCKED), "the row stays above the box");
     assert.equal(await page.evaluate(`${CHIPS}.length`), 4, "every question is still there");
     assert.equal(await page.evaluate(`${ROW}.closest(".${P}-log")`), null, "out of the conversation");
     assert.equal(
@@ -112,14 +119,14 @@ test("pressed, a question stays above the box, marked, off while the answer come
     await page.evaluate(`window.__release()`);
     assert.ok(await until(page, `${CHIPS}[2].getAttribute("aria-pressed") === "true" && !${CHIPS}[2].disabled`));
 
-    // A new conversation: back under the greeting, nothing marked.
+    // A new conversation: still above the box, nothing marked.
     await page.evaluate(`window.__page.newConversation()`);
-    assert.ok(await until(page, `!${DOCKED} && ${ROW}.closest(".${P}-log") !== null && ${CHIPS}.length === 4`), "back under the greeting");
+    assert.ok(await until(page, `${DOCKED} && ${ROW}.closest(".${P}-log") === null && ${CHIPS}.length === 4 && ${CHIPS}.every((c) => c.getAttribute("aria-pressed") === "false")`), "still above the box");
     assert.deepEqual(await page.evaluate(`${CHIPS}.map((c) => c.getAttribute("aria-pressed"))`), ["false", "false", "false", "false"]);
   }, BROWSER);
 });
 
-test("long questions keep one row that scrolls sideways, at 320 and 1366, and arrive by opacity and transform only", { skip: SKIP_WITHOUT_CHROME }, async () => {
+test("long questions keep one row that scrolls sideways, at 320 and 1366, moved only by opacity and transform", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     for (const [width, height] of [[320, 640], [1366, 800]] as const) {
       await page.open([width, height], { mobile: width < 600 });
@@ -145,7 +152,9 @@ test("long questions keep one row that scrolls sideways, at 320 and 1366, and ar
       assert.ok(m.scroll > m.client, `the row scrolls sideways at ${width}`);
       assert.equal(m.pageX, 0, `the page itself does not scroll sideways at ${width}`);
       assert.ok(m.box <= height, `the box stays on screen at ${width}`);
-      assert.ok(m.anims.length > 0, `the row's arrival is an animation at ${width}`);
+      // 3.30.0: the row is there from the first screen, so it does not
+      // arrive; anything that does animate on it moves only opacity and
+      // transform, under 300 ms.
       for (const a of m.anims) assert.match(a, /^(opacity,transform|opacity)@(\d+)$/);
       for (const a of m.anims) assert.ok(Number(a.split("@")[1]) < 300, a);
       await page.evaluate(`window.__release()`);
@@ -200,21 +209,19 @@ test("six questions: all drawn, each reachable at 320 and 390, on the opening vi
       assert.ok(await mount(page, [...SIX, "A seventh question?"]));
       assert.ok(await until(page, `${CHIPS}.length === 6`));
       assert.deepEqual(await page.evaluate(`${CHIPS}.map((c) => c.textContent)`), SIX);
-      // The opening view (3.26.0): one row that scrolls sideways; every chip
-      // is brought into the screen's width by the row (as a keyboard's focus
-      // does), and into the conversation's height; the page never scrolls
-      // sideways.
-      const open = await page.evaluate<{ out: number[]; pageX: number; cut: boolean[] }>(`(() => {
-        const log = document.querySelector(".${P}-log");
-        return {
-          out: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" }); return c.getBoundingClientRect(); }).filter((r) => r.left < -0.5 || r.right > innerWidth + 0.5).map((r) => r.right),
-          pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          cut: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" }); const r = c.getBoundingClientRect(), l = log.getBoundingClientRect(); return r.top >= l.top - 0.5 && r.bottom <= l.bottom + 0.5; }),
-        };
-      })()`);
+      // The opening view (3.30.0): the row is already above the box; every
+      // chip is brought into the screen's width by the row (as a keyboard's
+      // focus does), stays on the screen's height, and the page never
+      // scrolls sideways.
+      assert.ok(await until(page, DOCKED), `above the box on the first screen at ${width}`);
+      const open = await page.evaluate<{ out: number[]; pageX: number; cut: boolean[] }>(`(() => ({
+        out: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" }); return c.getBoundingClientRect(); }).filter((r) => r.left < -0.5 || r.right > innerWidth + 0.5).map((r) => r.right),
+        pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        cut: ${CHIPS}.map((c) => { c.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" }); const r = c.getBoundingClientRect(); return r.top >= -0.5 && r.bottom <= innerHeight + 0.5; }),
+      }))()`);
       assert.deepEqual(open.out, [], `each chip scrolls into the width at ${width}`);
       assert.equal(open.pageX, 0, `no sideways page at ${width}`);
-      assert.deepEqual(open.cut, SIX.map(() => true), `each chip scrolls into view at ${width}`);
+      assert.deepEqual(open.cut, SIX.map(() => true), `each chip on the screen at ${width}`);
 
       // Asked: one row above the box that scrolls sideways to its last chip.
       await page.evaluate(`document.activeElement.blur(); ${CHIPS}[0].click()`);

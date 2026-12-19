@@ -312,8 +312,11 @@ test(
         assert.ok(g.overflow <= 1, `${width}px: the bar does not overflow (${g.overflow})`);
         assert.equal(g.inert, false);
       }
-      // Reached by the keyboard: from the skip link, the next stop.
+      // Reached by the keyboard: from the skip link, the business's mark
+      // (3.30.0, it leads to the page's home), then the Rehber.
       await page.evaluate(`document.querySelector(".${P}-page-skip").focus()`);
+      await page.press("Tab");
+      assert.equal(await page.evaluate(`document.activeElement?.className`), `${P}-page-brand-home`);
       await page.press("Tab");
       assert.equal(await page.evaluate(`document.activeElement?.className`), `${P}-page-top-guide`);
     }, BROWSER);

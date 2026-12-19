@@ -193,7 +193,7 @@ test(
       // 3.19.0: the requests lead, under the greeting. 3.26.0: on a phone
       // the ways to reach the business are one row before the offerings,
       // their address and hours at the end.
-      assert.deepEqual(shape.order, ["requests", "questions", "contact", "offers", "sgiant-aiw-page-contact-more"]);
+      assert.deepEqual(shape.order, ["requests", "contact", "offers", "sgiant-aiw-page-contact-more"]);
       assert.equal(shape.tag, "SECTION");
       assert.equal(shape.heading, "Sunduklarımız");
       assert.ok(shape.labelled);

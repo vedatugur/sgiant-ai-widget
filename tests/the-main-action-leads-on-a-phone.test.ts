@@ -105,7 +105,7 @@ test(
         await page.evaluate(`document.querySelector(".${P}-page").classList.toggle("${P}-page-glass", ${look === "glass"})`);
         const v = await opening(page);
         // The address and the hours, at the end on a phone (3.26.0).
-        assert.deepEqual(v.order, ["lead", "questions", "contact", "offers", "address"], look);
+        assert.deepEqual(v.order, ["lead", "contact", "offers", "address"], look);
         assert.equal(v.afterGreeting, true, "right under the greeting");
         assert.deepEqual(v.lead.map((b) => [b.text, b.main, b.label]), [[FORMS[0]!.name, true, null], [FORMS[1]!.name, false, null]]);
         // 3.26.0: never cut; two that do not fit side by side each take a
@@ -137,7 +137,7 @@ test(
       await page.open([375, 812], { mobile: true });
       await mount(page, { patch: { forms: [THIRD, ...FORMS] } });
       let v = await opening(page);
-      assert.deepEqual(v.order, ["lead", "questions", "contact", "offers", "chips", "address"]);
+      assert.deepEqual(v.order, ["lead", "contact", "offers", "chips", "address"]);
       assert.deepEqual(v.lead.map((b) => [b.text, b.main]), [["Masa ayırt", true]]);
       assert.deepEqual(v.chips, FORMS.map((f) => `Talep bırak: ${f.name}`));
       await page.evaluate(`document.querySelectorAll(".${P}-page-chips > .${P}-page-chip-req")[1].click()`);
@@ -153,7 +153,7 @@ test(
       await page.open([375, 812], { mobile: true });
       await mount(page, { patch: { forms: [] } });
       v = await opening(page);
-      assert.deepEqual(v.order, ["questions", "contact", "offers", "address"]);
+      assert.deepEqual(v.order, ["contact", "offers", "address"]);
     }, BROWSER);
   }
 );
@@ -270,7 +270,7 @@ test(
         // offerings started on the first screen): they still do.
         await mount(page, { patch: { contact, cover: null } });
         const v = await opening(page);
-        assert.deepEqual(v.order.slice(0, 4), ["lead", "questions", "contact", "offers"], `${width}`);
+        assert.deepEqual(v.order.slice(0, 3), ["lead", "contact", "offers"], `${width}`);
         const m = await page.evaluate<Record<string, any>>(`(() => {
           const c = document.querySelector(".${P}-page-after > .${P}-page-contact");
           const row = c.querySelector(".${P}-page-links");

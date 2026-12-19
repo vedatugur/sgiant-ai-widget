@@ -23,7 +23,7 @@
  */
 import { createAiChatWidget, privacyLink, type AiChatWidgetHandle, type AiChatWidgetOptions } from "./widget";
 import type { WidgetLabels } from "./labels";
-import { readSitePage, type SitePage, type SitePageContact } from "./site-page";
+import { logoHref, readSitePage, type SitePage, type SitePageContact } from "./site-page";
 import { pagePack } from "./page-labels";
 import { fill, intlLang, type PageWords } from "./page-words";
 import { attachPage, type PageControls, type PageHooks } from "./page-hooks";
@@ -818,6 +818,18 @@ function build(
   // the start, in a 160x32 box that fits either. A bar with no picture,
   // only the name, still gives way to the opening view (CSS `-page-blank`).
   if (page.logo) brand.classList.add(`${PREFIX}-page-brand-mark`);
+  // WHERE THE MARK LEADS (3.30.0, the owner, 2026-12-18): the business's
+  // chosen address, else the page's own home. The pictures go into one link
+  // named for the business; the heading stays for a screen reader.
+  const brandHome = logoHref(page);
+  if (page.logo && brandHome) {
+    const a = node("a", "page-brand-home");
+    a.href = brandHome;
+    a.setAttribute("aria-label", name);
+    if (o.preview) a.addEventListener("click", (e) => e.preventDefault());
+    a.append(...brand.querySelectorAll("img"));
+    brand.prepend(a);
+  }
   brand.append(h1);
   const actions = node("div", "page-actions");
   top.append(brand);
@@ -1527,7 +1539,7 @@ function build(
     cleanups.push(() => phone?.removeEventListener?.("change", placeContacts));
     const placeOpening = (): void => {
       if (!controls) return;
-      const { log, suggestionsEl } = controls;
+      const { log } = controls;
       log.prepend(hero);
       // After the greeting (the first message), or at the top when none.
       const greeting = hero.nextElementSibling;
@@ -1539,9 +1551,12 @@ function build(
       // the main action on the first screen: the page does not say it again
       // under it. Its buttons open the forms (`onHostRequest`).
       const hostLeads = !!openingSlot?.querySelector("[data-sgiant-aiw-request]");
-      after.replaceChildren(...(lead.childElementCount && !hostLeads ? [lead] : []), suggestionsEl);
-      suggestionsEl.classList.remove(`${PREFIX}-suggestions-dock`);
-      watchChipRow(suggestionsEl);
+      // THE QUESTIONS ARE ALWAYS JUST ABOVE THE BOX (3.30.0, the owner,
+      // 2026-12-18: "hazır soru varsa sohbet inputunun üzerinde her zaman
+      // görülmeli"): from the first screen, not only once a question is
+      // asked; a new conversation leaves them there.
+      after.replaceChildren(...(lead.childElementCount && !hostLeads ? [lead] : []));
+      dockChips();
       syncLeadOn();
       if (strip) after.append(strip);
       if (requests.childElementCount) after.append(requests);
@@ -1588,11 +1603,10 @@ function build(
       if (contactMore.parentNode === after) after.append(contactMore);
     };
 
-    /** THE SUGGESTED QUESTIONS STAY (3.9.0). On the opening view they sit
-     *  under the greeting; once a question is asked they move to one row
-     *  just above the box, which scrolls sideways rather than wrapping, and
-     *  go back under the greeting with a new conversation (`placeOpening`).
-     *  Above the offline and held notes, so those stay next to the box. */
+    /** THE SUGGESTED QUESTIONS STAY (3.9.0), JUST ABOVE THE BOX (3.30.0):
+     *  one row there, which scrolls sideways rather than wrapping, from the
+     *  opening view on and through the conversation. Above the offline and
+     *  held notes, so those stay next to the box. */
     const dockChips = (): void => {
       if (!controls) return;
       const { suggestionsEl, form } = controls;

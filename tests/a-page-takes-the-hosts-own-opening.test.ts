@@ -180,7 +180,8 @@ test(
         // 3.26.0: the description is the name's subtitle, inside the row.
         assert.deepEqual(hero, [`${P}-page-cover`, `${P}-page-id`]);
         assert.equal(await page.evaluate(`!!document.querySelector(".${P}-page-id > .${P}-page-desc")`), true);
-        assert.equal(await page.evaluate(shown(`.${P}-page-after .${P}-suggestions`)), true);
+        // 3.30.0: the questions are above the box, never in the opening view.
+        assert.equal(await page.evaluate(shown(`.${P}-suggestions.${P}-suggestions-dock`)), true);
         // A question in a section is still asked.
         await page.evaluate(`document.getElementById("q-sec").click()`);
         assert.ok(await until(page, `window.__sent.includes("İptal edebilir miyim?")`));

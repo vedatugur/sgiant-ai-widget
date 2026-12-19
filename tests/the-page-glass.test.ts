@@ -152,9 +152,14 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // availability card's several rooms (-avail-party-*, -avail-ptotal-*: each
   // room's guests, which rooms the card's prices are for, the server's
   // totals); none matches a card without a party. Nothing else changed.
+  // Moved for 3.30.0 (from b7f9b05a…, the owner, 2026-12-18): the questions
+  // are above the box from the first screen, so their row above it lost its
+  // entrance (-chips-in and its reduced variant: it no longer arrives, it is
+  // there); and rules were ADDED for the business's mark as a link to the
+  // page's home (-page-brand-home, a 44px target with a focus ring).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "b7f9b05a95ae4ca6e0436a89d349845c0bb8234ad7589f1c5ab1dcaad0381f50"
+    "68d558d2540b63f741eae8ecdab941eb29694e27e6e2d31d36a71e399726e8d9"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -419,7 +424,7 @@ test(
       await page.type("Merhaba");
       assert.equal(await page.evaluate(`document.activeElement.className.includes("${P}-input") && document.activeElement.value`), "Merhaba");
       await page.evaluate(`document.querySelector(".${P}-input").value = ""`);
-      await page.evaluate(`document.querySelector(".${P}-page-after .${P}-suggestion").click()`);
+      await page.evaluate(`document.querySelector(".${P}-suggestions .${P}-suggestion").click()`);
       assert.ok(await until(page, `window.__states.at(-1) === "ready" && document.querySelectorAll(".${P}-msg.${P}-assistant").length >= 2 && !document.querySelector(".${P}-streaming")`));
       // The window pins the log in an animation frame; a headless tab in
       // the background draws one only when asked to (a screenshot).
@@ -673,7 +678,7 @@ const PARTS = `(() => {
     cover: pick("." + P + "-page-cover", ["box-shadow"]),
     scroller: pick("." + P + "-log", ["mask-image"]),
     desc: pick("." + P + "-page-desc", ["color"]),
-    question: pick("." + P + "-page-after ." + P + "-suggestion", EDGE),
+    question: pick("." + P + "-suggestions ." + P + "-suggestion", EDGE),
     // 3.19.0: the first request is the filled main button; the outlined
     // one beside it is what a server page draws as its request chip.
     request: pick("." + P + "-page-chip-req:not(." + P + "-page-chip-main)", [...EDGE, "color"]),
@@ -778,7 +783,7 @@ test(
       await mount(page);
       const seen: number[] = [];
       for (let i = 0; i < 14; i++) {
-        const r = await page.evaluate<number[]>(`[...document.querySelectorAll(".${P}-page-after .${P}-suggestion, .${P}-page-chip, .${P}-page-link")].map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.height, r.width); })`);
+        const r = await page.evaluate<number[]>(`[...document.querySelectorAll(".${P}-suggestions .${P}-suggestion, .${P}-page-chip, .${P}-page-link")].map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.height, r.width); })`);
         seen.push(...r);
         await new Promise((r) => setTimeout(r, 70));
       }

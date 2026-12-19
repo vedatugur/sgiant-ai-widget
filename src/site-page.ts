@@ -145,6 +145,12 @@ export interface SitePage {
    *  links it: null when the answer has none, it has no published article,
    *  or its title or address does not fit. */
   guide: SitePageGuideLink | null;
+  /**
+   * WHERE THE BAR'S MARK LEADS (3.30.0, site-page.yaml `logo_target`): an
+   * https address the business chose, or null for the page's own home in
+   * its language (`homeAddress`). An answer from before it has none: home.
+   */
+  logoTarget: string | null;
   visitorPass: { required: boolean };
   indexable: boolean;
   demo: boolean;
@@ -187,6 +193,23 @@ export function webAddress(value: unknown): string | null {
     /* not an address */
   }
   return null;
+}
+
+/** An https address only (never http, even on this machine): somewhere a
+ *  business sends its visitors away to. */
+function httpsOnly(value: unknown): string | null {
+  const href = webAddress(value);
+  return href && href.startsWith("https://") ? href : null;
+}
+
+/** Where the bar's mark leads (3.30.0): the business's chosen address,
+ *  else the page in the language shown, else its own address. */
+export function logoHref(page: Pick<SitePage, "logoTarget" | "language" | "languages" | "address">): string {
+  return (
+    page.logoTarget ??
+    page.languages.find((l) => l.code === page.language)?.address ??
+    page.address
+  );
 }
 
 /** A picture's address, taken only on the very server the page reads from:
@@ -402,6 +425,8 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
     offeringImage: off ? null : apiImage(body.offeringImage, apiBase),
     offeringsTitle: off ? null : text(body.offeringsTitle, 60),
     guide: off ? null : readGuide(body.guide),
+    // Only an https address leads away; anything else is the page's home.
+    logoTarget: off ? null : httpsOnly(body.logoTarget),
     // Asked for unless the page says, with a real false, that it needs none:
     // a pass sent where it is not needed is ignored, a missing one refused.
     visitorPass: { required: pass.required !== false },

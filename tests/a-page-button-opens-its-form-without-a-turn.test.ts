@@ -155,11 +155,12 @@ test(
         return {
           hero: !!log.querySelector(".${P}-page-hero"),
           lead: !!after && after.contains(document.querySelector(".${P}-page-lead")),
-          // Under the button that opened it (3.22.0), before the questions.
+          // Under the button that opened it (3.22.0); the questions are above
+          // the box (3.30.0), after it.
           formAfter:
             !!after && after.contains(form) &&
             !!(document.querySelector(".${P}-page-lead").compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-            !!(form.compareDocumentPosition(after.querySelector(".${P}-suggestions")) & Node.DOCUMENT_POSITION_FOLLOWING),
+            !!(form.compareDocumentPosition(document.querySelector(".${P}-suggestions")) & Node.DOCUMENT_POSITION_FOLLOWING),
           scrollsBack: log.scrollTop === 0 && log.scrollHeight > log.clientHeight,
         };
       })()`);
