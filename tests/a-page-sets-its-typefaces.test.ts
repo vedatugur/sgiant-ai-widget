@@ -29,7 +29,7 @@ const V1 = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "site-p
 const P = "sgiant-aiw";
 const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
 
-test("the answer's typeface: one of the thirteen (six before 3.28.0), else null", () => {
+test("the answer's typeface: one of the fourteen (six before 3.28.0, thirteen before 3.31.0), else null", () => {
   assert.deepEqual(TYPEFACE_IDS, [
     "rufina-urbanist",
     "playfair-source",
@@ -44,6 +44,7 @@ test("the answer's typeface: one of the thirteen (six before 3.28.0), else null"
     "eb-garamond-nunito-sans",
     "unbounded-manrope",
     "alegreya-alegreya-sans",
+    "plus-jakarta-sans",
   ]);
   for (const id of TYPEFACE_IDS) assert.equal(readSitePage({ ...V1, typeface: id }, "https://api.example")!.typeface, id);
   for (const bad of [undefined, null, "", "Rufina-Urbanist", "inter", 3, { id: "lora-inter" }])
@@ -57,7 +58,9 @@ test("the catalogue names no address off the page's own site, and every rule swa
       const css = typefaceCss(id, base as string);
       const urls = [...css.matchAll(/url\(([^)]*)\)/g)].map((m) => m[1]!.replace(/^"|"$/g, ""));
       const rules = css.match(/@font-face\{[^}]*\}/g) ?? [];
-      assert.ok(rules.length >= 4, `${id} has its rules`);
+      // Two families, two subsets each, at the least; one family in both
+      // roles (3.31.0) is ruled once per subset.
+      assert.ok(rules.length >= (id === "plus-jakarta-sans" ? 2 : 4), `${id} has its rules`);
       assert.equal(urls.length, rules.length);
       for (const u of urls) {
         assert.match(u, /^\/(?!\/)/, `${id} ${base}: ${u}`);
@@ -91,7 +94,7 @@ test("the catalogue names no address off the page's own site, and every rule swa
   // of the eleven new families have none).
   assert.deepEqual(
     Object.values(TYPEFACE_FAMILIES).filter((f: { cyrillic: boolean }) => !f.cyrillic).map((f: { name: string }) => f.name),
-    ["Rufina", "Urbanist", "Fraunces", "DM Serif Display", "DM Sans", "Space Grotesk", "Bricolage Grotesque"]
+    ["Rufina", "Urbanist", "Fraunces", "DM Serif Display", "DM Sans", "Space Grotesk", "Bricolage Grotesque", "Plus Jakarta Sans"]
   );
 });
 

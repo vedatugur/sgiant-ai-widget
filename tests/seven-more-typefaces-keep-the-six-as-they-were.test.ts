@@ -76,8 +76,9 @@ test("the seven new pairs and their files, as the page app must ship them", () =
   assert.deepEqual(typefacePreloads("space-grotesk-inter", undefined, "ru"), ["/fonts/inter@4.1/inter-cyrillic-wght-normal.woff2"]);
   assert.deepEqual(typefacePreloads("dm-serif-dm-sans", undefined, "ru"), []);
   assert.equal(typefacePreloads("eb-garamond-nunito-sans", undefined, "ru").length, 2);
-  // What the page app's fonts/ folder must hold beside the 34 it has.
-  const added = allTypefaceFiles().filter((f) => !/^(rufina|urbanist|playfair-display|source-sans-3|lora|inter|cormorant-garamond|montserrat|pt-serif|pt-sans)@/.test(f));
+  // What the page app's fonts/ folder must hold beside the 34 it has (the
+  // family 3.31.0 added has its own test).
+  const added = allTypefaceFiles().filter((f) => !/^(rufina|urbanist|playfair-display|source-sans-3|lora|inter|cormorant-garamond|montserrat|pt-serif|pt-sans|plus-jakarta-sans)@/.test(f));
   assert.deepEqual(added, [
     "alegreya-sans@2.008/alegreya-sans-cyrillic-400-normal.woff2",
     "alegreya-sans@2.008/alegreya-sans-cyrillic-700-normal.woff2",
@@ -111,5 +112,6 @@ test("the seven new pairs and their files, as the page app must ship them", () =
     "unbounded@1.701/unbounded-latin-ext-wght-normal.woff2",
     "unbounded@1.701/unbounded-latin-wght-normal.woff2",
   ]);
-  assert.equal(allTypefaceFiles().length, 34 + added.length);
+  // And the two of 3.31.0's one family (one-face-for-both-roles.test.ts).
+  assert.equal(allTypefaceFiles().length, 34 + added.length + 2);
 });

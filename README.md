@@ -754,6 +754,12 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **One more typeface** (3.31.0, page mode): `plus-jakarta-sans`, Plus
+  Jakarta Sans for both the headings and the body (the platform's
+  `SITE_PAGE_TYPEFACES`, 2026-12-21, with its "atelier" opening). A
+  variable font, weights 200 to 800, SIL OFL 1.1; two files under the
+  page's own `/fonts/` (`plus-jakarta-sans@2.071/`, latin and latin-ext),
+  no Cyrillic. The thirteen pairs are unchanged.
 - **A large catalogue, stock words, the Rehber's link, a shorter notice**
   (3.28.0, page mode).
   *Cards by id*: a reply's card (`[[offering:{"ids":[…]}]]`) may name an
@@ -1561,7 +1567,8 @@ three points.
   `cormorant-montserrat`, `pt-serif-pt-sans`, `montserrat-inter` and, since
   3.28.0, `fraunces-manrope`, `dm-serif-dm-sans`, `space-grotesk-inter`,
   `bricolage-inter`, `eb-garamond-nunito-sans`, `unbounded-manrope`,
-  `alegreya-alegreya-sans` (heading / body); anything else, null or absent is the system faces. The page puts
+  `alegreya-alegreya-sans` (heading / body) and, since 3.31.0,
+  `plus-jakarta-sans` (one face for both); anything else, null or absent is the system faces. The page puts
   the pair's `@font-face` rules in a style element of its own and the two
   stacks on its root (`--pg-font-heading` on the names and headings,
   `--pg-font-body` on the rest, the chat and its box included), each

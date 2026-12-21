@@ -1,6 +1,6 @@
 /**
  * A PAGE'S TYPEFACES (3.11.0): pairs a business can choose, heading and
- * body (six; thirteen since 3.28.0), served from the page app's OWN origin.
+ * body (six; thirteen since 3.28.0; fourteen since 3.31.0), served from the page app's OWN origin.
  *
  * NOTHING THIRD-PARTY LOADS. No Google Fonts, no Adobe, no CDN: every file
  * named here is a path under `base` (default `/fonts/`), which must be a
@@ -21,8 +21,9 @@
  * Subsets: latin, latin-ext and cyrillic, each with Google Fonts' standard
  * `unicode-range`, so a browser fetches a subset only when the page uses a
  * letter in it. Rufina, Urbanist (and since 3.28.0 Fraunces, DM Serif
- * Display, DM Sans, Space Grotesk and Bricolage Grotesque) have no
- * Cyrillic; a Russian page with one draws those letters in the system face.
+ * Display, DM Sans, Space Grotesk and Bricolage Grotesque; since 3.31.0
+ * Plus Jakarta Sans, whose Fontsource build has Cyrillic Extended only)
+ * have no Cyrillic; a Russian page with one draws those letters in the system face.
  *
  * Pure: no DOM, so the page app can call it on its server for its preload
  * links and its own CSS.
@@ -91,11 +92,17 @@ export const TYPEFACE_FAMILIES = {
   unbounded: { name: "Unbounded", id: "unbounded", version: "1.701", variable: { min: 200, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
   alegreya: { name: "Alegreya", id: "alegreya", version: "2.008", variable: { min: 400, max: 900 }, weights: [], cyrillic: true, kind: "serif" },
   alegreyaSans: { name: "Alegreya Sans", id: "alegreya-sans", version: "2.008", variable: null, weights: [100, 300, 400, 500, 700, 800, 900], cyrillic: true, kind: "sans-serif" },
+  // 3.31.0, one face for both roles (the owner, 2026-12-21, with the
+  // platform's "atelier" opening). SIL OFL 1.1, Fontsource's build (5.3.1,
+  // Google Fonts v12) of upstream 2.071; its subsets are latin, latin-ext,
+  // cyrillic-ext and vietnamese, so no Russian letters.
+  plusJakarta: { name: "Plus Jakarta Sans", id: "plus-jakarta-sans", version: "2.071", variable: { min: 200, max: 800 }, weights: [], cyrillic: false, kind: "sans-serif" },
 } as const satisfies Record<string, TypefaceFamily>;
 
 type FamilyKey = keyof typeof TYPEFACE_FAMILIES;
 
-/** The pairs, heading and body: six since 3.11.0, thirteen since 3.28.0. */
+/** The pairs, heading and body: six since 3.11.0, thirteen since 3.28.0,
+ *  fourteen since 3.31.0. */
 export const TYPEFACE_PAIRS = {
   "rufina-urbanist": { heading: "rufina", body: "urbanist" },
   "playfair-source": { heading: "playfair", body: "sourceSans" },
@@ -111,6 +118,8 @@ export const TYPEFACE_PAIRS = {
   "eb-garamond-nunito-sans": { heading: "ebGaramond", body: "nunitoSans" },
   "unbounded-manrope": { heading: "unbounded", body: "manrope" },
   "alegreya-alegreya-sans": { heading: "alegreya", body: "alegreyaSans" },
+  // 3.31.0: one family in both roles (its files are listed once).
+  "plus-jakarta-sans": { heading: "plusJakarta", body: "plusJakarta" },
 } as const satisfies Record<string, { heading: FamilyKey; body: FamilyKey }>;
 
 export type TypefaceId = keyof typeof TYPEFACE_PAIRS;
