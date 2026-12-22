@@ -161,9 +161,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // were ADDED for the mark's round field, the head it shares with a name,
   // its one drawing and its answer to a mouse (-offer-icon, -offer-top,
   // -offer-draw, -offer-nudge); none matches a page whose items have none.
+  // Moved for 3.33.0 (from 02c5170b…, 2026-12-23): rules were ADDED for one
+  // booking request for several rooms: its button under a room type's total
+  // (-avail-ptotal) and the form's block of rooms (-br-rooms, -br-room-*,
+  // -br-sum-*); none matches a card or a form for one room.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "02c5170b047d93cde62ca544c8531dcd0e109c74247592ee1b29f0c79e33a419"
+    "5f5c1b8dd9c2586af07f621db91b1698e43112a31df54797d16540dbd006e5de"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

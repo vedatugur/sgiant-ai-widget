@@ -47,6 +47,7 @@ import {
 } from "./availability";
 import { buildDateRange, type DateRangeControl } from "./date-range";
 import { buildAges, buildStepper } from "./booking-fields";
+import { firstChoice, type RoomsAsked } from "./booking-rooms";
 import { fill, plural, type BookingWords } from "./page-words";
 import { readItem, writeItem } from "./storage";
 import type { SitePageEvent } from "./page-events";
@@ -70,7 +71,9 @@ export interface CardContext {
   openForm(
     formId: string,
     prefill: Record<string, unknown>,
-    roomId?: string
+    roomId?: string,
+    /** One request for several rooms: every room, and what was pressed. */
+    several?: RoomsAsked
   ): Promise<"opened" | "failed">;
   scrollDown(): void;
   /** Where the checks shown are remembered (null: nowhere). */
@@ -102,7 +105,16 @@ export interface StayQuery {
   checkOut: string;
   adults: number;
   childrenAges: number[];
+  /** Several rooms, checked together again: each one's guests. The first
+   *  is `adults` and `childrenAges`. */
+  rooms?: Array<{ adults: number; childrenAges: number[] }>;
 }
+
+/** The rooms of a card's check, for another check of them. */
+const roomsOf = (card: AvailabilityCard | null): StayQuery["rooms"] => {
+  const list = card?.party?.rooms ?? card?.bookingRequest?.rooms;
+  return list?.map((r) => ({ adults: r.adults, childrenAges: r.childrenAges }));
+};
 
 const ICON = {
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
@@ -375,6 +387,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     const free = (c: AvailabilityCard) =>
       c.rooms.filter((r) => r.verdict === "available").map((r) => r.id).join("\n");
     if (free(was) !== free(next) || was.bookingRequest?.formId !== next.bookingRequest?.formId) return false;
+    // The several-room request takes the prices that came, too.
+    was.bookingRequest = next.bookingRequest;
     const said: string[] = [];
     for (const r of next.rooms) {
       if (r.verdict !== "available" || !r.price) continue;
@@ -426,6 +440,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     if (!was.party || !next.party || !box) return;
     const before = JSON.stringify(was.party.totals);
     was.party = { ...was.party, totals: next.party.totals, complete: next.party.complete };
+    if (next.bookingRequest?.rooms) was.bookingRequest = next.bookingRequest;
     if (before === JSON.stringify(next.party.totals) && !next.party.complete) return;
     const party = was.party;
     const fresh = partyTotals(was, party);
@@ -452,7 +467,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
    * THE PARTY'S TOTALS (3.29.0), the server's numbers as they came: per room
    * type each room's total and the sum, with "Total for N rooms" in words
    * beside it (never a colour alone), the nights and "taxes included". No
-   * figure here is added up by the window.
+   * figure here is added up by the window. Where the card offers one
+   * request for all the rooms, each room type has its button for them.
    */
   const partyTotals = (card: AvailabilityCard, party: CardParty): HTMLElement => {
     const box = n("section", "avail-party-totals");
@@ -481,6 +497,12 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           n("span", "avail-total", formatMoney(t.total, t.currency, lang))
         );
         li.append(sum, n("div", "avail-cap", `${plural(w.priceFor, card.stay.nights, lang)} · ${w.taxesIncluded}`));
+        if (card.bookingRequest?.rooms) {
+          const b = btn(plural(w.requestRooms, party.rooms.length, lang), true);
+          b.setAttribute("aria-label", `${t.name}: ${b.textContent}`);
+          b.addEventListener("click", () => void requestAll(card, b, t.roomTypeId));
+          li.append(b);
+        }
         list.append(li);
       }
       box.append(list);
@@ -493,6 +515,41 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     live.setAttribute("role", "status");
     box.append(live);
     return box;
+  };
+
+  /**
+   * ONE REQUEST FOR ALL THE ROOMS: the form opens with every room, each with
+   * the room type pressed, or, from the button that chooses, with the only
+   * one free for it or none. Said beside the card's buttons when the form
+   * cannot be opened.
+   */
+  const requestAll = async (card: AvailabilityCard, b: HTMLButtonElement, roomTypeId?: string): Promise<void> => {
+    const br = card.bookingRequest;
+    if (!br?.rooms) return;
+    const t = roomTypeId ? card.party?.totals.find((x) => x.roomTypeId === roomTypeId) : undefined;
+    if (t)
+      ctx.onEvent?.({
+        type: "select_item",
+        roomId: t.roomTypeId,
+        roomName: t.name,
+        price: t.total,
+        currency: t.currency,
+      });
+    const msg = root.querySelector<HTMLElement>(`.${PREFIX}-avail-actions ~ .${PREFIX}-avail-msg`);
+    b.disabled = true;
+    if (msg) msg.hidden = true;
+    const out = await ctx.openForm(br.formId, br.prefill, undefined, {
+      checkId: card.id,
+      stay: { checkIn: card.stay.checkIn, checkOut: card.stay.checkOut },
+      rooms: br.rooms,
+      totals: card.party?.totals ?? [],
+      chosen: roomTypeId ? br.rooms.map(() => roomTypeId) : firstChoice(br.rooms),
+    });
+    if (!alive) return;
+    b.disabled = false;
+    if (out === "opened" || !msg) return;
+    msg.textContent = w.formFailed;
+    msg.hidden = false;
   };
 
   /** Read a card by id and draw it; a pending price is waited for.
@@ -540,14 +597,19 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   const showFound = (checkId: string, button: HTMLButtonElement): void => {
     opened.add(checkId);
     button.hidden = true;
+    addCard(checkId, true);
+    ctx.scrollDown();
+  };
+
+  /** Another check's card, drawn as its own under this one. */
+  const addCard = (checkId: string, focus: boolean): void => {
     const child = document.createElement("div");
     child.className = host.className;
     child.classList.remove(`${PREFIX}-avail-host`);
     host.after(child);
     const found = mountCard(child, ctx);
     children.push(found.dispose);
-    found.load(checkId, false, true);
-    ctx.scrollDown();
+    found.load(checkId, false, focus);
   };
 
   /** The page's own check, drawn in this host. */
@@ -590,6 +652,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           checkOut: stay.checkOut,
           adults: stay.adults,
           ...(stay.childrenAges.length ? { childrenAges: stay.childrenAges } : {}),
+          ...(stay.rooms && stay.rooms.length > 1 ? { rooms: stay.rooms } : {}),
           // The photos' alt texts in the visitor's language (3.8.0).
           language: lang,
           ...(await ctx.passBody(fresh)),
@@ -620,6 +683,11 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     ctx.onCard?.(card);
     rememberCheck(ctx.memoryKey, card.id, now().getTime(), replaces ?? undefined);
     draw(card, "live");
+    // Several rooms: the other guests' own cards, as the assistant's check
+    // places them. The ones this answer replaces go.
+    for (const d of children.splice(0)) d();
+    for (const id of [...new Set((card.party?.rooms ?? []).map((r) => r.checkId))].reverse())
+      if (id !== card.id) addCard(id, false);
     checked(card, "visitor");
     root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });
     root.scrollIntoView?.({ block: "nearest" });
@@ -687,6 +755,9 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       labelledBy: h.id,
     });
     ranges.push(dr);
+    // Several rooms are checked again with their own guests: only the dates
+    // are chosen here.
+    const rooms = roomsOf(card);
     const guests = n("div", "avail-guests");
     const field = (label: string, id: string, node: HTMLElement) => {
       const f = n("div", "avail-gf");
@@ -733,7 +804,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     go.type = "submit";
     const cancel = btn(ctx.cancel, false);
     row.append(go, cancel);
-    form.append(h, dr.node, guests, ages.node, err, row);
+    form.append(h, dr.node, ...(rooms ? [] : [guests, ages.node]), err, row);
     const close = () => {
       form.remove();
       const at = ranges.indexOf(dr);
@@ -782,7 +853,13 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       }
       err.hidden = true;
       void check(
-        { checkIn: v.from, checkOut: v.to, adults: adults.value() || 1, childrenAges: list ?? [] },
+        {
+          checkIn: v.from,
+          checkOut: v.to,
+          adults: rooms?.[0]?.adults ?? (adults.value() || 1),
+          childrenAges: rooms?.[0]?.childrenAges ?? list ?? [],
+          ...(rooms ? { rooms } : {}),
+        },
         card?.id ?? shownId,
         go,
         err
@@ -928,7 +1005,10 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       checkOut: card.stay.checkOut,
       adults: card.stay.adults,
       childrenAges: card.stay.childrenAges,
+      ...(roomsOf(card) ? { rooms: roomsOf(card)! } : {}),
     };
+    /** The rooms are asked for together: here, or on the first card. */
+    const together = Boolean(card.bookingRequest?.rooms || card.partOf);
     const request = async (b: HTMLButtonElement, room?: CardRoom) => {
       if (!card.bookingRequest) return;
       if (room)
@@ -971,7 +1051,9 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       root.append(box);
       if (card.bookingRequest) {
         const send = btn(w.sendRequest, true);
-        send.addEventListener("click", () => void request(send));
+        send.addEventListener("click", () =>
+          void (card.bookingRequest?.rooms ? requestAll(card, send) : request(send))
+        );
         actions.append(send);
       }
     } else {
@@ -1024,7 +1106,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           li.append(n("p", "avail-reason", reasonText(reason, card.stay, w, lang)));
         if (r.verdict === "not_available" && !r.reasons.length)
           li.append(n("p", "avail-reason", w.reasonOther));
-        if (r.verdict === "available" && (r.price || card.bookingRequest || waiting)) {
+        if (r.verdict === "available" && (r.price || (card.bookingRequest && !together) || waiting)) {
           const bottom = n("div", "avail-room-bottom");
           if (r.price) {
             const p = n("div", "avail-price");
@@ -1037,7 +1119,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
             p.append(n("span", "avail-total", "\u00a0"), n("span", "avail-cap", "\u00a0"));
             bottom.append(p);
           }
-          if (card.bookingRequest) {
+          if (card.bookingRequest && !together) {
             const b = btn(w.requestRoom, true);
             b.setAttribute("aria-describedby", `${titleId}-r${rooms.indexOf(r)}`);
             top.id = `${titleId}-r${rooms.indexOf(r)}`;
@@ -1063,15 +1145,27 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       }
       if (rooms.length) root.append(list);
       if (party) root.append(partyTotals(card, party));
+      if (card.partOf && card.anyAvailable) root.append(n("p", "avail-party-this", w.partyAskedTogether));
+      // One request, a room type chosen for each room in the form: the way
+      // on when no type fits them all, and beside the totals when a room
+      // has more than one to choose from.
+      const several = card.bookingRequest?.rooms;
+      if (several && party && (!party.totals.length || several.some((r) => r.options.length > 1))) {
+        const pick = btn(w.chooseRooms, !party.totals.length);
+        pick.addEventListener("click", () => void requestAll(card, pick));
+        actions.append(pick);
+      }
       if (waiting) {
         const p = withIcon("avail-pending", '<span class="' + PREFIX + '-avail-spin" aria-hidden="true"></span>', w.pricePending);
         p.setAttribute("role", "status");
         root.append(p);
       }
     }
-    actions.append(other);
+    // A room asked for with the others has its dates changed with them, on
+    // the first card.
+    if (!card.partOf) actions.append(other);
     // "This is a request; the hotel confirms": only where a request can be sent.
-    if (card.bookingRequest) root.append(withIcon("avail-note", ICON.info, w.requestNote));
+    if (card.bookingRequest && !card.partOf) root.append(withIcon("avail-note", ICON.info, w.requestNote));
     if (card.isDemo) root.append(withIcon("avail-note avail-demo", ICON.info, w.demoNote));
     root.append(actions, msg);
   };

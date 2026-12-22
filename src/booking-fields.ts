@@ -12,6 +12,8 @@
  *    (hidden while there are none), sent as the "4, 7" the server reads;
  *  - `room_type`: the hotel's rooms with "no preference" chosen until the
  *    guest chooses, sent as the business's own option;
+ *  - for several rooms in one request (./booking-rooms), the dates, the
+ *    guests and the room field are one block that says each room;
  *  - `country`: the form's own box, with the countries' names in the page's
  *    language to pick from.
  *
@@ -25,10 +27,12 @@ import {
   daysBetween,
   formatStay,
   guestsText,
+  formatMoney,
   isIsoDate,
   readAges,
   todayIn,
 } from "./availability";
+import { buildRooms, type AskedRoom, type RoomsAsked, type RoomsControl } from "./booking-rooms";
 import { fill, intlLang, plural, type BookingWords } from "./page-words";
 import {
   prefillFor,
@@ -252,7 +256,9 @@ export interface BookingFormContext {
 export function bookingExtras(
   def: SiteFormDef,
   ctx: BookingFormContext,
-  onRefused?: SiteFormExtras["onRefused"]
+  onRefused?: SiteFormExtras["onRefused"],
+  /** One request for several rooms: every room the card offered. */
+  several?: RoomsAsked
 ): SiteFormExtras {
   const w = ctx.words;
   const lang = ctx.lang;
@@ -267,8 +273,53 @@ export function bookingExtras(
     if (agesBox) agesBox.hidden = c <= 0;
   };
 
+  let rooms: RoomsControl | null = null;
+  /**
+   * SEVERAL ROOMS (./booking-rooms): the block stands for the dates, the
+   * guests and the room. The form's own fields for them are not drawn; what
+   * they answer only keeps the form's rules met, and the server writes them
+   * from its own check (channel-calendar `several_rooms_in_one_request`).
+   */
+  const drawRooms = (f: SiteFormField, ui: { caption: (forId?: string) => HTMLElement }, asked: RoomsAsked) => {
+    if (f.role === "stay") {
+      const wrap = n("div", "br-field");
+      wrap.setAttribute("role", "group");
+      const cap = ui.caption();
+      cap.id = `${PREFIX}-brc${++roomForms}`;
+      wrap.setAttribute("aria-labelledby", cap.id);
+      const block = buildRooms({ asked, words: w, lang });
+      rooms = block;
+      wrap.append(cap, block.node);
+      return {
+        node: wrap,
+        read: () => ({ from: asked.stay.checkIn, to: asked.stay.checkOut }),
+        focus: () => block.focus(),
+      };
+    }
+    const inside = (v: number) => String(Math.min(f.max ?? v, Math.max(f.min ?? v, v)));
+    const first = asked.rooms[0]!;
+    const said =
+      f.role === "adults"
+        ? inside(first.adults)
+        : f.role === "children"
+          ? inside(first.childrenAges.length)
+          : f.role === "children_ages"
+            ? first.childrenAges.join(", ") || (f.required ? "0" : "")
+            : f.required
+              ? (f.optionValues?.[0] ?? f.options?.[0] ?? "")
+              : "";
+    return {
+      node: n("div"),
+      read: () => said,
+      mount: (box: HTMLElement) => {
+        box.hidden = true;
+      },
+    };
+  };
+
   const drawField: NonNullable<SiteFormExtras["drawField"]> = (f, pre, ui) => {
     const role = f.role;
+    if (several && role && ROOM_ROLES.has(role)) return drawRooms(f, ui, several);
     if (role === "stay" && f.type === "dateRange") {
       const wrap = n("div", "br-field");
       const cap = ui.caption();
@@ -434,17 +485,48 @@ export function bookingExtras(
     box.append(list);
   };
 
+  const facts = (answers: Record<string, SiteFormValue>): SentFacts => {
+    const all = sentFacts(def, answers);
+    if (!rooms || !several) return all;
+    const asked = rooms.asked();
+    return {
+      stay: { from: several.stay.checkIn, to: several.stay.checkOut },
+      rooms: asked.rooms,
+      ...(asked.total ? { total: asked.total } : {}),
+    };
+  };
   const afterSent: NonNullable<SiteFormExtras["afterSent"]> = (answers) =>
-    sentSummary(def, answers, w, lang, ctx.demo?.() === true);
+    drawSentFacts(facts(answers), w, lang, ctx.demo?.() === true);
   // What a kept conversation holds of it (3.6.3): the facts, and whether
   // the page was a demo when it was sent.
   const keep: NonNullable<SiteFormExtras["keep"]> = (answers) => ({
-    ...sentFacts(def, answers),
+    ...facts(answers),
     ...(ctx.demo?.() ? { demo: true } : {}),
   });
 
-  return { drawField, decorate, afterSent, keep, ...(onRefused ? { onRefused } : {}) };
+  return {
+    drawField,
+    decorate,
+    afterSent,
+    keep,
+    ...(onRefused ? { onRefused } : {}),
+    ...(several
+      ? {
+          // The card and each room's type: all the server takes of them.
+          body: () => ({ party: { checkId: several.checkId, rooms: rooms?.chosen() ?? several.chosen } }),
+          rooms: {
+            checkId: several.checkId,
+            set: (next: RoomsAsked) => rooms?.set(next),
+            asked: () => rooms?.asked() ?? { rooms: [], total: null },
+          },
+        }
+      : {}),
+  };
 }
+
+/** The fields the rooms block stands for in a request for several rooms. */
+const ROOM_ROLES: ReadonlySet<string> = new Set(["stay", "adults", "children", "children_ages", "room_type"]);
+let roomForms = 0;
 
 /**
  * WHAT A SENT BOOKING REQUEST ASKED FOR, AND ONLY THAT (3.6.3): the stay,
@@ -458,6 +540,10 @@ export interface SentFacts {
   childrenAges?: number[];
   /** The room as the form showed it; absent for "no preference". */
   room?: string;
+  /** Each room of a request for several, with the price it was shown at,
+   *  and their total. */
+  rooms?: AskedRoom[];
+  total?: { total: string; currency: string };
 }
 
 /** The facts of a sent booking request, from the form and its answers. */
@@ -507,7 +593,39 @@ export function readSentFacts(v: unknown): SentFacts | null {
     }
   }
   if (typeof o.room === "string" && o.room.trim()) out.room = o.room.trim().slice(0, 200);
+  if (Array.isArray(o.rooms) && o.rooms.length > 1) {
+    const rooms = o.rooms.slice(0, 4).map(readAskedRoom);
+    if (rooms.every((r): r is AskedRoom => r !== null)) {
+      out.rooms = rooms;
+      const total = readAmount(o.total);
+      if (total) out.total = total;
+    }
+  }
   return out;
+}
+
+function readAmount(v: unknown): { total: string; currency: string } | null {
+  const p = v as { total?: unknown; currency?: unknown } | null | undefined;
+  return p &&
+    typeof p.total === "string" &&
+    /^\d{1,12}(\.\d{1,2})?$/.test(p.total) &&
+    typeof p.currency === "string" &&
+    /^[A-Z]{3}$/.test(p.currency)
+    ? { total: p.total, currency: p.currency }
+    : null;
+}
+
+function readAskedRoom(v: unknown): AskedRoom | null {
+  const r = v as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || typeof r.adults !== "number" || !Number.isInteger(r.adults) || r.adults < 1 || r.adults > 99)
+    return null;
+  const price = readAmount(r.price);
+  return {
+    adults: r.adults,
+    childrenAges: readAges(r.childrenAges).slice(0, 12),
+    ...(typeof r.room === "string" && r.room.trim() ? { room: r.room.trim().slice(0, 200) } : {}),
+    ...(price ? { price } : {}),
+  };
 }
 
 /** What a guest asked for, and what happens next: never "booked". On a
@@ -531,6 +649,17 @@ export function drawSentFacts(facts: SentFacts, w: BookingWords, lang: string, d
     lines.push(
       `${formatStay(facts.stay.from, facts.stay.to, lang)} · ${plural(w.nights, daysBetween(facts.stay.from, facts.stay.to), lang)}`
     );
+  facts.rooms?.forEach((r, i) =>
+    lines.push(
+      [
+        `${fill(w.partyRoom, { n: String(i + 1) })}: ${r.room ?? w.noPreference}`,
+        guestsText(r.adults, r.childrenAges, w, lang),
+        ...(r.price ? [formatMoney(r.price.total, r.price.currency, lang)] : []),
+      ].join(" · ")
+    )
+  );
+  if (facts.rooms && facts.total)
+    lines.push(`${plural(w.partyTotal, facts.rooms.length, lang)}: ${formatMoney(facts.total.total, facts.total.currency, lang)}`);
   if (facts.adults) lines.push(guestsText(facts.adults, facts.childrenAges ?? [], w, lang));
   if (facts.room) lines.push(facts.room);
   if (lines.length) {

@@ -26,7 +26,7 @@ import type { WidgetLabels } from "./labels";
 import { logoHref, readSitePage, type SitePage, type SitePageContact } from "./site-page";
 import { pagePack } from "./page-labels";
 import { fill, intlLang, type PageWords } from "./page-words";
-import { attachPage, type PageControls, type PageHooks } from "./page-hooks";
+import { attachPage, type PageControls, type PageFormEvent, type PageHooks } from "./page-hooks";
 import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
 import { forgetSiteChats, siteChatKey } from "./site-chat";
 import { injectStyles } from "./styles";
@@ -39,7 +39,7 @@ import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers, todayIn } from "./availability";
 import { ANSWER_TAG, answerPart, injectAnswerHelperStyles, watchAnswerHelpers } from "./answer-helper";
-import { askIntoHost, availabilityPart, checkIntoHost, type CardContext } from "./availability-card";
+import { askIntoHost, availabilityPart, checkIntoHost, type CardContext, type StayQuery } from "./availability-card";
 import { OFFERING_LIMITS, OFFERING_TAG, readOfferings, type Offering } from "./offering";
 import { createItemReader, type ItemReader } from "./page-items";
 import { PLACES_TAG, placesPart } from "./place-card";
@@ -1651,9 +1651,9 @@ function build(
         const p = await pass.get(fresh);
         return { ...priceFacts(), ...(p ? { visitorPass: p } : {}) };
       },
-      openForm: (formId, prefill, roomId) =>
+      openForm: (formId, prefill, roomId, several) =>
         controls
-          ? controls.openForm(formId, prefill, roomId, undefined, "availability")
+          ? controls.openForm(formId, prefill, roomId, undefined, "availability", several)
           : Promise.resolve("failed"),
       scrollDown: () => controls?.scrollDown(),
       memoryKey: o.preview
@@ -1718,7 +1718,7 @@ function build(
       }),
     };
     /** A check the page runs itself, drawn as a new card under the form. */
-    const checkStay = (stay: { checkIn: string; checkOut: string; adults: number; childrenAges: number[] }) => {
+    const checkStay = (stay: StayQuery) => {
       if (!controls) return;
       const host = node("div", "widget custom");
       controls.log.append(host);
@@ -1868,6 +1868,19 @@ function build(
       return out;
     };
 
+    /** The same of a request for several rooms: everyone in them, and the
+     *  value is the total it showed. No room id: there are several. */
+    const roomsFacts = (
+      def: SiteFormDef,
+      answers: Readonly<Record<string, unknown>>,
+      asked: NonNullable<Extract<PageFormEvent, { kind: "sent" }>["rooms"]>
+    ): ReturnType<typeof sentFacts> => ({
+      ...(sentFacts(def, answers).nights !== undefined ? { nights: sentFacts(def, answers).nights! } : {}),
+      adults: asked.rooms.reduce((n, r) => n + r.adults, 0),
+      children: asked.rooms.reduce((n, r) => n + r.childrenAges.length, 0),
+      ...(asked.total ? { value: asked.total.total, currency: asked.total.currency } : {}),
+    });
+
     const hooks: PageHooks = {
       storage: page.keepConversation,
       async turnBody(fresh, waiting) {
@@ -1968,7 +1981,7 @@ function build(
           submissionId: e.id,
           ...form,
           formName: e.def.name,
-          ...sentFacts(e.def, e.answers),
+          ...(e.rooms ? roomsFacts(e.def, e.answers, e.rooms) : sentFacts(e.def, e.answers)),
           ...about,
           ...placement,
         });
@@ -2027,7 +2040,7 @@ function build(
         row.append(b);
         return row;
       },
-      formExtras(def, inConversation) {
+      formExtras(def, inConversation, several) {
         if (def.kind !== "booking_request") return null;
         return bookingExtras(
           def,
@@ -2047,10 +2060,13 @@ function build(
                 label: pack.booking.checkAgain,
                 run(answers) {
                   const stay = stayOfAnswers(def.fields, answers);
-                  if (stay) checkStay(stay);
+                  // Several rooms are checked again together.
+                  const rooms = several?.rooms.map((r) => ({ adults: r.adults, childrenAges: r.childrenAges }));
+                  if (stay) checkStay(rooms ? { ...stay, ...rooms[0]!, rooms } : stay);
                 },
               }
-            : undefined
+            : undefined,
+          several
         );
       },
       mount(c) {

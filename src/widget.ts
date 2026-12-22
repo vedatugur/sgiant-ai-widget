@@ -144,7 +144,9 @@ import {
   siteFormAddresses,
   type SiteFormDirective,
   type SiteFormOutcome,
+  type SiteFormExtras,
 } from "./site-form";
+import type { RoomsAsked } from "./booking-rooms";
 import { BOOKING_REFUSALS, roomOptionFor } from "./availability";
 import { createFileTransport, FILE_REFUSAL_CODES } from "./site-form-files";
 
@@ -5386,7 +5388,9 @@ export function createAiChatWidget(
     /** From an item's card (3.8.0): the item the request is about. */
     about?: FormAbout,
     /** What opened it (3.20.0); the assistant's own reply when unset. */
-    placement: SitePageFormPlacement = "assistant"
+    placement: SitePageFormPlacement = "assistant",
+    /** One booking request for several rooms (./booking-rooms). */
+    several?: RoomsAsked
   ): Promise<"opened" | "failed"> {
     const aboutId = about ? { offeringId: about.offeringId } : {};
     const sf = opts.siteForms;
@@ -5433,11 +5437,20 @@ export function createAiChatWidget(
     // An item's request (3.8.0) refills only the form open about that
     // same item: one about another item is another request.
     const openNow = openSiteForms.get(def.id);
+    // A request for several rooms takes another choice from its own card;
+    // one for other rooms, or for one room, is another form in its place.
+    const openRooms = openNow ? roomsForms.get(openNow) : undefined;
+    const sameRooms = (openRooms?.checkId ?? "") === (several?.checkId ?? "");
+    if (page && openNow?.isConnected && !sameRooms) {
+      openNow.remove();
+      openSiteForms.delete(def.id);
+    }
+    if (several && sameRooms) openRooms?.set(several);
     if (
       page &&
       openNow?.isConnected &&
       (openNow.getAttribute("data-offering") ?? "") === (about?.offeringId ?? "") &&
-      prefillSiteForm(openNow, prefill)
+      (several || prefillSiteForm(openNow, prefill))
     ) {
       openNow.scrollIntoView?.({ block: "nearest" });
       openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
@@ -5455,7 +5468,7 @@ export function createAiChatWidget(
           text: own === WIDGET_LABELS_TR ? sentences.tr : sentences.en,
           language: null,
         };
-    const extras = page?.formExtras?.(def, !viaVisit) ?? null;
+    const extras = page?.formExtras?.(def, !viaVisit, several) ?? null;
     const node = buildSiteForm({
       def,
       prefill,
@@ -5547,6 +5560,7 @@ export function createAiChatWidget(
               // form the page's own button opened (3.20.0): the visit.
               ...(viaVisit ? {} : { threadId: threadId ?? from }),
               answers: s.answers,
+              ...(extras?.body?.() ?? {}),
               consent: true,
               consentText: s.consentText,
               website: s.website,
@@ -5622,6 +5636,7 @@ export function createAiChatWidget(
               // business has: the hidden field's 200 carries none.
               id: res.status === 201 ? submissionIdOf(body) : null,
               answers: s.answers,
+              ...(extras?.rooms ? { rooms: extras.rooms.asked() } : {}),
               ...aboutId,
               ...placed,
             });
@@ -5668,6 +5683,7 @@ export function createAiChatWidget(
       else node.prepend(line);
     }
     openSiteForms.set(def.id, node);
+    if (extras?.rooms) roomsForms.set(node, extras.rooms);
     // A form the page's own button opened is drawn under that button
     // (3.22.0): on a page with sections it used to open after all of them,
     // some 5300px below the button on a live hotel's page.
@@ -5703,6 +5719,8 @@ export function createAiChatWidget(
   }
   /** The forms drawn and not sent, by form id (a page's card fills them). */
   const openSiteForms = new Map<string, HTMLElement>();
+  /** Of the open booking requests, the ones for several rooms. */
+  const roomsForms = new WeakMap<HTMLElement, NonNullable<SiteFormExtras["rooms"]>>();
 
   /** Render an AI-described input form inline; submit → host action. */
   function renderForm(spec: FormSpec): void {
@@ -6394,12 +6412,13 @@ export function createAiChatWidget(
       scrollDown,
       threadId: () => threadId ?? null,
       syncBox: () => syncBusy(),
-      openForm: (formId, prefill, roomId, about, placement) =>
+      openForm: (formId, prefill, roomId, about, placement, several) =>
         openSiteForm(
           { id: formId, prefill: { ...prefill } },
           roomId !== undefined ? { ref: roomId } : undefined,
           about,
-          placement
+          placement,
+          several
         ),
     });
   }

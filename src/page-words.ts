@@ -172,6 +172,24 @@ export interface BookingWords {
   partyTotalsComing: string;
   /** No room type fits every room with a price: no total, each card's own. */
   partyNoTotal: string;
+  /** SEVERAL ROOMS IN ONE REQUEST: under a room type's total, the button
+   *  that asks for it for all `{n}` rooms. */
+  requestRooms: Plural;
+  /** The button that opens the same request with a room type to choose for
+   *  each room. */
+  chooseRooms: string;
+  /** On a card whose rooms are asked for together with the first card's. */
+  partyAskedTogether: string;
+  /** The room type's select, for a screen reader. */
+  roomType: string;
+  /** Beside a chosen room type with no price. */
+  roomNoPrice: string;
+  /** Where the total will be while a room has no type chosen. */
+  roomsChooseForTotal: string;
+  /** Every room has a type, and there is still no total to say. */
+  roomsNoTotal: string;
+  /** The dates and the guests are the check's: how to change them. */
+  roomsChange: string;
   cannotCheckTitle: string;
   cannotCheckBody: string;
   loading: string;

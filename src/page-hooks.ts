@@ -14,6 +14,7 @@
  * and its public options are exactly what they were, and every other window
  * finds no hooks and runs exactly as before.
  */
+import type { RoomsAsked, RoomsControl } from "./booking-rooms";
 import type { SiteFormDef, SiteFormExtras, SiteFormPrices } from "./site-form";
 import type { SitePageFormPlacement, SitePageFormRefusal } from "./page-events";
 
@@ -39,6 +40,8 @@ export type PageFormEvent =
       def: SiteFormDef;
       id: string | null;
       answers: Readonly<Record<string, unknown>>;
+      /** A request for several rooms: each of them and their total. */
+      rooms?: ReturnType<RoomsControl["asked"]>;
       offeringId?: string;
       placement: SitePageFormPlacement;
     }
@@ -125,7 +128,9 @@ export interface PageControls {
      *  page's visit, with or without a conversation; "failed" for a form
      *  with a file field there, whose uploads need a conversation. Unset:
      *  "assistant". */
-    placement?: SitePageFormPlacement
+    placement?: SitePageFormPlacement,
+    /** One booking request for several rooms, from the card's button. */
+    several?: RoomsAsked
   ): Promise<"opened" | "failed">;
 }
 
@@ -189,7 +194,7 @@ export interface PageHooks {
   /** What the page adds to one form (a booking request's own controls).
    *  `inConversation` false (3.20.0): sent from the page's visit, where no
    *  availability check can be made, so none is offered. */
-  formExtras?(def: SiteFormDef, inConversation: boolean): SiteFormExtras | null;
+  formExtras?(def: SiteFormDef, inConversation: boolean, several?: RoomsAsked): SiteFormExtras | null;
   /** The core's nodes, once. */
   mount(controls: PageControls): void;
   /** The log was emptied and the greeting drawn again. */

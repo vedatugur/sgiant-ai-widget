@@ -425,7 +425,7 @@ export function emailOrPhoneRefusal(form, answers) {
 export function alreadySent(seen, body) {
   const a = (body && body.answers) || {};
   const stay = a.stay || {};
-  const key = JSON.stringify([body.threadId ?? null, body.formId, stay.from ?? null, stay.to ?? null, a["room-type"] ?? null]);
+  const key = JSON.stringify([body.threadId ?? null, body.formId, stay.from ?? null, stay.to ?? null, a["room-type"] ?? null, ...(body.party ? [[...body.party.rooms]] : [])]);
   if (!seen.includes(key)) {
     seen.push(key);
     return null;
@@ -601,17 +601,7 @@ export function createPageMock(o) {
     // carrying the party; the totals are the server's (here, this stand-in's).
     if (PARTY_WORDS.test(q) && /\d/.test(q)) {
       const pending = KIND_WORDS.pending.test(q);
-      const ids = new Map();
-      for (const r of PARTY) {
-        const key = `${r.adults}|${r.childrenAges.join(",")}`;
-        if (!ids.has(key)) {
-          const id = crypto.randomUUID();
-          ids.set(key, id);
-          checks.set(id, { kind: pending && ids.size > 1 ? "pending" : "available", stay: { ...STAY, ...r }, threadId, lang, gets: 0, inParty: true });
-        }
-      }
-      const made = [...ids.values()];
-      checks.get(made[0]).party = PARTY.map((r) => ({ ...r, checkId: ids.get(`${r.adults}|${r.childrenAges.join(",")}`) }));
+      const made = partyChecks(PARTY, STAY, threadId, lang, (i) => (pending && i ? "pending" : "available"));
       frames.push({ type: "status", status: "checking_availability" }, { wait: 1500 });
       const lead = lang === "tr"
         ? "3 oda için baktım. Her odanın fiyatı kendi kartında; tüm odaların toplamı ilk kartta."
@@ -885,15 +875,35 @@ export function createPageMock(o) {
     };
   }
 
+  /** One check per different guests, the first carrying the party (3.29.0)
+   *  and the others saying which card that is; their ids in that order. */
+  function partyChecks(rooms, stay, threadId, lang, kindOf) {
+    const ids = new Map();
+    for (const r of rooms) {
+      const key = `${r.adults}|${r.childrenAges.join(",")}`;
+      if (ids.has(key)) continue;
+      const id = crypto.randomUUID();
+      checks.set(id, { kind: kindOf(ids.size), stay: { checkIn: stay.checkIn, checkOut: stay.checkOut, ...r }, threadId, lang, gets: 0, inParty: true });
+      ids.set(key, id);
+    }
+    const made = [...ids.values()];
+    checks.get(made[0]).party = rooms.map((r) => ({ ...r, checkId: ids.get(`${r.adults}|${r.childrenAges.join(",")}`) }));
+    for (const id of made.slice(1)) checks.get(id).partOf = made[0];
+    return made;
+  }
+
   /**
    * THE PARTY ON A SEVERAL-ROOM CHECK'S FIRST CARD (3.29.0), made as the
    * platform's `partyTotals` makes it: per room type free with a price on
    * every room's card, each room's total and their sum (in cents, so no
    * float is summed). `complete: false` while a room's price is coming.
-   * This stand-in is the server: the page itself never adds.
+   * This stand-in is the server. With it goes the one request for all the
+   * rooms (channel-calendar `several_rooms_in_one_request`): the types free
+   * for each, and the sea room for one of them at most.
    */
   function partyOf(id, lang) {
     const c = checks.get(id);
+    if (c?.partOf) return { partOf: c.partOf };
     if (!c?.party) return {};
     const cards = new Map([...new Set(c.party.map((r) => r.checkId))].map((k) => {
       const x = checks.get(k);
@@ -908,13 +918,37 @@ export function createPageMock(o) {
       const cents = per.reduce((n, p) => n + Math.round(Number(p.total) * 100), 0);
       totals.push({ roomTypeId: t.id, name: t.name, perRoom: per.map((p) => p.total), total: (cents / 100).toFixed(2), currency: per[0].currency });
     }
-    return { party: { rooms: c.party, roomsLeft: {}, totals, complete } };
+    const own = card(id, c.kind, c.stay, lang, c.gets, true).bookingRequest;
+    const asked = c.party.map((r) => ({
+      ...r,
+      options: cards
+        .get(r.checkId)
+        .rooms.filter((x) => x.verdict === "available")
+        .map((x) => ({
+          roomTypeId: x.id,
+          name: x.name,
+          price: x.price && { total: x.price.total, currency: x.price.currency },
+          ...(x.id === ROOMS[1].id ? { atMost: 1 } : {}),
+        })),
+    }));
+    const fits = asked.every((r) => r.options.length);
+    return {
+      party: { rooms: c.party, roomsLeft: { [ROOMS[1].id]: 1 }, totals: totals.filter((t) => t.roomTypeId !== ROOMS[1].id), complete },
+      ...(own && fits ? { bookingRequest: { ...own, rooms: asked } } : {}),
+    };
   }
 
   /** A booking request, judged as the api's gate would. */
   function judge(b, lang) {
     const said = (code) => json({ error: REFUSALS[code].en, code, message: REFUSALS[code][lang] ?? REFUSALS[code].en }, 409);
     const a = b.answers ?? {};
+    // SEVERAL ROOMS: the card of this conversation and its rooms, nothing
+    // the page says of the guests or the prices.
+    if (b.party) {
+      const c = checks.get(b.party.checkId);
+      if (!c?.party || c.threadId !== b.threadId || b.party.rooms?.length !== c.party.length) return said("AVAILABILITY_NOT_SHOWN");
+      return /^late@/i.test(String(a.email ?? "")) ? said("NO_LONGER_AVAILABLE") : null;
+    }
     const stay = a.stay ?? {};
     const shown = [...checks.entries()].filter(
       ([, c]) => c.threadId === b.threadId && c.kind !== "cannot" && c.stay.checkIn === stay.from && c.stay.checkOut === stay.to
@@ -990,6 +1024,11 @@ export function createPageMock(o) {
       if (!passes.has(b.visitorPass)) return json({ code: "VISITOR_PASS" }, 400);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.checkIn ?? "") || !(b.checkOut > b.checkIn))
         return json({ error: "not a stay", code: "STAY", reason: "dates" }, 400);
+      if (Array.isArray(b.rooms) && b.rooms.length > 1) {
+        const rooms = b.rooms.map((r) => ({ adults: r.adults, childrenAges: r.childrenAges ?? [] }));
+        const [first] = partyChecks(rooms, b, b.threadId, lastLang, () => "available");
+        return json(card(first, "available", checks.get(first).stay, lastLang, 9));
+      }
       const id = crypto.randomUUID();
       const stay = { checkIn: b.checkIn, checkOut: b.checkOut, adults: b.adults ?? 1, childrenAges: b.childrenAges ?? [] };
       checks.set(id, { kind: "check", stay, threadId: b.threadId, lang: lastLang, gets: 1 });

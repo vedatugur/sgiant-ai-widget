@@ -76,7 +76,17 @@ export interface AvailabilityCard {
   bookingRequest: {
     formId: string;
     prefill: Record<string, string | number | { from: string; to: string }>;
+    /**
+     * SEVERAL ROOMS IN ONE REQUEST (channel-calendar
+     * `several_rooms_in_one_request`): only on the first card of a check for
+     * several rooms, when they can all be had together. Each room's guests
+     * and the room types free for them, with their totals (./booking-rooms).
+     */
+    rooms?: RequestRoom[];
   } | null;
+  /** On the other cards of such a check: the first card's check id. This
+   *  card then shows its rooms and prices, and the request is there. */
+  partOf?: string;
   isDemo: boolean;
   /**
    * 3.27.1: the card's headline, a code the window words (channel-calendar
@@ -101,6 +111,23 @@ export interface AvailabilityCard {
    * card says no room count.
    */
   party?: CardParty;
+}
+
+/** One room of a request for several, and what it may be. */
+export interface RequestRoom {
+  adults: number;
+  childrenAges: number[];
+  /** The check whose card shows this room's prices. */
+  checkId: string;
+  /** Empty when the calendar could not answer: the hotel then says. */
+  options: Array<{
+    id: string;
+    name: string;
+    price: { total: string; currency: string } | null;
+    /** How many rooms of the request may be of this type, when fewer than
+     *  all: a limit of the choice, never said as a count of rooms left. */
+    atMost?: number;
+  }>;
 }
 
 /** The rooms of one several-room check and the server's totals. */
@@ -167,6 +194,50 @@ export function readParty(v: unknown): CardParty | undefined {
     });
   }
   return { rooms, totals, complete: v.complete !== false };
+}
+
+/**
+ * The rooms of a several-room request, read field by field: undefined
+ * unless it names 2 to 4 rooms with their guests and checks, so a card that
+ * does not fit offers the one-room request it always did.
+ */
+export function readRequestRooms(v: unknown): RequestRoom[] | undefined {
+  if (!Array.isArray(v) || v.length < 2 || v.length > PARTY_ROOMS_MAX) return undefined;
+  const out: RequestRoom[] = [];
+  for (const r of v) {
+    if (!isObj(r)) return undefined;
+    const adults = int(r.adults, 1, 99);
+    if (adults === null || typeof r.checkId !== "string" || !CHECK_ID.test(r.checkId)) return undefined;
+    const options: RequestRoom["options"] = [];
+    for (const x of Array.isArray(r.options) ? r.options.slice(0, 30) : []) {
+      if (!isObj(x) || typeof x.roomTypeId !== "string" || !x.roomTypeId) continue;
+      if (typeof x.name !== "string" || !x.name.trim()) continue;
+      const p = x.price;
+      const most = int(x.atMost, 0, PARTY_ROOMS_MAX);
+      options.push({
+        id: x.roomTypeId.slice(0, 80),
+        name: x.name.trim().slice(0, 120),
+        price:
+          isObj(p) &&
+          typeof p.total === "string" &&
+          MONEY.test(p.total) &&
+          typeof p.currency === "string" &&
+          /^[A-Z]{3}$/.test(p.currency)
+            ? { total: p.total, currency: p.currency }
+            : null,
+        ...(most !== null ? { atMost: most } : {}),
+      });
+    }
+    out.push({
+      adults,
+      childrenAges: Array.isArray(r.childrenAges)
+        ? r.childrenAges.filter((a): a is number => int(a, 0, 17) !== null).slice(0, 12)
+        : [],
+      checkId: r.checkId,
+      options,
+    });
+  }
+  return out;
 }
 
 /** The hotels' default zone (channel-calendar.yaml `types.dates`). */
@@ -292,7 +363,8 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
         else if (isObj(v) && isIsoDate(v.from) && isIsoDate(v.to))
           prefill[k] = { from: v.from, to: v.to };
       }
-    bookingRequest = { formId: br.formId, prefill };
+    const several = readRequestRooms(br.rooms);
+    bookingRequest = { formId: br.formId, prefill, ...(several ? { rooms: several } : {}) };
   }
   const retry = typeof body.retryAfterMs === "number" && Number.isFinite(body.retryAfterMs)
     ? Math.min(Math.max(body.retryAfterMs, 500), 60_000)
@@ -317,6 +389,9 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
     ...(notice ? { notice } : {}),
     ...(nearest ? { nearest } : {}),
     ...(party ? { party } : {}),
+    ...(typeof body.partOf === "string" && CHECK_ID.test(body.partOf) && body.partOf !== body.id
+      ? { partOf: body.partOf }
+      : {}),
   };
 }
 

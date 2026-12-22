@@ -13,6 +13,7 @@
  * The api checks every answer again; this file's own checks are there so a
  * visitor is told at once, in the window's words, which field to fix.
  */
+import type { RoomsAsked, RoomsControl } from "./booking-rooms";
 import { parseJsonDirective } from "./directive";
 import { el, maskForRecording } from "./dom";
 import { PREFIX } from "./prefix";
@@ -677,6 +678,12 @@ export interface SiteFormExtras {
   /** What of the answers a kept conversation may hold, to draw the thanks
    *  again after a reload (3.6.3): never the visitor's contact details. */
   keep?: (answers: Record<string, SiteFormValue>) => unknown;
+  /** Fields of its own for the submission, beside the answers (a booking
+   *  request for several rooms: its card and each room's type). */
+  body?: () => Record<string, unknown>;
+  /** A request for several rooms: which card's, the block's own refill, and
+   *  what is asked for now. */
+  rooms?: { checkId: string; set(next: RoomsAsked): void; asked(): ReturnType<RoomsControl["asked"]> };
   /** A refused booking request's one way forward ("check again"). */
   onRefused?: { label: string; run: (answers: Record<string, SiteFormValue>) => void };
 }

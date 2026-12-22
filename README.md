@@ -764,6 +764,11 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **One booking request for several rooms** (3.33.0, page mode): the
+  first card of a check for 2 to 4 rooms asks for all of them at once, the
+  form says each room with its guests, type and price and the total, and the
+  hotel gets one request. New words in the six languages (de, ru, zh, fr
+  machine-drafted, not reviewed). See "One booking request for several rooms".
 - **An item's icon, and a model the plan leaves out** (3.32.0).
   *Page mode*: an offering with `icon` (one of the platform's trust icons)
   shows it on its tile, card and detail; its lines draw once when it is
@@ -1461,7 +1466,28 @@ a total that is not a plain decimal per room is left out, and the rooms
 left the server keeps beside the totals are never read. With `complete:
 false` it says the total will appear once every room's price has come and
 reads the card again until it does (at most the price's 90 s). A card
-without `party` is drawn as before. Since 3.29.0 an age under 2 on any card
+without `party` is drawn as before.
+
+**One booking request for several rooms (after 3.31.0).** When the rooms can
+all be had together the server puts `bookingRequest.rooms` on that first card
+(channel-calendar `several_rooms_in_one_request`): each room's guests and the
+room types free for them with their totals; the check's other cards say
+`partOf`. The card then has one request for all of them, a button under each
+room type's total ("Request these 2 rooms") and one that opens the same form
+with a type to choose per room; no card offers one room alone. In the form
+one block (`src/booking-rooms.ts`) stands for the dates, the guests and the
+room field: the dates, each room with its guests, its type and its price, and
+the total (the server's when every room is of one type, else the shown prices
+in whole cents). A type with too few rooms free is not offered twice
+(`atMost`; no count is said). Sent beside the answers: `party: { checkId,
+rooms: [roomTypeId | null, …] }`, never a guest or a price: the server reads
+those from its own check. The thanks, a kept conversation and the
+`form_sent` event (everyone's number, the total as `value`, no `roomId`)
+say every room; "Check again" and "Try other dates" check the rooms together
+(`rooms` on `POST …/availability/check`). A server that sends no `rooms` gets
+the card and the one-room form it always had.
+
+Since 3.29.0 an age under 2 on any card
 reads as an infant ("1 infant (aged 0–1)"), never "age 0".
 
 **Send to reception (3.29.0).** A lodging page's reception request is an

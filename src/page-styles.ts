@@ -577,6 +577,24 @@ ${pg} .${P}-ages{display:grid;grid-template-columns:repeat(auto-fill,minmax(140p
 ${pg} .${P}-ages:empty{display:none}
 ${pg} .${P}-age{display:flex;flex-direction:column;gap:3px;min-width:0}
 ${pg} .${P}-age-l{font-size:12px;font-weight:500;color:var(--pg-muted)}
+/* Several rooms in one request (./booking-rooms): the button under a room
+   type's total, and the form's block of rooms. */
+${pg} .${P}-avail-ptotal .${P}-avail-btn{margin-top:8px;align-self:flex-start}
+${pg} .${P}-br-rooms{display:flex;flex-direction:column;gap:10px;min-width:0}
+${pg} .${P}-br-rooms-stay{margin:0;font-weight:600}
+${pg} .${P}-br-rooms-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+${pg} .${P}-br-room{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-raised);min-width:0}
+${pg} .${P}-br-room-head{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px}
+${pg} .${P}-br-room-name{font-weight:650}
+${pg} .${P}-br-room-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+${pg} .${P}-br-room-row .${P}-field{flex:1 1 180px;min-width:0;width:auto}
+${pg} .${P}-br-room-price{font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
+${pg} .${P}-br-room-price:empty{display:none}
+${pg} .${P}-br-rooms-sum{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding-block:10px;padding-inline:12px;border-radius:12px;border:1px solid var(--pg-border)}
+${pg} .${P}-br-sum-l{font-weight:600}
+${pg} .${P}-br-sum-a{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+${pg} .${P}-br-sum-c{flex:1 1 100%;font-size:13px;color:var(--pg-muted)}
+${pg} .${P}-br-rooms-note{margin:0;font-size:13px;color:var(--pg-muted)}
 ${pg} .${P}-br-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 ${chat} .${P}-site-form-field[hidden]{display:none}
 /* A form on a page reads at the page's size, not the small window's. */
@@ -795,6 +813,8 @@ ${pg} .${P}-place-article{color:var(--pg-ink)}
 }
 @media (max-width:639px){
   ${pg} .${P}-avail-room-bottom .${P}-avail-btn{flex:1 1 100%}
+  ${pg} .${P}-avail-ptotal .${P}-avail-btn{align-self:stretch}
+  ${pg} .${P}-br-room-row .${P}-field{flex-basis:100%}
 }
 @media (max-width:${O.phoneMax}px){
   ${pg} .${P}-offer-scrim{padding:0;align-items:stretch}
