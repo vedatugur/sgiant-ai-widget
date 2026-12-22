@@ -764,6 +764,12 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **An item's icon, and a model the plan leaves out** (3.32.0).
+  *Page mode*: an offering with `icon` (one of the platform's trust icons)
+  shows it on its tile, card and detail; its lines draw once when it is
+  first seen, still under reduced motion and on a calm page. None: as before.
+  *Model picker*: an option with `closed` is listed, says why it cannot be
+  chosen, and is never sent.
 - **One more typeface** (3.31.0, page mode): `plus-jakarta-sans`, Plus
   Jakarta Sans for both the headings and the body (the platform's
   `SITE_PAGE_TYPEFACES`, 2026-12-21, with its "atelier" opening). A
