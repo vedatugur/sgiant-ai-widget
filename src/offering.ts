@@ -17,6 +17,7 @@
  *
  * Pure: no DOM.
  */
+import { isOfferIcon, type OfferIcon } from "./offer-icons";
 import type { OfferingPhotoRef } from "./page-offers";
 import { readSitePrice, type SitePrice } from "./site-price";
 
@@ -46,6 +47,10 @@ export interface Offering {
    *  `offerings`): "on_request" or "out_of_stock". Absent for an item in
    *  stock or a room type, and never "in stock" on screen. */
   availability?: OfferingStock;
+  /** The mark the business picked for it (the platform's site-page.yaml
+   *  `offerings.icon`, 2026-12-23), drawn where it has no photo. Absent:
+   *  none, or one this version does not know. */
+  icon?: OfferIcon;
 }
 
 /** The stock states a visitor is told of (3.28.0). */
@@ -169,6 +174,7 @@ export function readOfferings(
       ...(o.availability === "on_request" || o.availability === "out_of_stock"
         ? { availability: o.availability }
         : {}),
+      ...(isOfferIcon(o.icon) ? { icon: o.icon } : {}),
     });
   }
   return out;

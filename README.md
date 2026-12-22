@@ -1029,8 +1029,30 @@ without, only when another room has one); pressing it opens the item's
 detail. The card is read with `&lang=` and the page's own check sends
 `language`, so the photos' alt texts are in the page's language.
 
+**An item's mark.** An item may carry `icon`, a name of `OFFER_ICONS`
+(the platform's one list of line drawings: `check`, `star`, `chart`,
+`chat`, `plug`, …; a name this version does not know is none). It is drawn
+only where the item has no photo: on its tile, on its card and at the head
+of its detail, a 22px line in the page's ink on a 40px round field of it.
+In a row with a photo it stands in the item's empty photo box; in a row
+with none, every tile starts with a head as tall as a mark, so the names
+stand on one line whether a tile has a mark or not. A row with no mark and
+no photo is the markup it always was. The mark is `aria-hidden`: it is
+never the only thing that says something.
+
+Its lines draw themselves once, as the tile is first seen (520ms, tiles
+seen together 50ms apart), and it answers a mouse once (280ms). A visitor
+who asked for less motion, a page whose answer says `opening.motion:
+"calm"`, a kept conversation and a preview have it simply there.
+
 A host that draws the opening view on its server draws the same strip;
-see "Upgrading to 3.8.0".
+see "Upgrading to 3.8.0". An item's mark is written there with
+`offeringIconHtml(icon, { index })` (leave `index` out for one that is
+simply there), in the places `offeringRowKind(items, offeringImage)` names
+(`./page-offers` has the markup), and `pageOffersCss` takes one more colour
+for it, `ink` (the page's link colour; the text's when it is not given). At
+the hand-over a mark the visitor has seen is not drawn again, and one still
+drawing goes on from the same moment.
 
 ### An answer helper under a question (3.12.0)
 

@@ -141,6 +141,9 @@ export interface SitePage {
    *  null when the answer has none, and the page's own "What we offer" is
    *  used. */
   offeringsTitle: string | null;
+  /** The business asked for a calm opening (site-page.yaml `opening.motion`:
+   *  "calm"; read since 2026-12-23): the items' marks are simply there. */
+  calm: boolean;
   /** The page's Rehber (3.28.0), linked from the bar as the server's page
    *  links it: null when the answer has none, it has no published article,
    *  or its title or address does not fit. */
@@ -424,6 +427,7 @@ export function readSitePage(body: unknown, apiBase: string): SitePage | null {
     offerings: off ? [] : readOfferings(body.offerings, new Set(forms.map((f) => f.id))),
     offeringImage: off ? null : apiImage(body.offeringImage, apiBase),
     offeringsTitle: off ? null : text(body.offeringsTitle, 60),
+    calm: (body.opening as { motion?: unknown } | null | undefined)?.motion === "calm",
     guide: off ? null : readGuide(body.guide),
     // Only an https address leads away; anything else is the page's home.
     logoTarget: off ? null : httpsOnly(body.logoTarget),

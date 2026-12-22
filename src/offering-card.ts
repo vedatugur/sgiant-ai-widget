@@ -21,11 +21,15 @@
  */
 import { PREFIX } from "./prefix";
 import {
+  offeringIconHtml,
   offeringPhotoSrc,
   offeringPhotoSrcset,
+  offeringRowKind,
   PAGE_OFFER_CARD_SIZES,
   PAGE_OFFER_DETAIL_SIZES,
+  PAGE_OFFER_ICON_DRAW,
   PAGE_OFFER_TILE_SIZES,
+  PAGE_OFFERS,
   PAGE_OFFERS_CLASS as C,
   type OfferingPhotoRef,
 } from "./page-offers";
@@ -84,6 +88,10 @@ export interface OfferContext {
   /** A card drawn after its reply (its items read by id): the page may
    *  keep the conversation's end in view. */
   placed?(): void;
+  /** Items' marks are simply there (2026-12-23): the page opens calmly
+   *  (`calm`, ./site-page), or this is the panel's preview, drawn again at
+   *  every edit. */
+  still?: boolean;
 }
 
 /** An item's stock badge (3.28.0), or null for an item in stock. */
@@ -148,30 +156,143 @@ export function photoImg(base: string, photo: OfferingPhotoRef, sizes: string, e
   return im;
 }
 
-/** Which photo box a set of items draws: each its photo, an empty box for
- *  the ones without when another has one, no box when none has. */
-function photoMode(items: readonly Offering[], base: string | null): boolean {
-  return Boolean(base) && items.some((i) => i.photos.length > 0);
+/** An item's mark (2026-12-23, ./page-offers "THE MARK"), or null. */
+function iconEl(item: Offering, ctx: OfferContext): HTMLElement | null {
+  if (!item.icon) return null;
+  const t = document.createElement("template");
+  t.innerHTML = offeringIconHtml(item.icon);
+  const el = t.content.firstElementChild as HTMLElement;
+  if (ctx.still) el.setAttribute("data-still", "");
+  return el;
+}
+
+/** A name with the item's mark before it: the head of a tile, a card and a
+ *  detail. The name alone, as it always was, for an item with no mark. */
+function headed(name: HTMLElement, icon: HTMLElement | null): HTMLElement {
+  if (!icon) return name;
+  const top = n("div", C.top);
+  top.append(icon, name);
+  return top;
+}
+
+const DRAW = "data-draw";
+
+/**
+ * MARKS THAT DRAW THEMSELVES ONCE, as each comes into view (2026-12-23): on
+ * the page's scroll and on the row's own. Several that arrive together start
+ * a step apart, in their order. A mark that has drawn is an ordinary drawing:
+ * the attribute goes with the animation, so a strip put back after a
+ * conversation does not play it a second time. Where less motion is asked
+ * for, or the browser cannot say what is in view, they are simply there.
+ */
+function drawOnSight(within: HTMLElement, ctx: OfferContext): void {
+  if (ctx.still || reduced() || typeof IntersectionObserver !== "function") return;
+  const icons = [...within.querySelectorAll<HTMLElement>(`.${C.icon}`)];
+  if (!icons.length) return;
+  const seen = new IntersectionObserver(
+    (entries) => {
+      let step = 0;
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const el = e.target as HTMLElement;
+        seen.unobserve(el);
+        // Already drawn by the server's page (`continueIcons`).
+        if (el.getAttribute(DRAW) !== "wait") continue;
+        el.style.setProperty("--i", String(Math.min(step++, PAGE_OFFERS.iconSteps)));
+        el.setAttribute(DRAW, "in");
+      }
+    },
+    { threshold: 0.6 }
+  );
+  const done = (e: AnimationEvent): void => {
+    if (e.animationName === PAGE_OFFER_ICON_DRAW) (e.currentTarget as HTMLElement).removeAttribute(DRAW);
+  };
+  for (const el of icons) {
+    el.setAttribute(DRAW, "wait");
+    el.addEventListener("animationend", done);
+    el.addEventListener("animationcancel", done);
+    seen.observe(el);
+  }
+}
+
+/**
+ * WHAT THE SERVER'S STRIP HAS ALREADY SHOWN OF EACH MARK, read before the
+ * swap: by tile, undefined for one not seen (or with no mark), null for one
+ * drawn, a number for one drawing now (its clock, in ms).
+ */
+export function readServerIcons(strip: HTMLElement | null): Array<number | null | undefined> {
+  if (!strip) return [];
+  const list = strip.querySelector(`.${C.list}`)?.getBoundingClientRect();
+  return [...strip.querySelectorAll(`.${C.item}`)].map((li) => {
+    const icon = li.querySelector<HTMLElement>(`.${C.icon}`);
+    if (!icon || !list) return undefined;
+    const r = icon.getBoundingClientRect();
+    const inView =
+      r.width > 0 &&
+      r.bottom > 0 &&
+      r.top < window.innerHeight &&
+      r.right > Math.max(0, list.left) &&
+      r.left < Math.min(window.innerWidth, list.right);
+    if (!inView) return undefined;
+    const at = drawing(icon)?.currentTime;
+    return typeof at === "number" ? at : null;
+  });
+}
+
+const drawing = (icon: HTMLElement): Animation | undefined =>
+  icon
+    .getAnimations?.({ subtree: true })
+    .find((a) => a.playState === "running" && (a as CSSAnimation).animationName === PAGE_OFFER_ICON_DRAW);
+
+/**
+ * NOTHING ARRIVES TWICE AT THE HAND-OVER: a mark the visitor saw on the
+ * server's page is there in the window's too, one still drawing goes on from
+ * the same moment, and one not seen yet draws when it comes into view.
+ */
+export function continueIcons(strip: HTMLElement | null, shown: ReadonlyArray<number | null | undefined>): void {
+  if (!strip || !shown.length) return;
+  strip.querySelectorAll(`.${C.item}`).forEach((li, i) => {
+    const icon = li.querySelector<HTMLElement>(`.${C.icon}`);
+    const at = shown[i];
+    if (!icon?.hasAttribute(DRAW) || at === undefined) return;
+    if (at === null) return icon.removeAttribute(DRAW);
+    icon.style.setProperty("--i", String(Math.min(i, PAGE_OFFERS.iconSteps)));
+    icon.setAttribute(DRAW, "in");
+    const a = drawing(icon);
+    if (a) a.currentTime = at;
+  });
 }
 
 /**
  * One tile: ONE button with the item's first photo, its name, its summary
  * (two lines at most) and its price. The same markup the server writes.
  */
-function tile(item: Offering, ctx: OfferContext, photos: boolean, open: (item: Offering, opener: HTMLElement) => void, index: number): HTMLLIElement {
+function tile(item: Offering, ctx: OfferContext, kind: ReturnType<typeof offeringRowKind>, open: (item: Offering, opener: HTMLElement) => void, index: number): HTMLLIElement {
   const li = n("li", C.item);
   const b = n("button", C.tile);
   b.type = "button";
   b.setAttribute("data-offering", item.id);
   b.style.setProperty("--i", String(index));
-  if (photos) {
+  const icon = iconEl(item, ctx);
+  if (kind === "photo") {
     const box = n("span", C.photo);
     const first = item.photos[0];
     if (first && ctx.offeringImage) box.append(photoImg(ctx.offeringImage, first, PAGE_OFFER_TILE_SIZES));
-    else box.classList.add(C.noPhoto);
+    else {
+      box.classList.add(C.noPhoto);
+      if (icon) box.append(icon);
+    }
     b.append(box);
   }
-  b.append(n("span", C.name, item.name));
+  const name = n("span", C.name, item.name);
+  if (kind === "icon") {
+    // A head on every tile, with a mark or without, so the names of the row
+    // stand on one line.
+    const top = n("span", C.top);
+    if (icon) top.append(icon);
+    top.append(name);
+    b.append(top);
+  } else b.append(name);
   const stock = stockEl(item, ctx.words);
   if (stock) b.append(stock);
   if (item.summary) b.append(n("span", C.summary, item.summary));
@@ -190,7 +311,14 @@ function tile(item: Offering, ctx: OfferContext, photos: boolean, open: (item: O
 export function buildRow(
   items: readonly Offering[],
   ctx: OfferContext,
-  o: { heading: boolean; placement: "opening" | "reply"; animate: boolean }
+  o: {
+    heading: boolean;
+    placement: "opening" | "reply";
+    animate: boolean;
+    /** Its marks draw themselves as they come into view (2026-12-23);
+     *  absent: with `animate`. A kept conversation's are simply there. */
+    draw?: boolean;
+  }
 ): HTMLElement {
   const w = ctx.words;
   const strip = n(o.heading ? "section" : "div", C.strip);
@@ -215,7 +343,7 @@ export function buildRow(
     head.append(count);
   }
   if (head.childElementCount) strip.append(head);
-  const photos = photoMode(items, ctx.offeringImage);
+  const kind = offeringRowKind(items, ctx.offeringImage);
   const open = (item: Offering, opener: HTMLElement) => {
     if (!offerAddsNothing(item, ctx)) return openOfferDetail(item, opener, ctx, o.placement);
     if (item.action?.kind === "request" && opener instanceof HTMLButtonElement) {
@@ -232,7 +360,7 @@ export function buildRow(
     if (ctx.ask) return ctx.ask(item);
     openOfferDetail(item, opener, ctx, o.placement);
   };
-  items.forEach((item, i) => list.append(tile(item, ctx, photos, open, i)));
+  items.forEach((item, i) => list.append(tile(item, ctx, kind, open, i)));
   const rail = n("div", C.rail);
   rail.append(list);
   // For a mouse only (CSS: pointer fine): a touch screen swipes, a keyboard
@@ -301,6 +429,7 @@ export function buildRow(
   requestAnimationFrame(sync);
   if (typeof ResizeObserver === "function") new ResizeObserver(() => sync()).observe(list);
   strip.append(rail);
+  if (o.draw ?? o.animate) drawOnSight(strip, ctx);
   return strip;
 }
 
@@ -329,7 +458,7 @@ export function buildCard(item: Offering, ctx: OfferContext, animate: boolean): 
   const body = n("div", "offer-card-body");
   const h = n("h3", "offer-card-name", item.name);
   h.id = nameId;
-  body.append(h);
+  body.append(headed(h, first && ctx.offeringImage ? null : iconEl(item, ctx)));
   const stock = stockEl(item, w);
   if (stock) body.append(stock);
   if (item.summary) body.append(n("p", "offer-card-summary", item.summary));
@@ -357,6 +486,7 @@ export function buildCard(item: Offering, ctx: OfferContext, animate: boolean): 
   }
   if (row.childElementCount) body.append(row, msg);
   card.append(body);
+  if (animate) drawOnSight(card, ctx);
   return card;
 }
 
@@ -459,7 +589,8 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
   const h = n("h2", "offer-detail-name", item.name);
   h.id = nameId;
   h.tabIndex = -1;
-  body.append(h);
+  // Its mark is simply there: the visitor has just pressed it on the tile.
+  body.append(headed(h, photos.length ? null : iconEl(item, ctx)));
   const stock = stockEl(item, w);
   if (stock) body.append(stock);
   if (item.summary) body.append(n("p", "offer-detail-summary", item.summary));

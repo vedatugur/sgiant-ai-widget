@@ -43,10 +43,14 @@ export {
   PAGE_OFFER_DETAIL_SIZES,
   offeringPhotoSrc,
   offeringPhotoSrcset,
+  offeringIconHtml,
+  offeringRowKind,
   offeringTileImg,
   pageOffersCss,
   pageCurrencyCss,
 } from "./page-offers";
+// An item's mark (2026-12-23): the drawings, for a host's server.
+export { OFFER_ICONS, isOfferIcon } from "./offer-icons";
 // Live prices (3.27.0, sgiant-platform#741): the platform's own rule and
 // words, copied, for a host that draws a price on its server; and the page's
 // one currency switch.

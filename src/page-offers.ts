@@ -53,8 +53,28 @@
  * page app's page-words say the same). Never written for an item in stock.
  * A word in a pill, not a colour: the text on the raised surface.
  *
+ * THE MARK (2026-12-23): an item may carry `icon`, a name of ./offer-icons.
+ * An item with a photo shows its photo and no mark. Three rows, by what is in
+ * them (`offeringRowKind`):
+ *
+ *  - "photo", when one item has a photo: an item without one shows its mark in
+ *    its own empty photo box, so every name starts on one line:
+ *      <span class="sgiant-aiw-offer-photo sgiant-aiw-offer-nophoto">MARK</span>
+ *  - "icon", when none has a photo and one has a mark: every tile starts with
+ *    a head as tall as a mark, its name centred in it, so the names share one
+ *    line whether the tile has a mark or not:
+ *      <span class="sgiant-aiw-offer-top">MARK<span class="sgiant-aiw-offer-name">…</span></span>
+ *  - "plain", when neither: the markup above, byte for byte.
+ *
+ * MARK is `offeringIconHtml(icon, { index })`:
+ *   <span class="sgiant-aiw-offer-icon" data-draw="in" style="--i:0" aria-hidden="true"><svg …></span>
+ * `data-draw="in"` draws its lines once as the page paints; without it the
+ * mark is simply there (a page that asked for a calm opening, a device that
+ * asks for less motion). It is decoration: the name says everything.
+ *
  * Pure strings: no DOM, so the page app can call it on its server.
  */
+import { offerIconSvg, type OfferIcon } from "./offer-icons";
 
 /** The numbers of the strip and its tiles. */
 export const PAGE_OFFERS = {
@@ -81,6 +101,14 @@ export const PAGE_OFFERS = {
   gutter: 16,
   /** One item's card under a reply: its widest. */
   card: 480,
+  /** A mark's round field, and the drawing in it (2026-12-23). */
+  icon: 40,
+  iconGlyph: 22,
+  /** Its drawing: how long, and how much later each next tile starts. */
+  iconDrawMs: 520,
+  iconStepMs: 50,
+  /** No tile waits longer than this many steps. */
+  iconSteps: 5,
   /** The detail's column above a phone's width. */
   sheet: 560,
   phoneMax: 639,
@@ -110,7 +138,23 @@ export const PAGE_OFFERS_CLASS = {
   currency: "sgiant-aiw-offers-cur",
   currencyOption: "sgiant-aiw-offers-cur-opt",
   nav: "sgiant-aiw-offers-nav",
+  /** 2026-12-23: an item's mark, and the head a tile, a card or a detail
+   *  sets it in beside the name. */
+  icon: "sgiant-aiw-offer-icon",
+  top: "sgiant-aiw-offer-top",
 } as const;
+
+/** The drawing's keyframes, named once for the server's page and the window. */
+export const PAGE_OFFER_ICON_DRAW = "sgiant-aiw-offer-draw";
+
+/** What a row of items is made of: see "THE MARK" above. */
+export function offeringRowKind(
+  items: ReadonlyArray<{ photos: readonly unknown[]; icon?: unknown }>,
+  offeringImage: string | null
+): "photo" | "icon" | "plain" {
+  if (offeringImage && items.some((i) => i.photos.length > 0)) return "photo";
+  return items.some((i) => i.icon) ? "icon" : "plain";
+}
 
 const shareWidth = (PAGE_OFFERS.tileMax * 100) / PAGE_OFFERS.tileShare;
 
@@ -177,6 +221,16 @@ export function offeringTileImg(offeringImage: string, photo: OfferingPhotoRef):
   );
 }
 
+/**
+ * An item's mark, as the server writes it and the window draws it. `index`:
+ * its tile's place, for the drawing's stagger; absent, it is simply there.
+ */
+export function offeringIconHtml(icon: OfferIcon, o: { index?: number } = {}): string {
+  const draw =
+    o.index === undefined ? "" : ` data-draw="in" style="--i:${Math.min(Math.max(0, o.index), PAGE_OFFERS.iconSteps)}"`;
+  return `<span class="${PAGE_OFFERS_CLASS.icon}"${draw} aria-hidden="true">${offerIconSvg(icon)}</span>`;
+}
+
 /** The colours the strip is drawn in: CSS values, the host's own tokens. */
 export interface PageOffersTokens {
   /** The page's background. */
@@ -186,6 +240,9 @@ export interface PageOffersTokens {
   border: string;
   text: string;
   muted: string;
+  /** The accent as the page writes links in, for an item's mark
+   *  (2026-12-23). Absent: the text's colour. */
+  ink?: string;
 }
 
 /**
@@ -232,7 +289,42 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     `${s} .${C.stock}{display:inline-block;align-self:flex-start;max-width:100%;box-sizing:border-box;margin:2px 0 0;padding:1px 8px;border:1px solid ${t.border};border-radius:999px;` +
     `background:${t.raised};color:${t.text};font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
     `${s} .${C.priceSr}{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}` +
-    pageCurrencyCss(s, t)
+    pageCurrencyCss(s, t) +
+    pageOfferIconCss(s, t)
+  );
+}
+
+/**
+ * AN ITEM'S MARK (2026-12-23): a line drawing in a round field of the page's
+ * accent, as the ways to reach the business wear theirs (./page-styles
+ * `page-link`), a size larger. The line is the ink itself on 13% of it: at
+ * least 3:1 in both themes, held by a test for every colour a business picks.
+ *
+ * THE DRAWING: the lines draw themselves once. Every mark is one path of
+ * length 1, so one dash of 1 pushed back by 1 draws it from its start; only
+ * the stroke moves, never a box. The dash is in the keyframes alone: once it
+ * has played, the line is an ordinary line. `data-draw="wait"` is the
+ * window's, for a tile not in view yet; it is only ever set by the script
+ * that will draw it. All of it only for a visitor who has not asked for less
+ * motion, and on a screen (a print has no arrival).
+ */
+export function pageOfferIconCss(scope: string, t: PageOffersTokens): string {
+  const s = scope;
+  const C = PAGE_OFFERS_CLASS;
+  const O = PAGE_OFFERS;
+  const ink = t.ink ?? t.text;
+  return (
+    `${s} .${C.top}{display:flex;align-items:center;gap:10px;min-width:0;min-height:${O.icon}px;margin:0 0 4px;padding:0}` +
+    `${s} .${C.top}>.${C.name}{flex:1 1 auto;min-width:0}` +
+    `${s} .${C.icon}{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;box-sizing:border-box;width:${O.icon}px;height:${O.icon}px;margin:0;padding:0;border-radius:50%;` +
+    `background:${t.raised};background:color-mix(in srgb,${ink} 13%,transparent);color:${ink}}` +
+    `${s} .${C.icon} svg{display:block;flex:0 0 auto;width:${O.iconGlyph}px;height:${O.iconGlyph}px;margin:0;padding:0;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:none}` +
+    `${s} .${C.noPhoto}:has(.${C.icon}){display:flex;align-items:center;justify-content:center}` +
+    `@media screen and (prefers-reduced-motion:no-preference){` +
+    `${s} .${C.icon}[data-draw="wait"] path{opacity:0}` +
+    `${s} .${C.icon}[data-draw="in"] path{animation:${PAGE_OFFER_ICON_DRAW} ${O.iconDrawMs}ms cubic-bezier(0.23,1,0.32,1) backwards;animation-delay:calc(var(--i,0)*${O.iconStepMs}ms)}` +
+    `}` +
+    `@keyframes ${PAGE_OFFER_ICON_DRAW}{from{opacity:0;stroke-dasharray:1 1;stroke-dashoffset:1}20%{opacity:1}to{opacity:1;stroke-dasharray:1 1;stroke-dashoffset:0}}`
   );
 }
 

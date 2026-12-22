@@ -129,6 +129,10 @@ test("what a business offers (3.8.0) keeps the page's floor: targets, hover, mot
   // UI motion under 300ms: a fixed duration, or the base token cut to 0.8.
   for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/offer/.test(selector!)) continue;
+    // One is longer on purpose (2026-12-23): an item's mark drawing its own
+    // lines, once, as it is first seen. Nothing waits for it and nothing
+    // else moves (tests/an-item-wears-a-mark.test.ts holds it to 400-600ms).
+    if (/offer-icon\[data-draw="in"\]/.test(selector!)) continue;
     for (const m of body!.matchAll(/(\d+)ms/g)) if (Number(m[1]) >= 300) assert.fail(`${selector}: ${m[0]}`);
     assert.ok(!/var\(--duration-(base|slow)\)(?! \* \.8)/.test(body!), `${selector}: a full base duration`);
   }

@@ -197,7 +197,11 @@ test("the strip's CSS is one: the window's sheet is written with the host's call
   assert.match(css, /aspect-ratio:4\/3/);
   // 3.26.0: up to three lines of a summary.
   assert.match(css, /-webkit-line-clamp:3/);
-  assert.ok(!/transition|animation/.test(css), "the shared box carries no motion: nothing moves at the hand-over");
+  // 2026-12-23: but for an item's mark, whose lines alone are drawn, in one
+  // rule at the end; no box of the strip has any.
+  const mark = css.indexOf("@media screen and (prefers-reduced-motion:no-preference)");
+  assert.ok(!/transition|animation/.test(css.slice(0, mark)), "the shared box carries no motion: nothing moves at the hand-over");
+  assert.deepEqual(css.slice(mark).match(/[^{}]+\{animation:/g), ['.host .sgiant-aiw-offer-icon[data-draw="in"] path{animation:']);
   assert.deepEqual([PAGE_OFFERS.tileMax, PAGE_OFFERS.tileShare, PAGE_OFFERS.gap], [260, 78, 12]);
   const sheet = readFileSync(join(import.meta.dirname, "..", "src", "page-styles.ts"), "utf8");
   // 3.16.0: the tokens are one constant, PAGE_TOKENS, that a host's taken

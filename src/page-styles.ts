@@ -35,6 +35,7 @@ export const PAGE_TOKENS: Readonly<PageOffersTokens> = {
   border: "var(--pg-border)",
   text: "var(--pg-text)",
   muted: "var(--pg-muted)",
+  ink: "var(--pg-ink)",
 };
 /** The accent as the page writes links in (contrast-guarded on --pg-bg). */
 export const PAGE_ACCENT_INK = "var(--pg-ink)";
@@ -696,6 +697,14 @@ ${pg} .${OC.photo} img{transition:transform calc(var(--duration-base) * .8) var(
   ${pg} .${OC.tile}:hover{border-color:var(--pg-ink)}
   ${pg} .${OC.tile}:hover .${OC.photo} img{transform:scale(1.03)}
 }
+/* An item's mark answers a mouse once, and is still again (2026-12-23). */
+@keyframes ${P}-offer-nudge{40%{transform:scale(1.14) rotate(-5deg)}}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  ${pg} .${OC.tile}:hover .${OC.icon}:not([data-still]) svg{animation:${P}-offer-nudge 280ms var(--ease-out)}
+}
+/* Beside a card's or a detail's name, larger type, the same mark. */
+${pg} .${P}-offer-card-body>.${OC.top},${pg} .${P}-offer-detail>.${OC.top}{gap:12px;margin:0}
+${pg} .${OC.top}>:is(h2,h3){flex:1 1 auto;min-width:0}
 /* A card or a row arriving under a reply: from a little smaller, its tiles
    one after another. Never the opening strip, which the server drew. */
 @keyframes ${P}-offer-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}

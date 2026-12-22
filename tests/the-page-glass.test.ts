@@ -157,9 +157,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // entrance (-chips-in and its reduced variant: it no longer arrives, it is
   // there); and rules were ADDED for the business's mark as a link to the
   // page's home (-page-brand-home, a 44px target with a focus ring).
+  // Moved for an item's mark (from 68d558d2…, the owner, 2026-12-23): rules
+  // were ADDED for the mark's round field, the head it shares with a name,
+  // its one drawing and its answer to a mouse (-offer-icon, -offer-top,
+  // -offer-draw, -offer-nudge); none matches a page whose items have none.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "68d558d2540b63f741eae8ecdab941eb29694e27e6e2d31d36a71e399726e8d9"
+    "02c5170b047d93cde62ca544c8531dcd0e109c74247592ee1b29f0c79e33a419"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

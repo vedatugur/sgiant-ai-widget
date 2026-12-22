@@ -43,7 +43,14 @@ import { askIntoHost, availabilityPart, checkIntoHost, type CardContext } from "
 import { OFFERING_LIMITS, OFFERING_TAG, readOfferings, type Offering } from "./offering";
 import { createItemReader, type ItemReader } from "./page-items";
 import { PLACES_TAG, placesPart } from "./place-card";
-import { buildRow, offeringPart, openOfferDetail, type OfferContext } from "./offering-card";
+import {
+  buildRow,
+  continueIcons,
+  offeringPart,
+  openOfferDetail,
+  readServerIcons,
+  type OfferContext,
+} from "./offering-card";
 import { PAGE_OFFERS_CLASS } from "./page-offers";
 import { createPriceBook, type PriceBook } from "./page-price";
 import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
@@ -1437,6 +1444,7 @@ function build(
           }
         : {}),
       offeringImage: page.offeringImage,
+      still: page.calm || Boolean(o.preview),
       words: ow,
       root: () => (root.isConnected ? root : null),
       emit,
@@ -1455,9 +1463,11 @@ function build(
     // The opening view's strip: every item, after the questions and before
     // the requests and the contact links. The server's page draws the same
     // box (./page-offers), so it neither moves nor changes at the hand-over:
-    // drawn without motion.
+    // drawn without motion, but for the items' marks (2026-12-23), each
+    // drawing itself once when it is first seen, here or on the server's
+    // page (`readOffers` below).
     const strip = page.offerings.length
-      ? buildRow(page.offerings, offerCtx, { heading: true, placement: "opening", animate: false })
+      ? buildRow(page.offerings, offerCtx, { heading: true, placement: "opening", animate: false, draw: true })
       : null;
     let stripSeen = false;
     /** The strip was seen (3.8.0): once a page load, the first time the
@@ -2506,9 +2516,12 @@ function build(
       null;
     const from = theirs?.matches?.(L) ? theirs : (theirs?.querySelector<HTMLElement>(L) ?? null);
     const left = from?.scrollLeft ?? 0;
+    // Nor is a mark drawn twice (2026-12-23).
+    const icons = readServerIcons(theirs?.matches?.(L) ? theirs.parentElement : theirs);
     return () => {
       const mine = root.querySelector<HTMLElement>(`[data-sgiant-aiw-offers] ${L}`);
       if (mine && left) mine.scrollLeft = left;
+      continueIcons(mine, icons);
     };
   };
   // Now, too: the page's box took the focus as it was built (a mouse), so
@@ -2589,6 +2602,10 @@ function build(
     if (ceilingTimer) clearTimeout(ceilingTimer);
     frame(() => {
       if (gone) return;
+      // Read first of all: once the host's opening and sections are taken out
+      // of its page, its strip stands higher than the visitor saw it, and a
+      // mark below the fold would pass for one already seen.
+      const giveOffers = readOffers();
       if (taken && coverFig) {
         const parent = taken.node.parentNode;
         if (parent) home = { parent, next: taken.node.nextSibling };
@@ -2596,7 +2613,6 @@ function build(
       }
       if (slots.length && !slotsIn) takeSlots();
       const give = readBox();
-      const giveOffers = readOffers();
       try {
         o.onReady?.();
       } catch {
