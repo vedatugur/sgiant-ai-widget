@@ -620,7 +620,8 @@ const page = createSitePage({
   `-page-glass`, in its own stylesheet; a browser without `backdrop-filter`
   gets a solid bar; less motion gets fades. Every word on glass clears
   4.5:1 for any accent (the ink is chosen against the tinted surfaces).
-- The handle: `state`, `ready` (3.6.1, a promise), `newConversation()`
+- The handle: `state`, `ready` (3.6.1, a promise), `startOver(from)` and
+  `toggleScheme()` (2026-12-23, the bar's own two buttons), `newConversation()`
   (clears without asking), `setScheme("light" | "dark" | "auto")`,
   `destroy()`.
 - `onState` is told what the visitor sees: `ready`, `preparing` (a question
@@ -1295,6 +1296,18 @@ adopt: { cover, slots: [...document.querySelectorAll(".ssr-page [data-sgiant-aiw
   `section`.
 - Without `slots`, nothing is taken: a marked element is never found by
   itself.
+
+**The host's menu in the bar** (2026-12-23, `adopt.menu`): one element of
+the host's own, its links and the key that opens its menu, is MOVED at the
+hand-over to the end of the bar's controls, as it is, and put back on
+`destroy()`. The bar then draws no link of its own to the page's Rehber (the
+menu leads there). The language, light/dark and "New conversation" stay in
+the bar; a host whose menu holds them hides the bar's with its own CSS where
+its menu is shown, and asks the handle for the same things:
+`startOver(from)` (asks first, and gives the focus back to `from`) and
+`toggleScheme()` (kept for the site). A menu key inside a taken opening is
+marked `data-sgiant-aiw-control="menu"`, as is the bar's: it is live while
+the opening's own controls are, and inert once the bar is back.
 
 **The host's own opening** (3.18.0, `adopt.slots`, place `"opening"`): a
 page app that draws the first screen its own way (a full-screen cover, a

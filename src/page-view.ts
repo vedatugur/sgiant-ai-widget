@@ -175,6 +175,22 @@ export interface SitePageOptions {
      * the page's own request button does (`chipKind` "request").
      */
     slots?: HTMLElement[];
+    /**
+     * THE HOST'S MENU IN THE BAR (2026-12-23): one element of the host's own
+     * (its links and the key that opens its menu, say), MOVED at the
+     * hand-over to the end of the bar's controls, after "New conversation",
+     * as it is; put back where it was on `destroy()`. The menu then leads to
+     * the page's Rehber, so the bar draws no link of its own to it. The
+     * language, light/dark and "New conversation" stay in the bar: a host
+     * whose menu holds them hides the bar's with its stylesheet where its
+     * menu is shown, and asks for the same things with `startOver` and
+     * `toggleScheme`. A key of the menu in a taken opening is marked
+     * `data-sgiant-aiw-control="menu"`: it is live or inert with the
+     * opening's other controls, and the bar's own key, marked the same,
+     * takes its focus. Ignored on a switched-off page. Without it the bar is
+     * as it was.
+     */
+    menu?: HTMLElement | null;
   };
   /**
    * Called once, when the opening view is drawn with its cover decoded and
@@ -261,8 +277,15 @@ export interface SitePageHandle {
   readonly ready: Promise<void>;
   /** The conversation cleared and the opening view back, without asking. */
   newConversation(): void;
+  /** "New conversation" as the bar's button does it (2026-12-23): asked
+   *  first when there is something to lose. `from` has the focus back when
+   *  the visitor keeps the conversation; without it, the bar's button. */
+  startOver(from?: HTMLElement | null): void;
   /** Light, dark, or the device's own. Not kept: the visitor's switch is. */
   setScheme(scheme: "light" | "dark" | "auto"): void;
+  /** The visitor's light/dark switch as the bar's button does it, kept for
+   *  the site (2026-12-23). Nothing on a page whose business fixed it. */
+  toggleScheme(): void;
   destroy(): void;
 }
 
@@ -845,7 +868,10 @@ function build(
   // takes that bar's place, so it carries the same link. A plain link, in
   // the keyboard's order between the business and the page's controls. A
   // page without a Rehber has none, and its bar is as it was.
-  if (page.guide) {
+  // THE HOST'S MENU (2026-12-23, `adopt.menu`): it leads to the Rehber too.
+  const menuEl = !o.preview && page.state !== "off" ? (o.adopt?.menu ?? null) : null;
+  let menuHome: Comment | null = null;
+  if (page.guide && !menuEl) {
     // The same tab, as the server's link: it is the business's own page.
     const g = node("a", "page-top-guide", page.guide.title);
     g.href = page.guide.address;
@@ -959,6 +985,8 @@ function build(
     top.classList.add(`${PREFIX}-page-top-has-req`);
   }
 
+  /** Set with the conversation; nothing to start over on a closed page. */
+  let startOver: (from: HTMLElement) => void = () => {};
   const newBtn = node("button", "page-btn page-new");
   newBtn.type = "button";
   newBtn.innerHTML = ICON.plus;
@@ -1087,7 +1115,7 @@ function build(
   if (openingSlot && !o.preview) {
     const slot = openingSlot;
     const CONTROL = "data-sgiant-aiw-control";
-    const controlsOf = (kind: "lang" | "scheme"): HTMLElement[] => [
+    const controlsOf = (kind: "lang" | "scheme" | "menu"): HTMLElement[] => [
       ...slot.querySelectorAll<HTMLElement>(`[${CONTROL}="${kind}"]`),
     ];
     const disclosures = (): HTMLDetailsElement[] =>
@@ -1150,7 +1178,7 @@ function build(
     let live = true;
     liveHostControls = (now: boolean): void => {
       live = now;
-      const all = [...controlsOf("lang"), ...controlsOf("scheme")];
+      const all = [...controlsOf("lang"), ...controlsOf("scheme"), ...controlsOf("menu")];
       // The focus is carried to the bar's own control of the same kind, so
       // a keyboard never lands on the page's start when the host's go inert.
       const held = all.find((c) => c.contains(doc.activeElement));
@@ -1169,7 +1197,13 @@ function build(
         }
       }
       if (!now && held) {
-        const to = held.getAttribute(CONTROL) === "scheme" ? schemeBtn : langBtn;
+        const kind = held.getAttribute(CONTROL);
+        const to =
+          kind === "menu"
+            ? menuEl?.querySelector<HTMLElement>(`[${CONTROL}="menu"]`)
+            : kind === "scheme"
+              ? schemeBtn
+              : langBtn;
         to?.focus({ preventScroll: true });
       }
     };
@@ -2322,16 +2356,17 @@ function build(
       for (const m of main.querySelectorAll(`.${PREFIX}-msg`)) m.classList.add(`${PREFIX}-msg-still`);
 
     // "New conversation", asked first when there is something to lose.
-    newBtn.addEventListener("click", () => {
+    startOver = (from) => {
       if (!controls) return;
       if (!controls.hasUserMessage()) {
         controls.newChat();
         return;
       }
-      confirmNew();
-    });
+      confirmNew(from);
+    };
+    newBtn.addEventListener("click", () => startOver(newBtn));
     actions.append(newBtn);
-    const confirmNew = (): void => {
+    const confirmNew = (from: HTMLElement): void => {
       const scrim = node("div", "page-scrim");
       const box = node("div", "page-dialog");
       box.setAttribute("role", "alertdialog");
@@ -2357,7 +2392,7 @@ function build(
           controls?.newChat();
           if (fine()) controls?.input.focus();
           else skip.focus();
-        } else newBtn.focus();
+        } else from.focus();
       };
       no.addEventListener("click", () => close(false));
       yes.addEventListener("click", () => close(true));
@@ -2628,6 +2663,15 @@ function build(
         coverFig.append(taken.node);
       }
       if (slots.length && !slotsIn) takeSlots();
+      if (menuEl) {
+        const focused = menuEl.contains(doc.activeElement) ? (doc.activeElement as HTMLElement) : null;
+        if (menuEl.parentNode) {
+          menuHome = doc.createComment(" sgiant-aiw-menu ");
+          menuEl.before(menuHome);
+        }
+        actions.append(menuEl);
+        focused?.focus({ preventScroll: true });
+      }
       const give = readBox();
       try {
         o.onReady?.();
@@ -2657,6 +2701,12 @@ function build(
       newConversation() {
         controls?.newChat();
       },
+      startOver(from) {
+        startOver(from ?? newBtn);
+      },
+      toggleScheme() {
+        if (schemeBtn) flipScheme();
+      },
       setScheme(s) {
         scheme = s === "light" || s === "dark" ? s : "auto";
         chosen = null;
@@ -2673,6 +2723,11 @@ function build(
           if (next && next.parentNode === parent) parent.insertBefore(taken.node, next);
           else parent.appendChild(taken.node);
           home = null;
+        }
+        // So does its menu.
+        if (menuEl && root.contains(menuEl)) {
+          if (menuHome?.parentNode) menuHome.replaceWith(menuEl);
+          else menuEl.remove();
         }
         // The host's sections go back where each was, as they were.
         for (const { el, mark, had, styled } of slotHomes.splice(0)) {
