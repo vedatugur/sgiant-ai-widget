@@ -366,6 +366,16 @@ against `models` on every mount: a model you stop offering is never sent again,
 the person gets `defaultModel` instead. Omit `models` and there is no pill and
 no `model` field. See `examples/models.html`.
 
+A model the person's plan leaves out can stay in the list, closed. It is shown
+with your reason in place of its hint, cannot be chosen, is never the starting
+model and is never sent. `actionLabel` and `actionHref` (http(s) or a path) add
+a link under it:
+
+```js
+{ id: "claude-opus-5-5", label: "Opus 5.5",
+  closed: { reason: "Part of the Advanced plan.", actionLabel: "Ask for a quote", actionHref: "/contact" } }
+```
+
 If your list of models failed to load and you would rather open the chat than
 hold it back, pass `modelsUnavailable: true` instead of `models`. The pill is
 drawn where it would be, chooses nothing, and says why to a mouse, a keyboard,

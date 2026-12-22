@@ -15,6 +15,7 @@
 import { PREFIX } from "./prefix";
 import { el } from "./dom";
 import { ICON_CHEV_D } from "./icons";
+import { isHttpUrl, isSafeRelPath } from "./safe-url";
 
 /** One model the person may pick. Plain data from the host. */
 export interface ModelOption {
@@ -30,13 +31,20 @@ export interface ModelOption {
   /** A short relative-cost tag beside the label, e.g. "1×" or "4×", so the
    *  person can see that a stronger model spends more of their credits. */
   cost?: string;
+  /**
+   * The person's plan leaves this model out: it is listed, cannot be chosen,
+   * and says why in the place of its hint. It is never the starting model and
+   * never sent. `actionLabel` with `actionHref` (http(s) or a path) adds the
+   * way to get it, e.g. "Ask for a quote".
+   */
+  closed?: { reason: string; actionLabel?: string; actionHref?: string };
 }
 
 /**
  * The model to start with: the one this person chose last time IF the host
  * still offers it — a model since retired must never be sent — else the
  * host's default if it offers that, else the first option. Null only when
- * there is nothing to choose from.
+ * there is nothing to choose from. A closed option is not a choice.
  */
 export function initialModel(
   options: readonly ModelOption[],
@@ -44,10 +52,10 @@ export function initialModel(
   fallback: string | undefined
 ): string | null {
   const offered = (id: string | null | undefined): id is string =>
-    Boolean(id) && options.some((o) => o.id === id);
+    Boolean(id) && options.some((o) => o.id === id && !o.closed);
   if (offered(remembered)) return remembered;
   if (offered(fallback)) return fallback;
-  return options[0]?.id ?? null;
+  return options.find((o) => !o.closed)?.id ?? null;
 }
 
 /**
@@ -123,7 +131,8 @@ export function createModelPicker(input: {
   heading.setAttribute("aria-hidden", "true");
   menu.append(heading);
 
-  const items: HTMLButtonElement[] = [];
+  // What the arrow keys walk: the options, and a closed option's link.
+  const items: HTMLElement[] = [];
   for (const { group, options } of groupModels(input.options)) {
     if (group) {
       const g = el("div", `${PREFIX}-model-group`);
@@ -143,9 +152,11 @@ export function createModelPicker(input: {
       const label = el("span", `${PREFIX}-menu-label`);
       label.textContent = option.label;
       text.append(label);
-      if (option.hint) {
+      // Shown, not kept for a hover: a phone has none.
+      const line = option.closed?.reason ?? option.hint;
+      if (line) {
         const hint = el("span", `${PREFIX}-model-hint`);
-        hint.textContent = option.hint;
+        hint.textContent = line;
         text.append(hint);
       }
       item.append(text);
@@ -154,14 +165,32 @@ export function createModelPicker(input: {
         cost.textContent = option.cost;
         item.append(cost);
       }
+      // `aria-disabled`, not `disabled`, as the unavailable pill below: it can
+      // be reached and read by a keyboard and a screen reader.
+      if (option.closed) item.setAttribute("aria-disabled", "true");
       item.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (option.closed) return;
         choose(option.id);
         setOpen(false);
         button.focus();
       });
       items.push(item);
       menu.append(item);
+      const href = option.closed?.actionHref;
+      const external = isHttpUrl(href);
+      if (option.closed?.actionLabel && href && (external || isSafeRelPath(href))) {
+        const a = el("a", `${PREFIX}-model-action`) as HTMLAnchorElement;
+        a.href = href;
+        a.textContent = option.closed.actionLabel;
+        a.setAttribute("role", "menuitem");
+        if (external) {
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+        }
+        items.push(a);
+        menu.append(a);
+      }
     }
   }
   root.append(button, menu);
@@ -172,6 +201,7 @@ export function createModelPicker(input: {
     button.title = input.ariaLabel(label);
     button.setAttribute("aria-label", input.ariaLabel(label));
     for (const item of items) {
+      if (!item.dataset.modelId) continue;
       item.setAttribute(
         "aria-checked",
         item.dataset.modelId === selected ? "true" : "false"
@@ -206,7 +236,7 @@ export function createModelPicker(input: {
   // Arrow keys move between models and Escape closes, as a menu should; Enter
   // and Space already click the focused row.
   menu.addEventListener("keydown", (e) => {
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const at = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
