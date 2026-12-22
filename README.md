@@ -765,6 +765,9 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **The bar's menu** (3.33.0, page mode): the host's menu key and its
+  panel stand in the bar beside the request button; a press on the mark in a
+  conversation shows the page again.
 - **One booking request for several rooms** (3.33.0, page mode): the
   first card of a check for 2 to 4 rooms asks for all of them at once, the
   form says each room with its guests, type and price and the total, and the
