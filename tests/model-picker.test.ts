@@ -10,6 +10,7 @@ import {
 } from "../dist/model-picker.js";
 import { WIDGET_LABELS } from "../dist/labels.js";
 import { widgetSrc } from "./aiw-source.ts";
+import { SKIP_WITHOUT_CHROME, withBrowser } from "./aiw-browser.ts";
 
 /**
  * THE MODEL PICKER SENDS WHAT THE PERSON CHOSE, FROM A LIST THE HOST OWNS
@@ -94,3 +95,74 @@ test("the pill has words for its chrome", () => {
   assert.ok(WIDGET_LABELS.modelPicker);
   assert.match(WIDGET_LABELS.modelPickerAria, /\{model\}/);
 });
+
+test("a closed model is never the one to start with", () => {
+  const closed = CLAUDE.map((m) =>
+    m.id === "claude-opus-5-5" ? { ...m, closed: { reason: "Not yours." } } : m
+  );
+  assert.equal(
+    initialModel(closed, "claude-opus-5-5", "claude-sonnet-5-5"),
+    "claude-sonnet-5-5"
+  );
+  assert.equal(
+    initialModel(closed.slice().reverse(), null, "claude-opus-5-5"),
+    "claude-sonnet-5-5"
+  );
+  assert.equal(initialModel([closed[2]!], null, undefined), null);
+});
+
+test(
+  "in a browser: a closed model says why, offers its link and cannot be chosen",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      for (const viewport of [[1280, 800], [320, 640]] as const) {
+        await page.open(viewport);
+        const s = await page.evaluate<Record<string, unknown>>(`(async () => {
+          const changes = [];
+          const w = SgiantAiWidget.createAiChatWidget({
+            endpoint: "/demo-chat",
+            models: [
+              { id: "a", label: "A", hint: "Fast" },
+              { id: "b", label: "B", hint: "Strong", closed: { reason: "Part of the Big plan.", actionLabel: "Ask for a quote", actionHref: "https://example.com/quote" } },
+              { id: "c", label: "C", closed: { reason: "Not yet.", actionLabel: "Go", actionHref: "javascript:alert(1)" } },
+            ],
+            defaultModel: "b",
+            onModelChange: (id) => changes.push(id),
+          });
+          w.open();
+          await new Promise((r) => setTimeout(r, 400));
+          const q = (x) => document.querySelector(x);
+          const pill = q(".sgiant-aiw-model-btn");
+          pill.click();
+          await new Promise((r) => setTimeout(r, 300));
+          const row = q('[data-model-id="b"]');
+          row.click();
+          const links = [...document.querySelectorAll(".sgiant-aiw-model-action")];
+          const panel = q(".sgiant-aiw-panel").getBoundingClientRect();
+          const r = links[0].getBoundingClientRect();
+          const menu = q(".sgiant-aiw-model-menu");
+          const key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+          key("ArrowDown"); key("ArrowDown");
+          const out = {
+            pill: pill.textContent, open: pill.getAttribute("aria-expanded"), changes,
+            off: row.getAttribute("aria-disabled"), checked: row.getAttribute("aria-checked"),
+            words: row.querySelector(".sgiant-aiw-model-hint").textContent,
+            links: links.map((a) => [a.textContent, a.href, a.target, a.rel]),
+            within: r.width > 0 && r.left >= panel.left && r.right <= panel.right && r.bottom <= panel.bottom,
+            sideways: menu.scrollWidth - menu.clientWidth,
+            walked: document.activeElement.textContent,
+          };
+          w.destroy();
+          return out;
+        })()`);
+        assert.deepEqual(s, {
+          pill: "A", open: "true", changes: [], off: "true", checked: "false",
+          words: "Part of the Big plan.",
+          links: [["Ask for a quote", "https://example.com/quote", "_blank", "noopener noreferrer"]],
+          within: true, sideways: 0, walked: "Ask for a quote",
+        });
+      }
+    });
+  }
+);

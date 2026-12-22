@@ -952,6 +952,11 @@ transform-origin:top right;transform:translateY(-4px) scale(.98);opacity:0;visib
 /* The reason a pill chooses nothing (#617): a sentence where the menu opens. */
 .${PREFIX}-menu.${PREFIX}-model-note{padding:10px 12px;font-size:var(--aiw-font-xs);font-weight:400;line-height:1.45;color:var(--aiw-text-2);white-space:normal;overflow-wrap:anywhere}
 .${PREFIX}-model-item .${PREFIX}-menu-label{white-space:normal;overflow-wrap:anywhere}
+/* A model the plan leaves out: its name steps back, its reason stays readable. */
+.${PREFIX}-model-item[aria-disabled="true"],.${PREFIX}-model-item[aria-disabled="true"]:hover{cursor:default;background:transparent;color:var(--aiw-text-2)}
+.${PREFIX}-model-item[aria-disabled="true"] .${PREFIX}-menu-label,.${PREFIX}-model-item[aria-disabled="true"] .${PREFIX}-model-cost{opacity:.5}
+.${PREFIX}-model-action{display:block;width:fit-content;margin:-4px 0 4px;padding:4px 10px 8px;font-size:var(--aiw-font-3xs);font-weight:600;color:var(--aiw-text-2);text-decoration:underline;text-underline-offset:3px;border-radius:var(--aiw-radius-md)}
+.${PREFIX}-model-action:hover{color:var(--aiw-accent-ink)}
 /* The automation explainer. A sheet INSIDE the panel, not a page-level modal:
    the widget may be embedded in someone else's admin, and a fixed overlay there
    would dim their page to explain our setting. */
