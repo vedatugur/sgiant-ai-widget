@@ -67,6 +67,9 @@ export interface DecisionCardContext {
   /** The widget's note of a card the person dismissed, so a replay that runs
    *  before the server hears about it does not draw the card again. */
   onProposalDismissed: (proposalId: string) => void;
+  /** What just happened to a change's card, for the host's character
+   *  (./companion). */
+  onCard: (what: "shown" | "dismissed" | "applied" | "refused") => void;
 
   opts: Pick<
     AiChatWidgetOptions,
@@ -527,6 +530,7 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
       wrap.remove();
       if (proposalId) ctx.onProposalDismissed(proposalId);
       reportResolved(proposalId, "discarded");
+      ctx.onCard("dismissed");
     });
     apply.addEventListener("click", async () => {
       // Collect the edits BEFORE anything is disabled or dispatched: a required
@@ -626,6 +630,7 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
         wrap.classList.remove(`${PREFIX}-proposal-pending`);
         wrap.innerHTML = "";
         const ok = paintApplied(wrap, msg, link);
+        ctx.onCard("applied");
         reportResolved(proposalId, "applied", {
           ...(msg ? { message: msg } : {}),
           ...(link ? { href: link.href } : {}),
@@ -666,6 +671,7 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
         // a reason nobody sees is the old card again. "nearest" moves the log
         // only as far as it must, and not at all when the line is in view.
         failNote.scrollIntoView?.({ block: "nearest" });
+        ctx.onCard("refused");
       }
     });
     row.append(apply, cancel);
@@ -673,6 +679,7 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
     wrap.appendChild(failNote);
     ctx.log.appendChild(wrap);
     ctx.scrollDown(true);
+    ctx.onCard("shown");
     // AUTO-APPLY — four conditions, all required, and each one is a decision.
     //
     //  1. the user turned it on. Off by default, browser-local, theirs.

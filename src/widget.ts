@@ -320,6 +320,11 @@ import {
   type ReplayQuestionItem,
 } from "./replay";
 import { startMarkMotion, type MarkMotionHandle } from "./mark-motion";
+import {
+  createCompanion,
+  type Companion,
+  type CompanionRenderer,
+} from "./companion";
 
 /**
  * A background job as the CHAT needs to draw it.
@@ -902,6 +907,15 @@ export interface AiChatWidgetOptions {
    */
   renderAdvancedFooter?: (host: HTMLElement) => void | (() => void);
   /**
+   * The assistant's own character in the advanced view (3.36.0). Called once
+   * with an empty box: the host draws in it and is told each moment of the
+   * conversation (`CompanionMoment`: the person writes, it thinks, a change
+   * waits, it is done). The box is large over a new conversation's greeting
+   * and small beside one that has begun, so draw to its size. It is
+   * decoration: hidden from screen readers, and it takes no clicks.
+   */
+  companion?: CompanionRenderer;
+  /**
    * The host's own actions that ONLY open a view — buy nothing, change nothing.
    * Auto-navigate and advanced view run these (and `navigate`) without a
    * confirm; every other action waits for the button. Never list one that
@@ -1456,6 +1470,8 @@ export function createAiChatWidget(
   const opensAdvanced = opensInAdvancedView(opts);
   /** The line under the conversation that says what the turn is doing. */
   let turnLine: HTMLElement | null = null;
+  /** The host's character, told each moment (./companion). */
+  let companion: Companion | null = null;
   /** The advanced view's list and frame (./advanced-shell), once built. */
   let shell: ReturnType<typeof createAdvancedShell> | null = null;
   /** The view on screen has no question in it yet: the new-chat screen. */
@@ -1472,6 +1488,7 @@ export function createAiChatWidget(
     turnLine.hidden = !text;
     const label = turnLine.lastElementChild;
     if (label) label.textContent = text ?? "";
+    companion?.sync();
   }
   /** Recompute `busy` for the CURRENT view (call after any switch or any
    *  pending-set change). Function-declared so early code can reference it;
@@ -4378,6 +4395,29 @@ export function createAiChatWidget(
     attBar,
     form
   );
+  // THE HOST'S CHARACTER (3.36.0) stands in a row of its own with the status
+  // line, so what it is doing is said beside it. Only the box is hidden from
+  // screen readers; the status line stays the live region it is.
+  if (opts.companion && inApp && !opts.preview) {
+    const row = el("div", `${PREFIX}-companion`);
+    const inner = el("div", `${PREFIX}-companion-in`);
+    const box = el("div", `${PREFIX}-companion-box`);
+    box.setAttribute("aria-hidden", "true");
+    turnLine.before(row);
+    inner.append(box, turnLine);
+    row.append(inner);
+    companion = createCompanion(opts.companion(box), {
+      input,
+      busy: () => isThreadPending(threadId),
+      working: () => turnStatus.has(threadId ?? NEW_TURN_KEY),
+      card: () => {
+        const cards = log.querySelectorAll<HTMLElement>(
+          `.${PREFIX}-proposal-pending`
+        );
+        return cards[cards.length - 1] ?? null;
+      },
+    });
+  }
   const pane = el("div", `${PREFIX}-pane`);
   panel.append(chatCol, pane);
   renderStatus();
@@ -5265,6 +5305,10 @@ export function createAiChatWidget(
       getAutoApply: () => autoApply,
       isBusy: () => busy,
       onProposalDismissed: (id) => dismissedProposals.add(id),
+      onCard: (what) =>
+        what === "shown" || what === "dismissed"
+          ? companion?.sync()
+          : companion?.news(what === "applied" ? "done" : "failed"),
       opts,
     });
 
@@ -5373,6 +5417,7 @@ export function createAiChatWidget(
     // runs rather than now, which would be before they exist.
     noteApiResult: (result) => noteApiResult(result),
     maybeDing,
+    onTurnEnded: (failed) => companion?.news(failed ? "failed" : "done"),
     onTurnStatus: (key, text) => {
       if (text) turnStatus.set(key, text);
       else turnStatus.delete(key);
@@ -6526,6 +6571,7 @@ export function createAiChatWidget(
       // the document: a window redrawn many times (a preview) must not leave
       // one listener behind each time (QA on #592).
       motion?.destroy();
+      companion?.destroy();
       if (dozeTimer) clearTimeout(dozeTimer);
       if (dozeAfter > 0)
         for (const ev of ["pointerdown", "pointermove", "keydown", "scroll", "focusin"])

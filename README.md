@@ -311,6 +311,36 @@ try/catch; a browser that refuses storage draws the list without them.
 A visitor's small window on a customer's site (`createSiteChat`, or any window
 with neither option) is unchanged: no list, no Stop.
 
+### Your assistant's own character (3.36.0)
+
+`companion` gives you one empty box in the advanced view, large over a new
+conversation's greeting and small beside one that has begun, and tells you
+each moment of the conversation. You draw; the window says what happens:
+
+```ts
+createAiChatWidget({
+  // …
+  advancedView: true,
+  companion: (box) => {
+    const face = mountMyCharacter(box); // a canvas, an <img>, an <svg>
+    return {
+      moment(moment, target) {
+        // "resting" | "typing" | "thinking" | "answering" | "card" | "done" | "failed"
+        face.show(moment, target?.getBoundingClientRect());
+      },
+      destroy: () => face.stop(),
+    };
+  },
+});
+```
+
+`target` is the message box while the person writes and the change's card while
+one waits for a yes, so the character can look at it. "done" and "failed" hold
+for a short while and then give way. The box is decoration: hidden from screen
+readers, and it takes no clicks. Draw to the box's size, which changes when a
+conversation begins, and mind `prefers-reduced-motion`: the window does not
+move the character for you.
+
 ## Custom renderers (extension point)
 
 The assistant can emit `[[<tag>:{json}]]` directives; built-ins cover

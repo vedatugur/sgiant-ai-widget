@@ -28,6 +28,12 @@ export {
   type WidgetJobView,
 } from "./widget";
 export type { SiteChatOptions } from "./site-chat";
+// The host's own character beside the conversation (3.36.0).
+export type {
+  CompanionHandle,
+  CompanionMoment,
+  CompanionRenderer,
+} from "./companion";
 
 export type { ModelOption } from "./model-picker";
 // What a host's `proposalSummary` returns: a sentence, or a card with one link.

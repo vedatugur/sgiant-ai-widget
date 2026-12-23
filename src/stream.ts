@@ -203,6 +203,9 @@ export interface TurnStreamContext {
    *  the turn's key; null when there is nothing to say (its words are
    *  arriving, or it ended). */
   onTurnStatus: (key: string, text: string | null) => void;
+  /** The turn on screen ended by itself, not by Stop: its last card and
+   *  words are drawn. */
+  onTurnEnded: (failed: boolean) => void;
   usageBadge: (inTok: number, outTok: number) => HTMLElement;
   searchLine: (
     queries: readonly string[],
@@ -307,6 +310,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
     noteApiResult,
     maybeDing,
     onTurnStatus,
+    onTurnEnded,
     usageBadge,
     searchLine,
     loadThreadItems,
@@ -1486,6 +1490,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
       maybeDing();
       scrollDown();
     }
+    if (!stopped) onTurnEnded(Boolean(failure) || !producedAny);
     saveState();
     // Reload the canonical thread after the turn so every message (incl. the one
     // just sent) carries its persisted id + ‹n/m› switcher — that's what makes

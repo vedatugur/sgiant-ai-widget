@@ -71,6 +71,20 @@ ${adv} .${PREFIX}-form-row{min-height:var(--aiw-hit)}
 ${adv} .${PREFIX}-send{min-width:var(--aiw-hit);min-height:var(--aiw-hit)}
 .${PREFIX}-send.${PREFIX}-send-stop{background:var(--aiw-text);color:var(--aiw-surface)}
 .${PREFIX}-stopped{align-self:flex-start;font-size:var(--aiw-font-xs);color:var(--aiw-muted)}
+/* THE HOST'S CHARACTER (3.36.0). Where the column leaves room at its side the
+   box stands there, on the message box's line, and takes no height from the
+   conversation; without room it is smaller, in a row over the message box,
+   with the status line beside it. The row is the container that decides, so
+   an open page beside the chat counts too. */
+.${PREFIX}-companion{display:none}
+${adv} .${PREFIX}-companion{display:block;flex:0 0 auto;container-type:inline-size;pointer-events:none}
+${adv} .${PREFIX}-companion-in{position:relative;display:flex;align-items:flex-end;box-sizing:border-box;width:100%;max-width:calc(var(--aiw-chat-max) + 36px);margin:0 auto}
+${adv} .${PREFIX}-companion-box{flex:0 0 auto;width:52px;height:52px;margin:0 0 -2px 18px}
+${adv} .${PREFIX}-companion .${PREFIX}-turnline{flex:1 1 auto;width:auto;min-width:0;margin:0;padding:2px 18px 10px 8px}
+@container (min-width:920px){
+  ${adv} .${PREFIX}-companion-box{position:absolute;right:100%;top:0;width:72px;height:72px;margin:0}
+  ${adv} .${PREFIX}-companion .${PREFIX}-turnline{padding:2px 18px 4px}
+}
 /* The new-chat screen: the greeting large and centred, the box under it,
    the suggestions under the box. */
 ${adv}.${PREFIX}-blank .${PREFIX}-log{flex:1 1 0;justify-content:flex-end;overflow:hidden}
@@ -78,6 +92,16 @@ ${adv}.${PREFIX}-blank .${PREFIX}-msg.${PREFIX}-assistant{align-self:center;text
 ${adv}.${PREFIX}-blank .${PREFIX}-msgactions{display:none}
 ${adv}.${PREFIX}-blank .${PREFIX}-suggestions{order:10;flex:1 1 0;align-content:flex-start;justify-content:center;gap:8px;padding:6px 18px 0}
 ${adv}.${PREFIX}-blank .${PREFIX}-suggestion{min-height:calc(var(--aiw-hit) + 2px);padding:0 14px;border-color:var(--aiw-border-strong);background:var(--aiw-surface-raised);color:var(--aiw-text);font-size:var(--aiw-font-sm)}
+/* The character over the greeting: its row takes the space above, the log its
+   own height, so the message box stays in the middle. */
+${adv}.${PREFIX}-blank:has(.${PREFIX}-companion) :is(.${PREFIX}-ctop,.${PREFIX}-notice){order:-2}
+${adv}.${PREFIX}-blank .${PREFIX}-companion{order:-1;flex:1 1 0;min-height:0;display:flex;align-items:flex-end}
+${adv}.${PREFIX}-blank .${PREFIX}-companion-in{justify-content:center;max-height:100%}
+${adv}.${PREFIX}-blank .${PREFIX}-companion-box{position:static;width:160px;height:160px;margin:0}
+${adv}.${PREFIX}-blank .${PREFIX}-companion .${PREFIX}-turnline{display:none}
+${adv}.${PREFIX}-blank:has(.${PREFIX}-companion) .${PREFIX}-log{flex:0 1 auto}
+@media (max-height:620px){${adv}.${PREFIX}-blank .${PREFIX}-companion-box{width:88px;height:88px}}
+.${PREFIX}-panel.${PREFIX}-kb.${PREFIX}-advanced.${PREFIX}-blank .${PREFIX}-companion-box{width:72px;height:72px}
 /* ── The list on the left ── */
 .${PREFIX}-side,.${PREFIX}-scrim{display:none}
 ${adv} .${PREFIX}-side{position:relative;display:flex;flex-direction:column;flex:0 0 var(--aiw-side-w);width:var(--aiw-side-w);min-height:0;background:var(--aiw-surface-2);border-right:1px solid var(--aiw-border);color:var(--aiw-text);z-index:4}
