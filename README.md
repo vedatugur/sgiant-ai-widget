@@ -765,6 +765,9 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **An answer is read from its start** (3.34.0, page mode): the conversation
+  stops where the visitor's question stands at the top of the view, and a long
+  answer or a list of rooms runs on under it.
 - **The bar's menu** (3.33.0, page mode): the host's menu key and its
   panel stand in the bar beside the request button; a press on the mark in a
   conversation shows the page again.

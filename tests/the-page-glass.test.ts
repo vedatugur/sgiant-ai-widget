@@ -165,9 +165,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // booking request for several rooms: its button under a room type's total
   // (-avail-ptotal) and the form's block of rooms (-br-rooms, -br-room-*,
   // -br-sum-*); none matches a card or a form for one room.
+  // Moved for 3.34.0 (from 5f5c1b8d…, 2026-12-23): the log's
+  // `overflow-anchor:none`, so an answer is read from its start.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "5f5c1b8dd9c2586af07f621db91b1698e43112a31df54797d16540dbd006e5de"
+    "b7384463661b41edcbd2bcaee9a7ec10d0263b3daa8e50986b32a8f94e22f118"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

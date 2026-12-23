@@ -2565,18 +2565,50 @@ export function createAiChatWidget(
   // crashed the widget on load for any thread whose history contained a nav.
   let pinned = true;
   let scrollQueued = false;
+  let toTheEnd = false;
+  /** Where the log was last put by `scrollDown`: not the visitor's move. */
+  let putAt = -1;
+  const FORM_START_GAP = 12;
   const scrollDown = (force?: boolean): void => {
     // A PAGE'S OPENING VIEW IS READ FROM THE TOP: its cover, its name, the
     // greeting, the questions to ask. The chips drawn under it used to pull
     // the log to its end and push all of that out of sight on a phone.
     if (page && !busy && !history.some((m) => m.role === "user")) return;
-    if (force) pinned = true;
+    if (force) pinned = toTheEnd = true;
     if (!pinned || scrollQueued) return;
     scrollQueued = true;
     requestAnimationFrame(() => {
       scrollQueued = false;
-      log.scrollTop = log.scrollHeight;
+      const end = log.scrollHeight - log.clientHeight;
+      const stop = toTheEnd || !page ? end : Math.min(end, questionStop());
+      toTheEnd = false;
+      // Never back up: whoever scrolled on is ahead of the answer.
+      if (stop > log.scrollTop) log.scrollTop = stop;
+      putAt = log.scrollTop;
     });
+  };
+  /**
+   * ON A PAGE AN ANSWER IS READ FROM ITS START (3.34.0). The log followed an
+   * answer to its last line, so from the second question on a list of rooms
+   * or a long answer was left at its end: the visitor saw "try another date"
+   * and had to scroll up to the rooms (measured on a phone on its side and in
+   * any longer conversation). The log now stops where the visitor's own
+   * question stands at the top of the view, and the answer runs on under it.
+   * The browser's own scroll anchoring is off there (page-styles.ts): it held
+   * the page's foot in place while an answer grew above it, which carried the
+   * log to the end by itself (Safari has none). What the visitor does (sends, opens a form, presses a card) still goes to
+   * the end, by `force`. A question taller than a third of the view keeps its
+   * last lines in sight.
+   */
+  const questionStop = (): number => {
+    const mine = log.querySelectorAll<HTMLElement>(`.${PREFIX}-msg.${PREFIX}-user`);
+    const last = mine[mine.length - 1];
+    if (!last) return Infinity;
+    const box = last.getBoundingClientRect();
+    const top = log.getBoundingClientRect().top;
+    const over = parseFloat(getComputedStyle(log).scrollPaddingTop) || 0;
+    const from = Math.max(box.top, box.bottom - log.clientHeight / 3);
+    return log.scrollTop + from - top - Math.max(FORM_START_GAP, over);
   };
   /**
    * A FORM THAT OPENS IS READ FROM ITS START (3.12.1). Measured on the live
@@ -2589,7 +2621,6 @@ export function createAiChatWidget(
    * later line does not pull the form away; the visitor's next message or
    * scroll to the end takes it again.
    */
-  const FORM_START_GAP = 12;
   const FORM_FIRST_ROWS = 220;
   const FORM_SETTLE_MS = 1200;
   const showFromItsStart = (node: HTMLElement): void => {
@@ -3623,7 +3654,10 @@ export function createAiChatWidget(
   // already near the bottom — so streaming text doesn't yank the view when they
   // scrolled up to read. rAF-batched to avoid per-token layout thrash (the
   // "glitch"). Pinning resets whenever they scroll back down.
+  // Where the window itself put the log is no one's scrolling up: a card
+  // filled in between the scroll and its event unpinned it (3.34.0).
   log.addEventListener("scroll", () => {
+    if (pinned && Math.abs(log.scrollTop - putAt) < 2) return;
     pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
   });
   // 3.6.5: A PAGE'S CONVERSATION KEEPS ITS LOWER EDGE WHEN IT GETS SHORTER.

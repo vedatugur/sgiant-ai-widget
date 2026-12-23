@@ -137,7 +137,7 @@ ${pg}.${P}-page-blank .${P}-panel.${P}-pagechat .${P}-log:has(.${P}-page-form-sl
    form's button or an error brought into view by the browser or by the
    window stops this far from the conversation's edges, never flush against
    the box under it (a booking request's Send sat on that edge). */
-${chat} .${P}-log{scroll-padding-block:16px 24px}
+${chat} .${P}-log{scroll-padding-block:16px 24px;overflow-anchor:none}
 ${chat} .${P}-msg{font-size:16px;line-height:1.55}
 ${chat} .${P}-msg.${P}-assistant{background:transparent;border:0;padding:0;max-width:100%;font-size:16.5px;line-height:1.65;color:var(--pg-text)}
 ${chat} .${P}-msg.${P}-user{max-width:min(85%,560px);border-radius:20px;padding:10px 16px}

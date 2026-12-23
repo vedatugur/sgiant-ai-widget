@@ -1689,7 +1689,7 @@ function build(
         controls
           ? controls.openForm(formId, prefill, roomId, undefined, "availability", several)
           : Promise.resolve("failed"),
-      scrollDown: () => controls?.scrollDown(),
+      scrollDown: (force) => controls?.scrollDown(force),
       memoryKey: o.preview
         ? null
         : page.keepConversation === "device"

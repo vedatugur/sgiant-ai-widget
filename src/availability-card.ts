@@ -75,7 +75,7 @@ export interface CardContext {
     /** One request for several rooms: every room, and what was pressed. */
     several?: RoomsAsked
   ): Promise<"opened" | "failed">;
-  scrollDown(): void;
+  scrollDown(force?: boolean): void;
   /** Where the checks shown are remembered (null: nowhere). */
   memoryKey: string | null;
   /** A card told the hotel's zone: the booking form's "today" follows it. */
@@ -579,7 +579,12 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     if (!replay) rememberCheck(ctx.memoryKey, card.id, now().getTime());
     draw(card, "live");
     // Only a card this page load asked for is a check (never a kept one).
-    if (!replay) checked(card, "assistant");
+    // It is taller than the line that waited for it: the conversation goes on
+    // as far as the visitor's question (3.34.0).
+    if (!replay) {
+      checked(card, "assistant");
+      ctx.scrollDown();
+    }
     if (focus) {
       root.querySelector<HTMLElement>(`.${PREFIX}-avail-title`)?.focus({ preventScroll: true });
       root.scrollIntoView?.({ block: "nearest" });
@@ -598,7 +603,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     opened.add(checkId);
     button.hidden = true;
     addCard(checkId, true);
-    ctx.scrollDown();
+    ctx.scrollDown(true);
   };
 
   /** Another check's card, drawn as its own under this one. */
