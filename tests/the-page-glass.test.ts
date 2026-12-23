@@ -167,9 +167,12 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // -br-sum-*); none matches a card or a form for one room.
   // Moved for 3.34.0 (from 5f5c1b8d…, 2026-12-23): the log's
   // `overflow-anchor:none`, so an answer is read from its start.
+  // Moved for 3.35.0 (from b7384463…, 2026-12-23): rules were ADDED for the
+  // list of a form that takes several items (-il, -il-*); none matches a
+  // form for one.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "b7384463661b41edcbd2bcaee9a7ec10d0263b3daa8e50986b32a8f94e22f118"
+    "ac681970585ec42b3e9287c63b56ff4448fb02e045d52b1be247506087a743fb"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

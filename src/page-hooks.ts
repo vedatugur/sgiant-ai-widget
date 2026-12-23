@@ -15,6 +15,7 @@
  * finds no hooks and runs exactly as before.
  */
 import type { RoomsAsked, RoomsControl } from "./booking-rooms";
+import type { AskedItem } from "./item-list";
 import type { SiteFormDef, SiteFormExtras, SiteFormPrices } from "./site-form";
 import type { SitePageFormPlacement, SitePageFormRefusal } from "./page-events";
 
@@ -42,6 +43,8 @@ export type PageFormEvent =
       answers: Readonly<Record<string, unknown>>;
       /** A request for several rooms: each of them and their total. */
       rooms?: ReturnType<RoomsControl["asked"]>;
+      /** A request for several items (3.35.0): the ones on its list. */
+      itemIds?: string[];
       offeringId?: string;
       placement: SitePageFormPlacement;
     }
@@ -194,7 +197,13 @@ export interface PageHooks {
   /** What the page adds to one form (a booking request's own controls).
    *  `inConversation` false (3.20.0): sent from the page's visit, where no
    *  availability check can be made, so none is offered. */
-  formExtras?(def: SiteFormDef, inConversation: boolean, several?: RoomsAsked): SiteFormExtras | null;
+  formExtras?(
+    def: SiteFormDef,
+    inConversation: boolean,
+    several?: RoomsAsked,
+    /** 3.35.0: what the list of a form for several items starts with. */
+    items?: readonly AskedItem[]
+  ): SiteFormExtras | null;
   /** The core's nodes, once. */
   mount(controls: PageControls): void;
   /** The log was emptied and the greeting drawn again. */

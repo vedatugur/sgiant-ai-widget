@@ -24,6 +24,9 @@ import { OFFERING_LIMITS, readItemsAnswer, type Offering } from "./offering";
 export interface ItemReader {
   /** An item the page has read, or was given at the start. */
   item(id: string): Offering | undefined;
+  /** Every item it holds now (3.35.0): the seed, then the ones read. The
+   *  page's own shown items are not among them. */
+  all(): Offering[];
   /** Reads these ids (those not known yet): "read" when every read
    *  answered, "failed" when one could not be read, "gone" once stopped. */
   read(ids: readonly string[]): Promise<"read" | "failed" | "gone">;
@@ -107,6 +110,7 @@ export function createItemReader(o: {
 
   return {
     item: (id) => known.get(id),
+    all: () => [...known.values()],
     async read(ids) {
       if (stopped) return "gone";
       if (!o.slug) return "failed";

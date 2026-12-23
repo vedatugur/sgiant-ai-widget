@@ -765,6 +765,11 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **One request for several items** (3.35.0, page mode): a form whose
+  `severalItems` says so opens with a list of what the business offers; each
+  item's button puts it on that list, and one request is sent. New words in
+  the six languages (de, ru, zh, fr machine-drafted, not reviewed). See "One
+  request for several items".
 - **An answer is read from its start** (3.34.0, page mode): the conversation
   stops where the visitor's question stands at the top of the view, and a long
   answer or a list of rooms runs on under it.
@@ -1505,6 +1510,21 @@ those from its own check. The thanks, a kept conversation and the
 say every room; "Check again" and "Try other dates" check the rooms together
 (`rooms` on `POST …/availability/check`). A server that sends no `rooms` gets
 the card and the one-room form it always had.
+
+**One request for several items (3.35.0).** A form read with `severalItems`
+(site-page `several_items`: `"pick"`, or `"count"` with a quantity each; never
+on a booking request) opens with a list before its first field
+(`src/item-list.ts`): the item whose button opened it, or the assistant's
+(`items` in the form's directive). Another item's button, or a second
+directive, puts that item on the list of the form that is open; what was typed
+stays. The visitor counts an item, takes it off, or adds another of the page's
+items that ask with this form. The total is said only when it is true: every
+price fixed, in one currency, with one VAT, for the thing itself. Sent beside
+the answers: `items: [{ offeringId, quantity }]` in place of `offeringId`, at
+most 20 lines, and no price: the server reads those itself. `409
+ITEMS_NOT_OFFERED` takes the items in `gone` off the list and says the
+server's sentence. The thanks and a kept conversation repeat the list; the
+form's events say `itemIds`. A form without the setting is as it was.
 
 Since 3.29.0 an age under 2 on any card
 reads as an infant ("1 infant (aged 0–1)"), never "age 0".

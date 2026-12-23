@@ -356,6 +356,21 @@ export interface OfferWords {
   leaveRequest: string;
   /** Under the form's title: what the request is about. */
   about: string;
+  /** 3.35.0, a form for several items (./item-list): over the list; when it
+   *  is empty; the chooser with nothing on the list, and with something. */
+  listTitle: string;
+  listEmpty: string;
+  listAdd: string;
+  listAddMore: string;
+  /** Its buttons, for a screen reader: "{name}". */
+  listRemove: string;
+  listLess: string;
+  listMore: string;
+  /** Said politely after a change: "{name}", "{n}". */
+  listCount: string;
+  listAdded: string;
+  listRemoved: string;
+  listTotal: string;
   /** In a card's place when none of its items is offered any more. */
   gone: string;
   /** Sent as the visitor's own message when an item's action needs a

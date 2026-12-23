@@ -147,6 +147,7 @@ import {
   type SiteFormExtras,
 } from "./site-form";
 import type { RoomsAsked } from "./booking-rooms";
+import type { ItemsControl } from "./item-list";
 import { BOOKING_REFUSALS, roomOptionFor } from "./availability";
 import { createFileTransport, FILE_REFUSAL_CODES } from "./site-form-files";
 
@@ -5420,13 +5421,15 @@ export function createAiChatWidget(
     /** From a page's card: the room the guest chose (a room type id). */
     room?: { ref: string },
     /** From an item's card (3.8.0): the item the request is about. */
-    about?: FormAbout,
+    opener?: FormAbout,
     /** What opened it (3.20.0); the assistant's own reply when unset. */
     placement: SitePageFormPlacement = "assistant",
     /** One booking request for several rooms (./booking-rooms). */
     several?: RoomsAsked
   ): Promise<"opened" | "failed"> {
-    const aboutId = about ? { offeringId: about.offeringId } : {};
+    let about = opener;
+    /** The item whose button opened it, for the page's host. */
+    const aboutId = opener ? { offeringId: opener.offeringId } : {};
     const sf = opts.siteForms;
     const from = threadId;
     // THE PAGE'S OWN BUTTON (3.20.0): a website's main action must not wait
@@ -5480,6 +5483,11 @@ export function createAiChatWidget(
       openSiteForms.delete(def.id);
     }
     if (several && sameRooms) openRooms?.set(several);
+    // ONE REQUEST FOR SEVERAL ITEMS (3.35.0, ./item-list): the item goes on
+    // the form's list, not over the form, and an open form takes it on the
+    // list it has.
+    const listed = page && def.severalItems ? [...(about ? [{ offeringId: about.offeringId }] : []), ...(spec.items ?? [])] : null;
+    if (listed) about = undefined;
     if (
       page &&
       openNow?.isConnected &&
@@ -5487,6 +5495,7 @@ export function createAiChatWidget(
       (several || prefillSiteForm(openNow, prefill))
     ) {
       openNow.scrollIntoView?.({ block: "nearest" });
+      if (listed?.length) itemLists.get(openNow)?.add(listed);
       openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
       page.onForm({ kind: "open", def, refilled: true, ...aboutId, ...placed });
       return "opened";
@@ -5502,7 +5511,7 @@ export function createAiChatWidget(
           text: own === WIDGET_LABELS_TR ? sentences.tr : sentences.en,
           language: null,
         };
-    const extras = page?.formExtras?.(def, !viaVisit, several) ?? null;
+    const extras = page?.formExtras?.(def, !viaVisit, several, listed ?? undefined) ?? null;
     const node = buildSiteForm({
       def,
       prefill,
@@ -5600,7 +5609,7 @@ export function createAiChatWidget(
               website: s.website,
               ...(consent.language ? { language: consent.language } : {}),
               // The item the request is about (3.8.0): only from its card.
-              ...aboutId,
+              ...(about ? { offeringId: about.offeringId } : {}),
               ...(page ? await page.submitBody(fresh) : {}),
             }),
           });
@@ -5609,6 +5618,7 @@ export function createAiChatWidget(
           problems?: Record<string, unknown>;
           thanks?: string | null;
           message?: string;
+          gone?: unknown;
         };
         const refused = (reason: SitePageFormRefusal): void =>
           page?.onForm({ kind: "refused", def, reason, ...aboutId, ...placed });
@@ -5671,6 +5681,7 @@ export function createAiChatWidget(
               id: res.status === 201 ? submissionIdOf(body) : null,
               answers: s.answers,
               ...(extras?.rooms ? { rooms: extras.rooms.asked() } : {}),
+              ...(extras?.items?.ids().length ? { itemIds: extras.items.ids() } : {}),
               ...aboutId,
               ...placed,
             });
@@ -5688,6 +5699,14 @@ export function createAiChatWidget(
               message: typeof body.message === "string" && body.message.trim() ? body.message : null,
             },
           };
+        // An item is not offered any more (3.35.0): off the list, and the
+        // server's sentence says so; the visitor sends again.
+        if (body.code === "ITEMS_NOT_OFFERED" && extras?.items) {
+          extras.items.drop(Array.isArray(body.gone) ? body.gone.filter((x): x is string => typeof x === "string") : []);
+          return typeof body.message === "string" && body.message.trim()
+            ? { ok: false, said: body.message.trim() }
+            : { ok: false };
+        }
         if (body.code === "CONSENT") return { ok: false, consent: true };
         // The form's files refused at the send (3.11.0): the api's sentence.
         if (
@@ -5718,6 +5737,7 @@ export function createAiChatWidget(
     }
     openSiteForms.set(def.id, node);
     if (extras?.rooms) roomsForms.set(node, extras.rooms);
+    if (extras?.items) itemLists.set(node, extras.items);
     // A form the page's own button opened is drawn under that button
     // (3.22.0): on a page with sections it used to open after all of them,
     // some 5300px below the button on a live hotel's page.
@@ -5734,7 +5754,7 @@ export function createAiChatWidget(
       // stepped form (3.25.0), the first of the step on screen.
       const first = [
         ...node.querySelectorAll<HTMLElement>(`input:not([tabindex='-1']),select,textarea,.${PREFIX}-dr-end`),
-      ].find((x) => !x.closest("[hidden]"));
+      ].find((x) => !x.closest("[hidden]") && !(listed?.length && x.closest(`.${PREFIX}-il`)));
       if (title) title.tabIndex = -1;
       (fine ? first : title ?? first)?.focus({ preventScroll: true });
     }
@@ -5754,6 +5774,8 @@ export function createAiChatWidget(
   /** The forms drawn and not sent, by form id (a page's card fills them). */
   const openSiteForms = new Map<string, HTMLElement>();
   /** Of the open booking requests, the ones for several rooms. */
+  /** Of the open forms, the lists of the ones for several items. */
+  const itemLists = new WeakMap<HTMLElement, ItemsControl>();
   const roomsForms = new WeakMap<HTMLElement, NonNullable<SiteFormExtras["rooms"]>>();
 
   /** Render an AI-described input form inline; submit → host action. */

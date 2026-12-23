@@ -54,6 +54,7 @@ import {
 import { PAGE_OFFERS_CLASS } from "./page-offers";
 import { createPriceBook, type PriceBook } from "./page-price";
 import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
+import { buildItems, drawSentItems, readSentItems } from "./item-list";
 import { sentSiteForm, type SiteFormDef } from "./site-form";
 import { PAGE_COVER_SIZES, pageSchemeKey } from "./page-hero";
 import {
@@ -1830,7 +1831,11 @@ function build(
           from.closeDetail();
           const formEl = [...c.log.querySelectorAll<HTMLElement>(`.${PREFIX}-site-form[data-offering]`)]
             .filter((f) => f.getAttribute("data-offering") === item.id)
-            .pop();
+            .pop() ??
+            // A form for several items is about no one of them (3.35.0).
+            [...root.querySelectorAll<HTMLElement>(`.${PREFIX}-site-form:not([data-replay])`)]
+              .filter((f) => f.getAttribute("data-site-form") === action.formId && f.querySelector(`.${PREFIX}-il`))
+              .pop();
           formEl?.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
         });
     };
@@ -2016,6 +2021,7 @@ function build(
           ...form,
           formName: e.def.name,
           ...(e.rooms ? roomsFacts(e.def, e.answers, e.rooms) : sentFacts(e.def, e.answers)),
+          ...(e.itemIds ? { itemIds: e.itemIds } : {}),
           ...about,
           ...placement,
         });
@@ -2046,11 +2052,13 @@ function build(
             ? sent.thanks.slice(0, 1000)
             : (o.labels?.siteFormThanks ?? pack.window.siteFormThanks ?? "");
         const facts = sent.kept === undefined ? null : readSentFacts(sent.kept);
+        // A request for several items (3.35.0): its list, as it was shown.
+        const list = readSentItems(sent.kept);
         const wasDemo = (sent.kept as { demo?: unknown } | undefined)?.demo === true || page.demo;
         return sentSiteForm(
           sent.formId.slice(0, 80),
           thanks,
-          facts ? drawSentFacts(facts, pack.booking, page.language, wasDemo) : null,
+          list ? drawSentItems(list, ow) : facts ? drawSentFacts(facts, pack.booking, page.language, wasDemo) : null,
           o.labels?.siteFormSentTitle ?? pack.window.siteFormSentTitle
         );
       },
@@ -2074,7 +2082,27 @@ function build(
         row.append(b);
         return row;
       },
-      formExtras(def, inConversation, several) {
+      formExtras(def, inConversation, several, listed) {
+        if (def.severalItems) {
+          const list = buildItems({
+            mode: def.severalItems,
+            formId: def.id,
+            start: listed ?? [],
+            known: () => [...page.offerings, ...(items?.all() ?? [])],
+            ...(items ? { read: items.read } : {}),
+            prices,
+            words: ow,
+            lang: page.language,
+          });
+          return {
+            lead: list.node,
+            items: list,
+            body: () => ({ items: list.body() }),
+            afterSent: () => drawSentItems(list.asked(), ow),
+            besideAsked: true,
+            keep: () => list.asked(),
+          };
+        }
         if (def.kind !== "booking_request") return null;
         return bookingExtras(
           def,

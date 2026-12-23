@@ -14,6 +14,7 @@
  * visitor is told at once, in the window's words, which field to fix.
  */
 import type { RoomsAsked, RoomsControl } from "./booking-rooms";
+import { readAskedItems, type AskedItem, type ItemsControl, type SeveralItems } from "./item-list";
 import { parseJsonDirective } from "./directive";
 import { el, maskForRecording } from "./dom";
 import { PREFIX } from "./prefix";
@@ -140,6 +141,9 @@ export interface SiteFormDef {
   /** 3.11.0: the form has a file field; its files are kept this many days.
    *  Such a form carries its own `consent`, which says so. */
   files?: { retentionDays: number };
+  /** 3.35.0: one request holds several of the page's items (./item-list);
+   *  "count": each with a quantity. Absent: one item. */
+  severalItems?: SeveralItems;
 }
 
 /** The roles a booking request's fields may carry (BOOKING_REQUEST_ROLES). */
@@ -179,6 +183,8 @@ export type SiteFormValue = string | string[] | { from: string; to: string };
 export interface SiteFormDirective {
   id: string;
   prefill: Record<string, unknown>;
+  /** 3.35.0: the items the visitor asked for, on a form for several. */
+  items?: AskedItem[];
 }
 
 const TYPES: readonly string[] = [
@@ -208,8 +214,9 @@ export function parseSiteFormDirective(
   const r = parseJsonDirective<Record<string, unknown>>(text, SITE_FORM_TAG);
   if (!r) return null;
   const id = typeof r.spec?.id === "string" ? r.spec.id : "";
+  const items = readAskedItems(r.spec?.items);
   return {
-    spec: { id, prefill: isObj(r.spec?.prefill) ? r.spec.prefill : {} },
+    spec: { id, prefill: isObj(r.spec?.prefill) ? r.spec.prefill : {}, ...(items.length ? { items } : {}) },
     stripped: r.stripped,
   };
 }
@@ -328,6 +335,8 @@ export function readSiteForms(body: unknown): SiteForms | null {
     };
     const rule = readContactRule(f.contactRule);
     if (rule) def.contactRule = rule;
+    if ((f.severalItems === "pick" || f.severalItems === "count") && f.kind !== "booking_request")
+      def.severalItems = f.severalItems;
     if (f.kind === "booking_request") {
       def.kind = "booking_request";
       const own = readConsent(f.consent);
@@ -684,6 +693,13 @@ export interface SiteFormExtras {
   /** A request for several rooms: which card's, the block's own refill, and
    *  what is asked for now. */
   rooms?: { checkId: string; set(next: RoomsAsked): void; asked(): ReturnType<RoomsControl["asked"]> };
+  /** 3.35.0: a block of the page's own before the form's first field. */
+  lead?: HTMLElement;
+  /** 3.35.0: the thanks repeats the form's own choices beside `afterSent`,
+   *  not in place of them. */
+  besideAsked?: boolean;
+  /** 3.35.0: one request for several items: its list. */
+  items?: ItemsControl;
   /** A refused booking request's one way forward ("check again"). */
   onRefused?: { label: string; run: (answers: Record<string, SiteFormValue>) => void };
 }
@@ -1287,6 +1303,13 @@ export function buildSiteForm(input: {
     settle();
   });
 
+  // The page's own block (3.35.0), before the first field; on a stepped
+  // form, in its first step.
+  if (extras?.lead) {
+    extras.lead.classList.add(`${PREFIX}-sf-in`);
+    extras.lead.style.setProperty("--sf-i", "0");
+    holder(0).prepend(extras.lead);
+  }
   if (anyPrefilled) showPrefilled();
   // A held send's one sentence, at the top of the form (3.14.0).
   const summary = el("div", `${PREFIX}-sf-sum`);
@@ -1923,7 +1946,7 @@ export function buildSiteForm(input: {
         // tick, the sentence alone (as 3.13 said it).
         out.plain ? undefined : feel.sentTitle,
         // The page's own summary (a booking request's) stands for ours.
-        out.plain || more ? null : asked,
+        out.plain || (more && !extras?.besideAsked) ? null : asked,
         true
       );
       heading.focus();

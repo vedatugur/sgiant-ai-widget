@@ -101,7 +101,10 @@ export type SitePageEvent =
       /** The total a card showed for the room sent, if one did. */
       value?: string;
       currency?: string;
-      /** The item the request was about (3.8.0). */
+      /** The items of a request for several (3.35.0), at most 20 ids. */
+      itemIds?: string[];
+      /** The item the request was about (3.8.0); on a form for several, the
+       *  one whose button opened it. */
       offeringId?: string;
       /** What opened the form (3.20.0). */
       placement: SitePageFormPlacement;
@@ -172,8 +175,8 @@ export const SITE_PAGE_EVENT_KEYS: Readonly<Record<SitePageEvent["type"], readon
   form_open: ["type", "formId", "formKind", "formName", "refilled", "offeringId", "placement"],
   form_sent: [
     "type", "submissionId", "formId", "formKind", "formName", "nights",
-    "adults", "children", "roomId", "value", "currency", "offeringId",
-    "placement",
+    "adults", "children", "roomId", "value", "currency", "itemIds",
+    "offeringId", "placement",
   ],
   form_refused: ["type", "formId", "formKind", "reason", "offeringId", "placement"],
   contact_click: ["type", "method", "placement"],
@@ -241,7 +244,7 @@ export function hostExtras(
 /** The keys a form's submission carries of the window's own. */
 export const SUBMIT_KEYS: ReadonlySet<string> = new Set([
   "siteKey", "formId", "threadId", "answers", "consent", "consentText",
-  "website", "language", "visitorPass", "offeringId",
+  "website", "language", "visitorPass", "offeringId", "items",
 ]);
 
 /** The keys a turn carries of the window's own. */

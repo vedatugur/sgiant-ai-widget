@@ -595,6 +595,30 @@ ${pg} .${P}-br-sum-l{font-weight:600}
 ${pg} .${P}-br-sum-a{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 ${pg} .${P}-br-sum-c{flex:1 1 100%;font-size:13px;color:var(--pg-muted)}
 ${pg} .${P}-br-rooms-note{margin:0;font-size:13px;color:var(--pg-muted)}
+/* One request for several items (./item-list): the list inside the form. */
+${pg} .${P}-il{display:flex;flex-direction:column;gap:8px;min-width:0}
+${pg} .${P}-il [hidden]{display:none}
+${pg} .${P}-il-empty{margin:0;font-size:14px;color:var(--pg-muted)}
+${pg} .${P}-il-list{list-style:none;margin:0;padding:0;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-raised)}
+${pg} .${P}-il-item{display:flex;align-items:center;gap:4px;padding-block:6px;padding-inline:12px 4px;min-width:0}
+${pg} .${P}-il-item+.${P}-il-item{border-top:1px solid var(--pg-border)}
+${pg} .${P}-il-text{flex:1 1 0;display:flex;flex-direction:column;gap:1px;min-width:0}
+${pg} .${P}-il-name{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+${pg} .${P}-il-price{font-size:13px;color:var(--pg-muted);font-variant-numeric:tabular-nums}
+${pg} .${P}-il-count{display:flex;align-items:center;flex:0 0 auto}
+${pg} .${P}-il-n{min-width:26px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+${pg} .${P}-il-btn{width:var(--pg-hit);height:var(--pg-hit);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0;border:0;border-radius:50%;background:none;color:var(--pg-text);cursor:pointer}
+${pg} .${P}-il-btn:disabled{opacity:.35;cursor:default}
+${pg} .${P}-il-out{color:var(--pg-muted)}
+@media (hover:hover) and (pointer:fine){${pg} .${P}-il-btn:hover:not(:disabled){background:var(--pg-border)}}
+${pg} .${P}-il-sum{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding-inline:12px}
+${pg} .${P}-il-sum-l{font-weight:600;font-size:14px}
+${pg} .${P}-il-sum-a{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+${pg} .${P}-il-sent{align-self:stretch;text-align:start;display:flex;flex-direction:column;gap:6px}
+${pg} .${P}-il-sent-h{font-size:13px;font-weight:600;color:var(--pg-muted)}
+${pg} .${P}-il-sent-list{list-style:none;margin:0;padding:0}
+${pg} .${P}-il-sent-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding-block:6px;border-top:1px solid var(--pg-border);font-size:14px}
+${pg} .${P}-il-sent .${P}-il-sum{padding-inline:0;padding-top:6px;border-top:1px solid var(--pg-border)}
 ${pg} .${P}-br-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 ${chat} .${P}-site-form-field[hidden]{display:none}
 /* A form on a page reads at the page's size, not the small window's. */
