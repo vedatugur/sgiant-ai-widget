@@ -1498,6 +1498,8 @@ export function createAiChatWidget(
   /** Recompute `busy` for the CURRENT view (call after any switch or any
    *  pending-set change). Function-declared so early code can reference it;
    *  it only runs after the composer exists. */
+  /** The message waits for a file that is still being uploaded. */
+  let sendWaits = false;
   function syncBusy(): void {
     busy = isThreadPending(threadId) || tokenActionRunning;
     // STOP (sgiant-platform#702): while the answer on screen is coming, Send
@@ -1511,7 +1513,9 @@ export function createAiChatWidget(
     // An assistant page may hold the box shut (3.6.2: the visitor's daily
     // limit). No page, no change.
     const held = page !== null && !opts.preview && page.locked?.() === true;
-    sendBtn.disabled = canStop ? false : busy || opts.preview === true || held;
+    sendBtn.disabled = canStop
+      ? false
+      : busy || sendWaits || opts.preview === true || held;
     if (page && !opts.preview) input.disabled = held;
     syncKeptChips(held);
     syncBlank();
@@ -3186,6 +3190,7 @@ export function createAiChatWidget(
       if (node.classList.contains(`${PREFIX}-proposal-pending`))
         log.appendChild(node);
     for (const node of carriedUnsaved) log.appendChild(node);
+    refreshApplyAll();
     reattachTrackedJobs(tid);
     scrollDown(true);
   }
@@ -5142,6 +5147,22 @@ export function createAiChatWidget(
     if ((!content && !uploads.hasStaged()) || busy) return;
     // A page that cannot send now (no connection) keeps the text in the box.
     if (page && !page.maySend()) return;
+    // A FILE STILL ON ITS WAY UP GOES WITH ITS MESSAGE (3.37.0). The message
+    // used to leave without it, and the answer was about an older picture.
+    // The words stay in the box meanwhile; one that did not make it stops
+    // the send, and the bar says which.
+    const landed = uploads.whenLanded();
+    if (landed) {
+      if (sendWaits) return;
+      sendWaits = true;
+      syncBusy();
+      void landed.then((all) => {
+        sendWaits = false;
+        syncBusy();
+        if (all) form.requestSubmit();
+      });
+      return;
+    }
     input.value = "";
     growComposer();
     saveDraft(""); // sent — drop the persisted draft
@@ -5347,8 +5368,12 @@ export function createAiChatWidget(
    * each card at the moment it was built — a proposal applied ten seconds later
    * would carry the thread the user was reading when it appeared.
    */
-  const { renderQuestion, renderProposal, renderAppliedProposal } =
-    createDecisionCards({
+  const {
+    renderQuestion,
+    renderProposal,
+    renderAppliedProposal,
+    refreshApplyAll,
+  } = createDecisionCards({
       L,
       imageAlt: ownWords.imageAlt,
       log,

@@ -32,7 +32,17 @@ export interface ProposalSummaryCard {
   text?: string;
   /** Drawn only when `href` is a site-root path or an http(s) URL. */
   link?: { href: string; label?: string };
+  /** Pictures the change is about, by library id (3.37.0): at most six,
+   *  drawn through the host's `resolveMediaUrls`. One it cannot resolve is
+   *  left out. */
+  media?: Array<{ id: string; alt?: string }>;
+  /** This one is decided on its own, never by "Apply all" (3.37.0): a
+   *  deletion, say. */
+  alone?: boolean;
 }
+
+/** The most pictures one card draws. */
+const CARD_MEDIA_MAX = 6;
 
 /** What `proposalSummary` returns: a sentence, a card, or null for the
  *  generic renderer. */
@@ -52,6 +62,8 @@ export function readProposalSummary(value: unknown): {
   title?: string;
   text?: string;
   link?: { href: string; label?: string };
+  media?: Array<{ id: string; alt?: string }>;
+  alone?: boolean;
 } | null {
   if (typeof value === "string") return value ? { text: value } : null;
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -67,11 +79,21 @@ export function readProposalSummary(value: unknown): {
   const raw = l?.href;
   const href = isSafeRelPath(raw) || isHttpUrl(raw) ? raw : "";
   const label = l ? str(l.label) : undefined;
-  if (!title && !text && !href) return null;
+  const media = (Array.isArray(v.media) ? v.media : [])
+    .flatMap((m: unknown) => {
+      const o = (m ?? {}) as { id?: unknown; alt?: unknown };
+      const id = str(o.id);
+      const alt = str(o.alt);
+      return id ? [{ id, ...(alt ? { alt } : {}) }] : [];
+    })
+    .slice(0, CARD_MEDIA_MAX);
+  if (!title && !text && !href && !media.length) return null;
   return {
     ...(title ? { title } : {}),
     ...(text ? { text } : {}),
     ...(href ? { link: { href, ...(label ? { label } : {}) } } : {}),
+    ...(media.length ? { media } : {}),
+    ...(v.alone === true ? { alone: true } : {}),
   };
 }
 

@@ -169,6 +169,12 @@ history by id and never filed alongside deliberate library uploads.
 An oversize file gets its own error chip naming the file and the cap, and the
 rest of the same selection still uploads — one bad file does not lose the batch.
 
+**A message waits for its files (3.37.0).** Each file has its own chip while it
+goes up, with a × that stops it. Send pressed before they have landed keeps the
+text in the box and sends when the last one is up; if one fails, nothing is
+sent, its chip says so until it is dismissed, and the person decides. The words
+are the labels `attUploading`, `attFailed`, `attTooLarge` and `attTooMany`.
+
 See `examples/uploads.html`.
 
 ## When there is no token to give
@@ -1652,6 +1658,14 @@ is never blank. The `link` is drawn only when its `href` is a path on the site
 new tab, as the link on an applied card does; any other address (a
 `javascript:` one, say) draws no link. Without a `label` it says the
 `openResult` label.
+
+Since 3.37.0 a card may also name `media: [{ id, alt? }]`, up to six pictures
+of your library, drawn small above the text through `resolveMediaUrls` (one it
+does not resolve is left out), and `alone: true` for a change that is decided
+by itself. Two or more undecided cards that stand together get one **Apply
+all** button under them (label `applyAll`): it presses each card's own Apply in
+order, one at a time, and stops at the first that is refused. A card with
+`fields`, or with `alone`, is never one of them.
 
 A proposal that a transcript read replays carries the `preview` it was saved
 with (BACKEND.md, "A proposal card that outlives its stream"), so the replayed

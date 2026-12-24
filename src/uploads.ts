@@ -56,36 +56,66 @@ export interface Uploads {
   fileInput: HTMLInputElement | null;
   /** Hands the staged attachments to a turn and empties the bar's list. */
   takeStaged: () => WidgetAtt[];
+  /** A file is attached or still on its way up: there is something to send. */
   hasStaged: () => boolean;
+  /**
+   * When every file on its way up has landed, null when none is. True: all
+   * of them are attached, so the message can go. False: one was not, and the
+   * bar says which, so the person decides rather than sending without it.
+   */
+  whenLanded: () => Promise<boolean> | null;
   renderStaged: () => void;
 }
 
 export function createUploads(ctx: UploadsContext): Uploads {
   const { L, input, opts } = ctx;
-  const stagedAtts: WidgetAtt[] = [];
+  /** The files of the next message, in the order they were picked: on their
+   *  way up, attached, or not taken (with why). */
+  interface Slot {
+    name: string;
+    att?: WidgetAtt;
+    err?: string;
+    stop?: AbortController;
+  }
+  let slots: Slot[] = [];
+  let landing: Promise<void> | null = null;
+  const attached = (): WidgetAtt[] =>
+    slots.flatMap((s) => (s.att ? [s.att] : []));
   const attBar = el("div", `${PREFIX}-attbar`);
   attBar.style.display = "none";
   let attachBtn: HTMLButtonElement | null = null;
   let fileInput: HTMLInputElement | null = null;
   function renderStaged(): void {
     attBar.innerHTML = "";
-    attBar.style.display = stagedAtts.length ? "flex" : "none";
-    stagedAtts.forEach((a, i) => {
-      const chip = el("span", `${PREFIX}-att ${PREFIX}-att-staged`);
-      chip.title = `${a.filename} (${a.contentType})`;
+    attBar.style.display = slots.length ? "flex" : "none";
+    for (const slot of slots) {
+      const chip = el(
+        "span",
+        `${PREFIX}-att ${PREFIX}-att-${slot.err ? "err" : slot.att ? "staged" : "going"}`
+      );
       const label = el("span", "");
-      label.textContent = `${attIcon(a.kind)} ${a.filename}`;
+      if (slot.err) {
+        label.textContent = slot.err;
+        chip.setAttribute("role", "alert");
+      } else if (slot.att) {
+        chip.title = `${slot.att.filename} (${slot.att.contentType})`;
+        label.textContent = `${attIcon(slot.att.kind)} ${slot.att.filename}`;
+      } else {
+        label.textContent = L("attUploading", { file: slot.name });
+        chip.setAttribute("role", "status");
+      }
       const x = el("button", `${PREFIX}-att-x`) as HTMLButtonElement;
       x.type = "button";
       x.textContent = "×";
-      x.setAttribute("aria-label", L("removeAttachment", { file: a.filename }));
+      x.setAttribute("aria-label", L("removeAttachment", { file: slot.name }));
       x.addEventListener("click", () => {
-        stagedAtts.splice(i, 1);
+        slot.stop?.abort();
+        slots = slots.filter((s) => s !== slot);
         renderStaged();
       });
       chip.append(label, x);
       attBar.appendChild(chip);
-    });
+    }
   }
   // Max size for one attachment — the shared transport cap. NOTE the api's
   // TURN-time caps are tighter per kind (5 MB image vision block, 12 MB native
@@ -102,69 +132,93 @@ export function createUploads(ctx: UploadsContext): Uploads {
       : MAX_ATT_BYTES;
   const capLabel = (bytes: number): string =>
     `${Math.round(bytes / (1024 * 1024))} MB`;
-  function attError(msg: string): void {
-    const chip = el("span", `${PREFIX}-att ${PREFIX}-att-err`);
-    chip.textContent = `⚠ ${msg}`;
-    attBar.appendChild(chip);
-    attBar.style.display = "flex";
-    setTimeout(() => {
-      chip.remove();
-      if (!attBar.children.length) attBar.style.display = "none";
-    }, 4000);
-  }
-  async function uploadFiles(files: FileList | null): Promise<void> {
-    const uploadEndpoint = opts.getUploadEndpoint?.() ?? opts.uploadEndpoint;
-    if (!files || !uploadEndpoint) return;
-    if (attachBtn) attachBtn.disabled = true;
+  /** One file up, session-scoped. Its slot says how it went. */
+  async function uploadOne(
+    slot: Slot,
+    file: File,
+    uploadEndpoint: string
+  ): Promise<void> {
     try {
       const token = opts.getToken ? await opts.getToken() : opts.token;
-      for (const file of Array.from(files).slice(
-        0,
-        CHAT_ATTACHMENT_MAX_COUNT
-      )) {
-        if (stagedAtts.length >= CHAT_ATTACHMENT_MAX_COUNT) break;
-        const cap = attCap(file);
-        if (file.size > cap) {
-          attError(`"${file.name}" is too large (max ${capLabel(cap)})`);
-          continue;
-        }
-        const fd = new FormData();
-        fd.append("file", file);
-        // Chat attachments are SESSION-scoped: reachable from the chat history
-        // by id, but never filed into the asset library.
-        fd.append("session", "1");
-        const threadId = ctx.getThreadId();
-        if (threadId) fd.append("threadId", threadId);
-        const res = await fetch(uploadEndpoint, {
-          method: "POST",
-          headers: token ? { authorization: `Bearer ${token}` } : {},
-          credentials: opts.withCredentials ? "include" : "same-origin",
-          body: fd,
-        });
-        if (!res.ok) continue;
-        const j = (await res.json()) as {
-          media?: { id: string; filename: string; contentType: string };
-        };
-        if (!j.media) continue;
-        const ct = j.media.contentType || file.type || "";
-        stagedAtts.push({
-          mediaId: j.media.id,
-          kind: ct.startsWith("image/")
-            ? "image"
-            : ct.includes("pdf")
-              ? "pdf"
-              : "doc",
-          filename: j.media.filename,
-          contentType: ct,
-        });
-        renderStaged();
-      }
+      const fd = new FormData();
+      fd.append("file", file);
+      // Chat attachments are SESSION-scoped: reachable from the chat history
+      // by id, but never filed into the asset library.
+      fd.append("session", "1");
+      const threadId = ctx.getThreadId();
+      if (threadId) fd.append("threadId", threadId);
+      const res = await fetch(uploadEndpoint, {
+        method: "POST",
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+        credentials: opts.withCredentials ? "include" : "same-origin",
+        body: fd,
+        ...(slot.stop ? { signal: slot.stop.signal } : {}),
+      });
+      const j = res.ok
+        ? ((await res.json()) as {
+            media?: { id: string; filename: string; contentType: string };
+          })
+        : null;
+      if (!j?.media) throw new Error(`upload ${res.status}`);
+      const ct = j.media.contentType || file.type || "";
+      slot.att = {
+        mediaId: j.media.id,
+        kind: ct.startsWith("image/")
+          ? "image"
+          : ct.includes("pdf")
+            ? "pdf"
+            : "doc",
+        filename: j.media.filename,
+        contentType: ct,
+      };
     } catch {
-      /* upload failed — silent; the user can retry */
-    } finally {
-      if (attachBtn) attachBtn.disabled = false;
-      if (fileInput) fileInput.value = "";
+      // Said on the bar until the person takes it away: a file that quietly
+      // is not there is answered about as if it had been.
+      slot.err = L("attFailed", { file: file.name });
     }
+    slot.stop = undefined;
+    renderStaged();
+  }
+  function uploadFiles(files: FileList | null): void {
+    const uploadEndpoint = opts.getUploadEndpoint?.() ?? opts.uploadEndpoint;
+    if (!files?.length || !uploadEndpoint) return;
+    // What was not taken last time is no longer the news.
+    slots = slots.filter((s) => !s.err);
+    const going: Array<[Slot, File]> = [];
+    for (const file of Array.from(files)) {
+      const cap = attCap(file);
+      if (
+        slots.filter((s) => !s.err).length >= CHAT_ATTACHMENT_MAX_COUNT
+      ) {
+        slots.push({
+          name: file.name,
+          err: L("attTooMany", { count: CHAT_ATTACHMENT_MAX_COUNT }),
+        });
+        break;
+      }
+      if (file.size > cap) {
+        slots.push({
+          name: file.name,
+          err: L("attTooLarge", { file: file.name, max: capLabel(cap) }),
+        });
+        continue;
+      }
+      const slot: Slot = { name: file.name, stop: new AbortController() };
+      slots.push(slot);
+      going.push([slot, file]);
+    }
+    if (fileInput) fileInput.value = "";
+    renderStaged();
+    const before = landing;
+    const mine: Promise<void> = (async () => {
+      if (before) await before;
+      // One after another: a phone's connection carries one photo at a time.
+      for (const [slot, file] of going)
+        if (slots.includes(slot)) await uploadOne(slot, file, uploadEndpoint);
+    })().finally(() => {
+      if (landing === mine) landing = null;
+    });
+    landing = mine;
   }
   if (opts.uploadEndpoint || opts.getUploadEndpoint) {
     fileInput = el("input", "") as HTMLInputElement;
@@ -175,7 +229,7 @@ export function createUploads(ctx: UploadsContext): Uploads {
     fileInput.style.display = "none";
     fileInput.addEventListener(
       "change",
-      () => void uploadFiles(fileInput!.files)
+      () => uploadFiles(fileInput!.files)
     );
     attachBtn = el("button", `${PREFIX}-attach`) as HTMLButtonElement;
     attachBtn.type = "button";
@@ -191,7 +245,7 @@ export function createUploads(ctx: UploadsContext): Uploads {
       const files = (e as ClipboardEvent).clipboardData?.files;
       if (files && files.length) {
         e.preventDefault();
-        void uploadFiles(files);
+        uploadFiles(files);
       }
     });
   }
@@ -199,8 +253,19 @@ export function createUploads(ctx: UploadsContext): Uploads {
     attBar,
     attachBtn,
     fileInput,
-    takeStaged: () => stagedAtts.splice(0),
-    hasStaged: () => stagedAtts.length > 0,
+    takeStaged: () => {
+      const atts = attached();
+      slots = [];
+      return atts;
+    },
+    hasStaged: () => slots.some((s) => !s.err),
+    whenLanded: () =>
+      landing &&
+      (async () => {
+        // More may be picked while the first are on their way.
+        while (landing) await landing;
+        return !slots.some((s) => s.err);
+      })(),
     renderStaged,
   };
 }

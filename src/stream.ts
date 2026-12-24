@@ -599,6 +599,8 @@ export function createTurnStream(ctx: TurnStreamContext) {
       proposalId?: string;
       /** The frame's `preview`, carried to the host untouched. */
       preview?: unknown;
+      /** The undecided cards this one was made instead of (3.37.0). */
+      replaces?: string[];
     }> = [];
     /** Draw the held cards, in the order the model proposed them. */
     const drawDeferred = (skip?: ReadonlySet<string>): void => {
@@ -611,6 +613,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
           artifactId: p.artifactId,
           proposalId: p.proposalId,
           ...(p.preview !== undefined ? { preview: p.preview } : {}),
+          ...(p.replaces ? { replaces: p.replaces } : {}),
         });
       }
     };
@@ -1211,6 +1214,13 @@ export function createTurnStream(ctx: TurnStreamContext) {
                   // never read. Dropped here, a host had only `args` to go on.
                   ...(frame.preview !== undefined
                     ? { preview: frame.preview }
+                    : {}),
+                  ...(Array.isArray(frame.replaces)
+                    ? {
+                        replaces: frame.replaces.filter(
+                          (id): id is string => typeof id === "string"
+                        ),
+                      }
                     : {}),
                 });
                 producedAny = true;

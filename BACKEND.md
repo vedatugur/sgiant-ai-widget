@@ -200,6 +200,12 @@ production, and these three pieces are the fix:
 
 Skip all three and nothing changes: cards work exactly as they always have.
 
+A `tool_proposal` may carry `replaces` (3.37.0): the `proposalId`s of cards the
+person has not decided yet and that this one was made instead of (a corrected
+price, say). Close them on your side first, then name them: the window takes
+them off the screen when it draws the new one. A card whose Apply is already
+running stays.
+
 A `tool_proposal` may also carry `preview`: any JSON your host needs to phrase
 and apply the write (where the draft is, the call Apply should make). The
 widget reads nothing inside it; it hands it to `proposalSummary` and

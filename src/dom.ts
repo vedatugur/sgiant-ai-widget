@@ -68,6 +68,9 @@ export interface StreamFrame {
    *  draw and apply this write with. Opaque: the widget hands it to
    *  `proposalSummary` and `onApplyProposal` and reads nothing inside it. */
   preview?: unknown;
+  /** tool_proposal frame (3.37.0): the `proposalId`s of undecided cards the
+   *  server closed because this one was made instead; they leave the screen. */
+  replaces?: string[];
   /** usage frame — per-turn token counts (drives the session meter). */
   inputTokens?: number;
   outputTokens?: number;

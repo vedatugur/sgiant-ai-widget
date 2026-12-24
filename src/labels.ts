@@ -214,6 +214,11 @@ export const WIDGET_LABELS = {
   removeAttachment: "Remove {file}",
   attachFile: "Attach a file",
   attachFileHint: "Attach images, PDFs or documents",
+  /** On the bar above the box, one per file (3.37.0). */
+  attUploading: "Uploading {file}…",
+  attFailed: "{file} could not be uploaded. Please add it again.",
+  attTooLarge: "{file} is too large. The limit is {max}.",
+  attTooMany: "One message can hold up to {count} files.",
   // Live background-job card — a job the chat started and now watches. The
   // titles are per known TYPE, with a neutral fallback for a type this build
   // has never heard of (an AI-defined job type must still render).
@@ -276,6 +281,8 @@ export const WIDGET_LABELS = {
   artifactSave: "Save",
   artifactSaving: "Saving…",
   apply: "Apply",
+  /** Under several cards the person can approve at once (3.37.0). */
+  applyAll: "Apply all ({count})",
   dismiss: "Dismiss",
   applying: "Applying…",
   applied: "Applied",

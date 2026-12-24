@@ -94,7 +94,7 @@ test("only a SEND draws the notice: an upload, and everything else, stays silent
   assert.equal((CODE.match(/(?<!function )readTokenRefusal\(/g) ?? []).length, 1);
   assert.equal((CODE.match(/showTokenNotice\(/g) ?? []).length, 2); // defined, called once
   const upload = CODE.slice(
-    CODE.indexOf("async function uploadFiles("),
+    CODE.indexOf("async function uploadOne("),
     CODE.indexOf("if (opts.uploadEndpoint || opts.getUploadEndpoint)")
   );
   assert.ok(upload.length > 500, "could not find uploadFiles");

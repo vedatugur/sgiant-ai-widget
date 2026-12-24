@@ -821,7 +821,8 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-atts.${PREFIX}-user{align-self:flex-end;justify-content:flex-end}
 .${PREFIX}-att-x{border:none;background:transparent;color:var(--aiw-muted);font-size:var(--aiw-font-lg);line-height:1;cursor:pointer;padding:0 0 0 2px}
 .${PREFIX}-att-x:hover{color:#e11}
-.${PREFIX}-att-err{border-color:var(--aiw-danger-border);background:var(--aiw-danger-bg);color:var(--aiw-danger-text)}
+.${PREFIX}-att-going{color:var(--aiw-muted);border-style:dashed}
+.${PREFIX}-att-err{max-width:100%;white-space:normal;border-color:var(--aiw-danger-border);background:var(--aiw-danger-bg);color:var(--aiw-danger-text)}
 .${PREFIX}-msgactions{display:inline-flex;align-items:center;gap:6px;margin-top:3px;color:var(--aiw-muted);opacity:.55;transition:opacity .15s ease}
 .${PREFIX}-msgactions:hover,.${PREFIX}-msgactions:focus-within{opacity:1}
 /* User edit sits at the message's bottom-RIGHT, hugging the bubble edge, and is
@@ -1150,6 +1151,10 @@ audio.${PREFIX}-ui-media-el{height:auto;object-fit:unset}
 .${PREFIX}-proposal-title{font-size:var(--aiw-font-sm);font-weight:700}
 .${PREFIX}-proposal-edit{display:flex;flex-direction:column;gap:4px}
 .${PREFIX}-proposal-edit-label{font-size:var(--aiw-font-2xs);font-weight:600;color:var(--aiw-text-2)}
+.${PREFIX}-proposal-pics{display:flex;flex-wrap:wrap;gap:6px}
+.${PREFIX}-proposal-pic{width:88px;height:66px;object-fit:cover;border-radius:var(--aiw-radius-lg);border:1px solid var(--aiw-border);background:var(--aiw-surface-2)}
+.${PREFIX}-applyall{align-self:stretch;display:flex}
+.${PREFIX}-applyall .${PREFIX}-nav-btn{flex:1 1 auto;justify-content:center;min-height:44px}
 .${PREFIX}-proposal-summary{font-size:var(--aiw-font-xs);color:var(--aiw-text-2);white-space:pre-wrap;line-height:1.45}
 /* Storyboard plan inside a confirm card: one row per shot, so the thing the
    renders are bought from is READ rather than skimmed as a paragraph. */

@@ -80,6 +80,7 @@ export interface DecisionCardContext {
     | "proposalSummary"
     | "proposalTitles"
     | "reportHref"
+    | "resolveMediaUrls"
   >;
 }
 
@@ -105,6 +106,9 @@ export interface ProposalCardOptions {
    *  auto-applied: the person was not there when it was proposed, and a write
    *  they never saw must not happen on a page load. */
   replayed?: boolean;
+  /** Undecided cards this one was made instead of (3.37.0): the server has
+   *  closed them, so they leave the screen. One being applied stays. */
+  replaces?: string[];
 }
 
 export interface DecisionCards {
@@ -128,6 +132,8 @@ export interface DecisionCards {
     proposalId: string,
     result?: { message?: string; href?: string; hrefLabel?: string }
   ) => void;
+  /** Put "Apply all" where it belongs after the transcript was redrawn. */
+  refreshApplyAll: () => void;
 }
 
 export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
@@ -148,6 +154,8 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
     title?: string;
     text: string;
     link?: { href: string; label?: string };
+    media?: Array<{ id: string; alt?: string }>;
+    alone?: boolean;
   } => {
     const said = readProposalSummary(
       ctx.opts.proposalSummary?.(name, args, about)
@@ -207,6 +215,105 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
     wrap.appendChild(ok);
     return ok;
   };
+  /**
+   * APPLY ALL (3.37.0). Four prices from one list are four cards, and four
+   * presses of the same button. Under two or more undecided cards that stand
+   * together, one button presses each card's own Apply in turn and stops at
+   * the first that is refused, which says why on its own card. A card that
+   * asks for something, or that its host sets apart (`alone`), is not one of
+   * them, and what each says stays on screen above the button.
+   */
+  const together = new WeakMap<HTMLElement, () => Promise<boolean>>();
+  const allRow = el("div", `${PREFIX}-applyall`);
+  const allBtn = el("button", `${PREFIX}-nav-btn`) as HTMLButtonElement;
+  allBtn.type = "button";
+  allRow.appendChild(allBtn);
+  let applyingAll = false;
+  /** The undecided cards of the last run of cards, top to bottom. */
+  const undecided = (): HTMLElement[] => {
+    const cards = Array.from(
+      ctx.log.querySelectorAll<HTMLElement>(`.${PREFIX}-proposal`)
+    );
+    const run: HTMLElement[] = [];
+    for (let i = cards.length - 1; i >= 0; i--) {
+      const next = run[0];
+      let after = cards[i].nextElementSibling;
+      if (after === allRow) after = after.nextElementSibling;
+      if (next && after !== next) break;
+      run.unshift(cards[i]);
+    }
+    return run.filter(
+      (c) => c.classList.contains(`${PREFIX}-proposal-pending`) && together.has(c)
+    );
+  };
+  function refreshApplyAll(): void {
+    if (applyingAll) return;
+    const cards = undecided();
+    if (cards.length < 2) {
+      allRow.remove();
+      return;
+    }
+    allBtn.textContent = ctx.L("applyAll", { count: cards.length });
+    allBtn.disabled = false;
+    // After the whole run, so it never parts two cards.
+    let last: Element = cards[cards.length - 1];
+    while (
+      last.nextElementSibling !== allRow &&
+      last.nextElementSibling?.classList.contains(`${PREFIX}-proposal`)
+    )
+      last = last.nextElementSibling;
+    if (last.nextElementSibling !== allRow) last.after(allRow);
+  }
+  allBtn.addEventListener("click", async () => {
+    if (applyingAll) return;
+    const cards = undecided();
+    applyingAll = true;
+    allBtn.disabled = true;
+    allBtn.textContent = ctx.L("applying");
+    try {
+      for (const card of cards) {
+        // Dismissed or applied by hand meanwhile.
+        if (!card.classList.contains(`${PREFIX}-proposal-pending`)) continue;
+        if (!card.isConnected) continue;
+        if (!(await together.get(card)!())) break;
+      }
+    } finally {
+      applyingAll = false;
+      refreshApplyAll();
+    }
+  });
+  /** The pictures of a change, small, in one row. Their place is kept while
+   *  they load; one the host cannot resolve leaves none. */
+  function addMedia(
+    wrap: HTMLElement,
+    media: ReadonlyArray<{ id: string; alt?: string }>
+  ): void {
+    const resolve = ctx.opts.resolveMediaUrls;
+    if (!media.length || !resolve) return;
+    const row = el("div", `${PREFIX}-proposal-pics`);
+    const pics = media.map((m) => {
+      const img = el("img", `${PREFIX}-proposal-pic`) as HTMLImageElement;
+      img.alt = m.alt ?? ctx.imageAlt;
+      img.addEventListener("error", () => {
+        img.remove();
+        if (!row.children.length) row.remove();
+      });
+      row.appendChild(img);
+      return { id: m.id, img };
+    });
+    wrap.appendChild(row);
+    void Promise.resolve()
+      .then(() => resolve(media.map((m) => m.id)))
+      .catch(() => ({}) as Record<string, string>)
+      .then((urls) => {
+        for (const { id, img } of pics) {
+          const src = urls?.[id];
+          if (src) img.src = src;
+          else img.remove();
+        }
+        if (!row.children.length) row.remove();
+      });
+  }
   /**
    * Render a `question` frame — the assistant asking the human to DECIDE.
    *
@@ -379,7 +486,16 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
       proposalId,
       preview,
       replayed = false,
+      replaces = [],
     } = card;
+    for (const id of replaces) {
+      const old = Array.from(
+        ctx.log.querySelectorAll<HTMLElement>(`.${PREFIX}-proposal-pending`)
+      ).find((n) => n.dataset.proposalId === id);
+      if (old?.dataset.applying) continue;
+      old?.remove();
+      ctx.onProposalDismissed(id);
+    }
     // `-pending` marks a card that is still AWAITING the user, and it is what
     // the end-of-turn reload checks. The reload used to look for `-proposal`,
     // which also matches an already-applied card (the success path empties the
@@ -488,6 +604,7 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
         node: built.node,
       });
     }
+    if (summary.media) addMedia(wrap, summary.media);
     if (summary.text) {
       const s = el("div", `${PREFIX}-proposal-summary`);
       s.textContent = summary.text;
@@ -531,8 +648,10 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
       if (proposalId) ctx.onProposalDismissed(proposalId);
       reportResolved(proposalId, "discarded");
       ctx.onCard("dismissed");
+      refreshApplyAll();
     });
-    apply.addEventListener("click", async () => {
+    /** True when the change was made. */
+    const run = async (): Promise<boolean> => {
       // Collect the edits BEFORE anything is disabled or dispatched: a required
       // field left blank has to stop the apply, and a blocked card must stay
       // usable so the user can fill it in and click again.
@@ -576,13 +695,14 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
       if (missing.length) {
         for (const n of missing) n.classList.add(`${PREFIX}-field-invalid`);
         editErr.style.display = "";
-        return;
+        return false;
       }
       editErr.style.display = "none";
       // A new attempt: the last one's reason is no longer the news.
       failNote.style.display = "none";
       apply.disabled = true;
       apply.textContent = ctx.L("applying");
+      wrap.dataset.applying = "1";
       try {
         // Carry the originating thread on EVERY apply — session-scoped asset
         // writes (scraped imports) use it to keep chat debris out of the
@@ -654,6 +774,7 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
           open.textContent = ctx.L("openReport");
           ok.appendChild(open);
         }
+        return true;
       } catch (thrown) {
         // SAY WHY, in the host's words when it gave any, and in ours when it
         // did not: a button that only renames itself reads as a dead button.
@@ -672,12 +793,21 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
         // only as far as it must, and not at all when the line is in view.
         failNote.scrollIntoView?.({ block: "nearest" });
         ctx.onCard("refused");
+        // Its own button is the way on: "Apply all" goes past it next time.
+        together.delete(wrap);
+        return false;
+      } finally {
+        delete wrap.dataset.applying;
+        refreshApplyAll();
       }
-    });
+    };
+    apply.addEventListener("click", () => void run());
     row.append(apply, cancel);
     wrap.appendChild(row);
     wrap.appendChild(failNote);
     ctx.log.appendChild(wrap);
+    if (!fields.length && !summary.alone) together.set(wrap, run);
+    refreshApplyAll();
     ctx.scrollDown(true);
     ctx.onCard("shown");
     // AUTO-APPLY — four conditions, all required, and each one is a decision.
@@ -724,5 +854,10 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
     );
     ctx.log.appendChild(wrap);
   }
-  return { renderQuestion, renderProposal, renderAppliedProposal };
+  return {
+    renderQuestion,
+    renderProposal,
+    renderAppliedProposal,
+    refreshApplyAll,
+  };
 }
