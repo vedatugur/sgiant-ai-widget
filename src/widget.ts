@@ -2902,6 +2902,21 @@ export function createAiChatWidget(
       getThreadId: () => threadId,
       opts,
     });
+  // A HOST THAT DRAWS THE TEXT ITSELF (`renderMarkdown`, a React root) draws it
+  // a moment later: the last scroll of a turn was made past an answer of no
+  // height, and the card under it ended behind the message box by exactly the
+  // text's own (3.36.0). So the log follows once more when the text has its
+  // size, and only then: what a person opens inside it later is theirs.
+  const hostText =
+    opts.renderMarkdown && typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver((drawn, self) => {
+          for (const { target } of drawn)
+            if ((target as HTMLElement).offsetHeight) {
+              self.unobserve(target);
+              scrollDown();
+            }
+        })
+      : null;
   function applyAssistantRich(
     bubble: HTMLElement,
     text: string,
@@ -2919,6 +2934,7 @@ export function createAiChatWidget(
       bubble.textContent = "";
       const dispose = opts.renderMarkdown(bubble, text);
       if (dispose) richDisposers.push(dispose);
+      hostText?.observe(bubble);
     } else {
       bubble.innerHTML = renderMarkdown(text);
     }
@@ -6578,6 +6594,7 @@ export function createAiChatWidget(
           document.removeEventListener(ev, wake);
       unbindKeyboard();
       logSize?.disconnect();
+      hostText?.disconnect();
       clearRich();
       shell?.destroy();
       teardownFrame();
