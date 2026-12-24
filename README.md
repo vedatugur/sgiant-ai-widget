@@ -314,8 +314,8 @@ with neither option) is unchanged: no list, no Stop.
 ### Your assistant's own character (3.36.0)
 
 `companion` gives you one empty box in the advanced view, large over a new
-conversation's greeting and small beside one that has begun, and tells you
-each moment of the conversation. You draw; the window says what happens:
+conversation's greeting and small at the head of the newest answer once one
+has begun, and tells you each moment of the conversation. You draw; the window says what happens:
 
 ```ts
 createAiChatWidget({

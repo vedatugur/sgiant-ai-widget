@@ -142,7 +142,7 @@ const BOXES = `(() => {
 type Box = { x: number; y: number; r: number; b: number; w: number; h: number };
 type Boxes = { face: Box; form: Box; log: Box; greet: { y: number; b: number }; over: number };
 
-test("she stands over the greeting, then beside the conversation, and covers nothing", { skip: SKIP_WITHOUT_CHROME }, async () => {
+test("she stands over the greeting, then at the head of the newest answer, and covers nothing", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     for (const [w, h, mobile] of [[1440, 900, false], [1024, 760, false], [390, 844, true]] as const) {
       const at = `${w}x${h}`;
@@ -161,16 +161,17 @@ test("she stands over the greeting, then beside the conversation, and covers not
       await page.evaluate(wait(200));
       const busy = await page.evaluate<Boxes>(BOXES);
       if (process.env.AIW_SHOTS) await page.shot(`${process.env.AIW_SHOTS}/${at}-dusunuyor.png`);
-      assert.ok(busy.face.w <= 72 && busy.face.w >= 48, `${at}: small ${busy.face.w}`);
-      const apart = busy.face.r <= busy.form.x + 1 || busy.face.b <= busy.form.y + 2;
-      assert.ok(apart, `${at}: off the message box ${JSON.stringify(busy)}`);
+      assert.equal(busy.face.w, 44, at);
+      const order = `[...document.querySelector('[class*="aiw-log"]').children].filter((e) => e.offsetHeight && !/msgactions/.test(e.className)).map((e) => /companion/.test(e.className) ? "her" : /aiw-user/.test(e.className) ? "asked" : /proposal/.test(e.className) ? "card" : /assistant/.test(e.className) ? "said" : e.className).join(" ")`;
+      assert.equal(await page.evaluate(order), "said asked her", at);
       assert.ok(busy.face.b <= h && busy.face.x >= 0 && busy.over <= 0, `${at}: on screen ${JSON.stringify(busy)}`);
-      if (w < 1200) assert.ok(busy.log.b <= busy.face.y + 1, `${at}: under the conversation`);
+      assert.ok(busy.face.b <= busy.log.b && busy.face.b <= busy.form.y, `${at}: in the conversation, off the message box`);
       await page.evaluate(`push({ type: "token", text: "Fiyatı " }); push({ type: "token", text: "hazırladım." })`);
       await page.evaluate(wait());
       await page.evaluate(`push({ type: "tool_proposal", name: "change", args: { price: 25 }, proposalId: "p1" }); push({ type: "done" }); end()`);
       await page.evaluate(wait(300));
       if (process.env.AIW_SHOTS) await page.shot(`${process.env.AIW_SHOTS}/${at}-kart.png`);
+      assert.equal(await page.evaluate(order), "said asked her said card", at);
       await page.evaluate(`document.querySelector('[class*="proposal-pending"] [class*="nav-btn"]').click()`);
       await page.evaluate(wait(200));
       assert.deepEqual(
@@ -179,6 +180,37 @@ test("she stands over the greeting, then beside the conversation, and covers not
         at
       );
     }
+  });
+});
+
+test("what the turn does is said beside her until the words come, then over the message box; the next answer takes her along", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([1024, 760]);
+    await page.evaluate(SETUP);
+    const ask = (text: string) => page.evaluate(`(() => { const i = document.querySelector("textarea"); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector('form[class*="aiw-form"]').requestSubmit(); })()`);
+    const line = `(() => { const l = document.querySelector('[class*="aiw-turnline"]'); return [l.hidden ? "" : l.textContent, l.parentElement.className.replace(/^.*?aiw-/, ""), document.querySelectorAll("#face").length, getComputedStyle(document.querySelector('[class*="companion-name"]')).display !== "none"]; })()`;
+    await ask("ilk soru");
+    await page.evaluate(wait(200));
+    await page.evaluate(`push({ type: "activity", status: "running", label: "Sayfanıza bakıyorum" })`);
+    await page.evaluate(wait());
+    assert.deepEqual(await page.evaluate(line), ["Sayfanıza bakıyorum", "companion-in", 1, false]);
+    await page.evaluate(`push({ type: "token", text: "Baktım. " })`);
+    await page.evaluate(wait(200));
+    await page.evaluate(`push({ type: "activity", status: "running", label: "Fiyatlara bakıyorum" })`);
+    await page.evaluate(wait());
+    assert.deepEqual(await page.evaluate(line), ["Fiyatlara bakıyorum", "chatcol", 1, true]);
+    await page.evaluate(`push({ type: "done" }); end()`);
+    await page.evaluate(wait(300));
+    await ask("ikinci soru");
+    await page.evaluate(wait(200));
+    const last = `document.querySelector('[class*="companion"]').previousElementSibling`;
+    const before = await page.evaluate<string>(`(() => { let e = ${last}; while (/msgactions/.test(e.className)) e = e.previousElementSibling; return e.textContent; })()`);
+    assert.match(before, /ikinci soru/);
+    assert.equal((await page.evaluate<unknown[]>(line))[1], "companion-in", "beside her again");
+    // The log is emptied and drawn again: she is still there, once.
+    await page.evaluate(`document.querySelector('[class*="aiw-log"]').innerHTML = ""`);
+    await page.evaluate(wait());
+    assert.equal(await page.evaluate(`document.querySelectorAll('[class*="aiw-log"] #face').length`), 1);
   });
 });
 

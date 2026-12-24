@@ -1472,6 +1472,9 @@ export function createAiChatWidget(
   let turnLine: HTMLElement | null = null;
   /** The host's character, told each moment (./companion). */
   let companion: Companion | null = null;
+  /** Puts the character's row where the conversation is now; idempotent. */
+  let placeCompanion: () => void = () => undefined;
+  let stopPlacing: () => void = () => undefined;
   /** The advanced view's list and frame (./advanced-shell), once built. */
   let shell: ReturnType<typeof createAdvancedShell> | null = null;
   /** The view on screen has no question in it yet: the new-chat screen. */
@@ -1480,6 +1483,7 @@ export function createAiChatWidget(
       `${PREFIX}-blank`,
       !busy && !history.some((m) => m.role === "user")
     );
+    placeCompanion();
   }
   function paintTurnLine(): void {
     if (!turnLine) return;
@@ -1488,6 +1492,7 @@ export function createAiChatWidget(
     turnLine.hidden = !text;
     const label = turnLine.lastElementChild;
     if (label) label.textContent = text ?? "";
+    placeCompanion();
     companion?.sync();
   }
   /** Recompute `busy` for the CURRENT view (call after any switch or any
@@ -4411,17 +4416,55 @@ export function createAiChatWidget(
     attBar,
     form
   );
-  // THE HOST'S CHARACTER (3.36.0) stands in a row of its own with the status
-  // line, so what it is doing is said beside it. Only the box is hidden from
-  // screen readers; the status line stays the live region it is.
+  // THE HOST'S CHARACTER (3.36.0) stands over a new conversation's greeting,
+  // and then at the head of the newest answer: it is the one speaking. What
+  // the turn is doing is said beside it until the answer's words are there;
+  // from then on over the message box, because a long answer carries the head
+  // out of sight. The box and the name are hidden from screen readers; the
+  // status line stays the live region it is.
   if (opts.companion && inApp && !opts.preview) {
     const row = el("div", `${PREFIX}-companion`);
     const inner = el("div", `${PREFIX}-companion-in`);
     const box = el("div", `${PREFIX}-companion-box`);
     box.setAttribute("aria-hidden", "true");
-    turnLine.before(row);
-    inner.append(box, turnLine);
+    const name = el("span", `${PREFIX}-companion-name`);
+    name.textContent = opts.title ?? "";
+    name.setAttribute("aria-hidden", "true");
+    const line = turnLine;
+    line.before(row);
+    inner.append(box, name, line);
     row.append(inner);
+    placeCompanion = () => {
+      const blank = panel.classList.contains(`${PREFIX}-blank`);
+      let before: Element | null = null;
+      if (!blank) {
+        const mine = log.querySelectorAll(`:scope > .${PREFIX}-msg.${PREFIX}-user`);
+        const last = mine[mine.length - 1];
+        before = last ? last.nextElementSibling : row.parentElement === log ? row : null;
+        // The question's own buttons stay with the question.
+        while (before?.classList.contains(`${PREFIX}-msgactions`))
+          before = before.nextElementSibling;
+      }
+      if (blank) {
+        if (row.parentElement !== chatCol) meterEl.before(row);
+      } else if (before !== row) log.insertBefore(row, before);
+      let next = blank ? null : row.nextElementSibling;
+      while (
+        next &&
+        !(next.matches(`.${PREFIX}-msg.${PREFIX}-assistant`) && next.textContent?.trim())
+      )
+        next = next.nextElementSibling;
+      if (next) {
+        if (line.parentElement !== chatCol) meterEl.before(line);
+      } else if (line.parentElement !== inner) inner.append(line);
+    };
+    // The log is emptied and drawn again from many places (a switch, an edit,
+    // a transcript): the row is put back before the next frame, whoever did it.
+    if (typeof MutationObserver !== "undefined") {
+      const moved = new MutationObserver(() => placeCompanion());
+      moved.observe(log, { childList: true });
+      stopPlacing = () => moved.disconnect();
+    }
     companion = createCompanion(opts.companion(box), {
       input,
       busy: () => isThreadPending(threadId),
@@ -6587,6 +6630,7 @@ export function createAiChatWidget(
       // the document: a window redrawn many times (a preview) must not leave
       // one listener behind each time (QA on #592).
       motion?.destroy();
+      stopPlacing();
       companion?.destroy();
       if (dozeTimer) clearTimeout(dozeTimer);
       if (dozeAfter > 0)
