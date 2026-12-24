@@ -526,7 +526,13 @@ export function createTurnStream(ctx: TurnStreamContext) {
     let drew: Waiting | null = null;
     if (!isRegen && (!held || held.draw === true)) {
       const before = log.lastElementChild;
-      const bubble = addMsg(log, "user", content, atts.length ? atts : undefined);
+      const bubble = addMsg(
+        log,
+        "user",
+        content,
+        atts.length ? atts : undefined,
+        opts.resolveMediaUrls
+      );
       const entry: StoredMsg = {
         role: "user",
         content,

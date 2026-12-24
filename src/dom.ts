@@ -296,19 +296,45 @@ export function addMsg(
   log: HTMLElement,
   role: "user" | "assistant",
   text: string,
-  attachments?: { kind: string; filename: string; contentType: string }[]
+  attachments?: {
+    mediaId?: string;
+    kind: string;
+    filename: string;
+    contentType: string;
+  }[],
+  /** The host's `resolveMediaUrls`: a photo is then drawn as itself, and one
+   *  that cannot be read keeps its name. */
+  pictures?: (ids: string[]) => Promise<Record<string, string>>
 ): HTMLElement {
   // Attachment chips render as their own row above the text bubble so a
   // file-only turn (no text) still shows what the user sent.
   if (attachments && attachments.length) {
     const chips = el("div", `${PREFIX}-atts ${PREFIX}-${role}`);
+    const photos: Array<[string, HTMLElement]> = [];
     for (const a of attachments) {
       const chip = el("span", `${PREFIX}-att`);
       chip.title = `${a.filename} (${a.contentType})`;
       chip.textContent = `${attIcon(a.kind)} ${a.filename}`;
       chips.appendChild(chip);
+      if (a.kind === "image" && a.mediaId) photos.push([a.mediaId, chip]);
     }
     log.appendChild(chips);
+    if (pictures && photos.length)
+      void pictures(photos.map(([id]) => id))
+        .then((urls) => {
+          for (const [id, chip] of photos) {
+            const url = urls?.[id];
+            if (!url) continue;
+            const img = el("img", `${PREFIX}-att-pic`) as HTMLImageElement;
+            img.alt = chip.title;
+            img.addEventListener("load", () => {
+              chip.classList.add(`${PREFIX}-att-photo`);
+              chip.replaceChildren(img);
+            });
+            img.src = url;
+          }
+        })
+        .catch(() => undefined);
   }
   const msg = el("div", `${PREFIX}-msg ${PREFIX}-${role}`);
   msg.textContent = text;

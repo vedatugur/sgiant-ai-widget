@@ -56,6 +56,9 @@ export interface Uploads {
   fileInput: HTMLInputElement | null;
   /** Hands the staged attachments to a turn and empties the bar's list. */
   takeStaged: () => WidgetAtt[];
+  /** Files already on the server, put with the next message (an edited
+   *  question keeps the ones it was sent with). */
+  stage: (atts: readonly WidgetAtt[]) => void;
   /** A file is attached or still on its way up: there is something to send. */
   hasStaged: () => boolean;
   /**
@@ -147,12 +150,20 @@ export function createUploads(ctx: UploadsContext): Uploads {
       fd.append("session", "1");
       const threadId = ctx.getThreadId();
       if (threadId) fd.append("threadId", threadId);
-      const res = await fetch(uploadEndpoint, {
-        method: "POST",
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-        credentials: opts.withCredentials ? "include" : "same-origin",
-        body: fd,
-        ...(slot.stop ? { signal: slot.stop.signal } : {}),
+      const put = (): Promise<Response> =>
+        fetch(uploadEndpoint, {
+          method: "POST",
+          headers: token ? { authorization: `Bearer ${token}` } : {},
+          credentials: opts.withCredentials ? "include" : "same-origin",
+          body: fd,
+          ...(slot.stop ? { signal: slot.stop.signal } : {}),
+        });
+      // A connection that dropped gets one more try (3.39.0); an answer of
+      // the server's, or a file the person took away, does not.
+      const res = await put().catch(async (e: unknown) => {
+        if (slot.stop?.signal.aborted) throw e;
+        await new Promise((r) => setTimeout(r, 700));
+        return put();
       });
       const j = res.ok
         ? ((await res.json()) as {
@@ -257,6 +268,10 @@ export function createUploads(ctx: UploadsContext): Uploads {
       const atts = attached();
       slots = [];
       return atts;
+    },
+    stage: (atts) => {
+      slots.push(...atts.map((att) => ({ name: att.filename, att })));
+      renderStaged();
     },
     hasStaged: () => slots.some((s) => !s.err),
     whenLanded: () =>

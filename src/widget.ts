@@ -3153,7 +3153,8 @@ export function createAiChatWidget(
         // the transcript FROM (bubble, or attachment row before it).
         const before = log.lastChild;
         if (it.role === "assistant") addAssistantMessage(it.content);
-        else addMsg(log, it.role, it.content);
+        else
+          addMsg(log, it.role, it.content, it.attachments, opts.resolveMediaUrls);
         // Persisted per-turn token caption — the live stream draws this under
         // the reply, but this reload runs right after the turn and used to
         // wipe it. Rendered from the stored counts so it also survives reopen
@@ -3163,7 +3164,11 @@ export function createAiChatWidget(
             usageBadge(it.inputTokens ?? 0, it.outputTokens ?? 0)
           );
         }
-        history.push({ role: it.role, content: it.content });
+        history.push({
+          role: it.role,
+          content: it.content,
+          ...(it.attachments ? { attachments: it.attachments } : {}),
+        });
         // Branch controls (edit / regenerate / ‹n/m›) on branching hosts, and/or
         // the per-message vote when a vote endpoint is wired. Not on a branching
         // host's id-less message: that is the question a page load cut off
@@ -3323,6 +3328,8 @@ export function createAiChatWidget(
       // Drop the old (now off-branch) DOM, then stream the edited turn; the
       // reload in `send` brings back the canonical ids + ‹n/m› switchers.
       removeFrom(anchor);
+      // The files it was sent with go with it again.
+      if (item.attachments) uploads.stage(item.attachments);
       void send(text, { parentId: item.parentId ?? null });
     };
     cancel.addEventListener("click", restore);
@@ -3602,7 +3609,8 @@ export function createAiChatWidget(
       for (const m of history)
         if (m.sent) drawKeptSent(m.sent);
         else if (m.role === "assistant") addAssistantMessage(m.content);
-        else addMsg(log, m.role, m.content, m.attachments);
+        else
+          addMsg(log, m.role, m.content, m.attachments, opts.resolveMediaUrls);
       reofferSiteForm();
     } else if (opts.greeting) {
       addAssistantMessage(opts.greeting);

@@ -824,6 +824,8 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-att>span{overflow:hidden;text-overflow:ellipsis}
 .${PREFIX}-atts{display:flex;flex-wrap:wrap;gap:6px;max-width:92%}
 .${PREFIX}-atts.${PREFIX}-user{align-self:flex-end;justify-content:flex-end}
+.${PREFIX}-att-photo{padding:0;overflow:hidden;max-width:none}
+.${PREFIX}-att-pic{display:block;width:96px;height:96px;object-fit:cover}
 .${PREFIX}-att-x{border:none;background:transparent;color:var(--aiw-muted);font-size:var(--aiw-font-lg);line-height:1;cursor:pointer;padding:0 0 0 2px}
 .${PREFIX}-att-x:hover{color:#e11}
 .${PREFIX}-att-going{color:var(--aiw-muted);border-style:dashed}

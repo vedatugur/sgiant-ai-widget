@@ -28,6 +28,9 @@ export type LoadedThreadItem =
       model?: string;
       /** Parent turn in the conversation tree (null on a root message). */
       parentId?: string | null;
+      /** The files a question was sent with (3.39.0), drawn above it as they
+       *  were when it was sent. */
+      attachments?: ReplayAttachment[];
       /** Persisted per-turn token spend (assistant messages) — replays the
        *  ↑/↓ tokens caption that the live stream draws, so it survives the
        *  end-of-turn thread reload and thread reopen. Shown even on the free
@@ -136,6 +139,33 @@ export interface ReplayProposalItem {
   /** The host's account of an applied write: its sentence and a link. */
   result?: { message?: string; href?: string; hrefLabel?: string };
 }
+/** One file of a saved question. */
+export interface ReplayAttachment {
+  mediaId: string;
+  kind: string;
+  filename: string;
+  contentType: string;
+}
+
+/** The files of a saved message, as the server keeps them; what is not one
+ *  is left out. */
+function attachmentsOf(raw: unknown): ReplayAttachment[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r) => {
+    const a = (r ?? {}) as Record<string, unknown>;
+    if (typeof a.mediaId !== "string" || typeof a.filename !== "string")
+      return [];
+    return [
+      {
+        mediaId: a.mediaId,
+        filename: a.filename,
+        kind: typeof a.kind === "string" ? a.kind : "doc",
+        contentType: typeof a.contentType === "string" ? a.contentType : "",
+      },
+    ];
+  });
+}
+
 /** The message variant of a replay item (carries the branch metadata). */
 export type ReplayMessageItem = Extract<
   LoadedThreadItem,
@@ -284,6 +314,8 @@ export function buildThreadReplay(payload: {
     role: string;
     content: string;
     createdAt?: string;
+    /** The files a question was sent with. */
+    attachments?: unknown;
     /** Persisted per-turn token spend (assistant rows; both read endpoints
      *  return them) — carried into the replay's tokens caption. */
     inputTokens?: number | null;
@@ -329,10 +361,16 @@ export function buildThreadReplay(payload: {
     // A row whose content is not a text (a plain-JS host can hand over
     // anything) is not a message to draw; it threw here and took the whole
     // conversation with it.
-    if ((m.role === "user" || m.role === "assistant") && said(m.content)) {
+    const files = m.role === "user" ? attachmentsOf(m.attachments) : [];
+    // A question may be its files alone.
+    if (
+      (m.role === "user" || m.role === "assistant") &&
+      (said(m.content) || files.length)
+    ) {
       const item: ReplayMessageItem = {
         role: m.role,
-        content: m.content,
+        content: said(m.content) ? m.content : "",
+        ...(files.length ? { attachments: files } : {}),
         ...(m.id ? { id: m.id } : {}),
         ...(m.parentId !== undefined ? { parentId: m.parentId } : {}),
         ...(m.inputTokens ? { inputTokens: m.inputTokens } : {}),
