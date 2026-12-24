@@ -43,7 +43,13 @@ export interface StreamFrame {
   questionId?: string;
   prompt?: string;
   context?: string;
-  options?: Array<{ id: string; label: string; description?: string }>;
+  options?: Array<{
+    id: string;
+    label: string;
+    description?: string;
+    /** A picture of the library, drawn small beside the label (3.38.0). */
+    mediaId?: string;
+  }>;
   multi?: boolean;
   critical?: boolean;
   /** activity frame — a live agent process step (running → ok/error). */

@@ -116,7 +116,13 @@ export interface DecisionCards {
     questionId: string;
     prompt: string;
     context?: string;
-    options?: Array<{ id: string; label: string; description?: string }>;
+    options?: Array<{
+    id: string;
+    label: string;
+    description?: string;
+    /** A picture of the library, drawn small beside the label (3.38.0). */
+    mediaId?: string;
+  }>;
     multi?: boolean;
     critical?: boolean;
     /** Replayed after the person's answer: the prompt, read-only. */
@@ -282,37 +288,49 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
       refreshApplyAll();
     }
   });
+  /** Pictures of the library in their places, once the host says where they
+   *  are; one it cannot resolve, or that will not load, leaves its place. */
+  function fillPics(
+    pics: ReadonlyArray<{ id: string; img: HTMLImageElement }>,
+    left?: () => void
+  ): void {
+    const resolve = ctx.opts.resolveMediaUrls;
+    if (!pics.length || !resolve) return;
+    const drop = (img: HTMLImageElement): void => {
+      img.remove();
+      left?.();
+    };
+    for (const { img } of pics)
+      img.addEventListener("error", () => drop(img));
+    void Promise.resolve()
+      .then(() => resolve(pics.map((p) => p.id)))
+      .catch(() => ({}) as Record<string, string>)
+      .then((urls) => {
+        for (const { id, img } of pics) {
+          const src = urls?.[id];
+          if (src) img.src = src;
+          else drop(img);
+        }
+      });
+  }
   /** The pictures of a change, small, in one row. Their place is kept while
    *  they load; one the host cannot resolve leaves none. */
   function addMedia(
     wrap: HTMLElement,
     media: ReadonlyArray<{ id: string; alt?: string }>
   ): void {
-    const resolve = ctx.opts.resolveMediaUrls;
-    if (!media.length || !resolve) return;
+    if (!media.length || !ctx.opts.resolveMediaUrls) return;
     const row = el("div", `${PREFIX}-proposal-pics`);
     const pics = media.map((m) => {
       const img = el("img", `${PREFIX}-proposal-pic`) as HTMLImageElement;
       img.alt = m.alt ?? ctx.imageAlt;
-      img.addEventListener("error", () => {
-        img.remove();
-        if (!row.children.length) row.remove();
-      });
       row.appendChild(img);
       return { id: m.id, img };
     });
     wrap.appendChild(row);
-    void Promise.resolve()
-      .then(() => resolve(media.map((m) => m.id)))
-      .catch(() => ({}) as Record<string, string>)
-      .then((urls) => {
-        for (const { id, img } of pics) {
-          const src = urls?.[id];
-          if (src) img.src = src;
-          else img.remove();
-        }
-        if (!row.children.length) row.remove();
-      });
+    fillPics(pics, () => {
+      if (!row.children.length) row.remove();
+    });
   }
   /**
    * Render a `question` frame — the assistant asking the human to DECIDE.
@@ -331,7 +349,13 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
     questionId: string;
     prompt: string;
     context?: string;
-    options?: Array<{ id: string; label: string; description?: string }>;
+    options?: Array<{
+    id: string;
+    label: string;
+    description?: string;
+    /** A picture of the library, drawn small beside the label (3.38.0). */
+    mediaId?: string;
+  }>;
     multi?: boolean;
     critical?: boolean;
     answered?: boolean;
@@ -419,9 +443,18 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
         confirm.disabled = true;
         confirm.addEventListener("click", () => deliver([...picked]));
       }
+      const pics: Array<{ id: string; img: HTMLImageElement }> = [];
       for (const o of q.options) {
         const b = el("button", `${PREFIX}-question-opt`) as HTMLButtonElement;
         b.type = "button";
+        if (o.mediaId && ctx.opts.resolveMediaUrls) {
+          b.classList.add(`${PREFIX}-question-opt-pic`);
+          const img = el("img", `${PREFIX}-question-pic`) as HTMLImageElement;
+          // The label beside it says what it is.
+          img.alt = "";
+          b.appendChild(img);
+          pics.push({ id: o.mediaId, img });
+        }
         const lab = el("span", `${PREFIX}-question-opt-label`);
         lab.textContent = o.label;
         b.appendChild(lab);
@@ -445,6 +478,11 @@ export function createDecisionCards(ctx: DecisionCardContext): DecisionCards {
         list.appendChild(b);
       }
       wrap.appendChild(list);
+      fillPics(pics, () => {
+        for (const b of list.children)
+          if (!b.querySelector("img"))
+            b.classList.remove(`${PREFIX}-question-opt-pic`);
+      });
       if (confirm) wrap.appendChild(confirm);
     } else {
       // Free text.

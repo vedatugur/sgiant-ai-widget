@@ -212,6 +212,13 @@ widget reads nothing inside it; it hands it to `proposalSummary` and
 `onApplyProposal` with the `proposalId` (README, "Phrasing a proposal card").
 Save the same value in the payload above and a replayed card gets it too.
 
+### A question whose choices are pictures
+
+Since 3.38.0 a choice of a `question` frame may name a picture of your library:
+`options: [{ id, label, description?, mediaId? }]`. It is drawn small beside
+the label, through `resolveMediaUrls`; one that is not resolved leaves the
+choice as it was, words alone.
+
 ### A question that outlives its stream
 
 A `question` frame draws its card only while the turn is live on the

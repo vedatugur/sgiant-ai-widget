@@ -413,7 +413,12 @@ export function injectStyles(): void {
 .${PREFIX}-question-opt{display:flex;flex-direction:column;gap:2px;text-align:left;padding:9px 11px;border-radius:var(--aiw-radius-md);border:1px solid var(--aiw-border);background:var(--aiw-surface);color:var(--aiw-text);cursor:pointer;font:inherit;transition:border-color .14s ease,background .14s ease}
 .${PREFIX}-question-opt:hover{border-color:var(--aiw-accent);background:var(--aiw-surface-raised)}
 .${PREFIX}-question-opt-on{border-color:var(--aiw-accent);background:var(--aiw-surface-raised)}
-.${PREFIX}-question-opt-label{font-size:var(--aiw-font-sm);font-weight:600}
+/* A choice that is a picture: small, with its words beside it. */
+.${PREFIX}-question-opt-pic{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-content:center;align-items:center;min-height:72px}
+.${PREFIX}-question-opt-pic>:not(img){grid-column:2}
+.${PREFIX}-question-opt-pic>.${PREFIX}-question-opt-label:last-child{grid-row:1/span 2}
+.${PREFIX}-question-pic{grid-row:1/span 2;width:72px;height:54px;object-fit:cover;border-radius:var(--aiw-radius-md);background:var(--aiw-surface-2)}
+.${PREFIX}-question-opt-label{overflow-wrap:anywhere;font-size:var(--aiw-font-sm);font-weight:600}
 .${PREFIX}-question-opt-desc{font-size:var(--aiw-font-xs);color:var(--aiw-muted);line-height:1.4}
 .${PREFIX}-question-free{display:flex;gap:6px;margin-top:2px}
 .${PREFIX}-question-input{flex:1 1 auto;min-width:0;padding:9px 11px;border-radius:var(--aiw-radius-md);border:1px solid var(--aiw-border);background:var(--aiw-surface);color:var(--aiw-text);font:inherit;font-size:var(--aiw-font-sm)}
