@@ -435,6 +435,10 @@ test("in a browser: slot, PUT and DELETE carry exactly the contract's bodies and
       // focus goes to the next file's remove button.
       await page.evaluate(`${FORM}.querySelector(".${P}-file-remove").click()`);
       assert.ok(await until(page, `${FORM}.querySelectorAll(".${P}-file-item").length === 1`));
+      // The row goes at once and the request leaves beside it: on a slow
+      // machine it had not arrived yet (the 3.39.0 release run).
+      for (let i = 0; i < 40 && !api.of("DELETE", /\/files\//).length; i++)
+        await new Promise((r) => setTimeout(r, 50));
       const dels = api.of("DELETE", /\/files\//);
       assert.equal(dels.length, 1);
       assert.equal(dels[0]!.path, put1.path);
