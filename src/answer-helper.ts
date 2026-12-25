@@ -32,7 +32,7 @@
  */
 import { PREFIX } from "./prefix";
 import { buildDateRange } from "./date-range";
-import { buildStepper } from "./booking-fields";
+import { buildStepper } from "./booking-guests";
 import { formatDay, isIsoDate } from "./availability";
 import { fill, intlLang, plural, type BookingWords } from "./page-words";
 

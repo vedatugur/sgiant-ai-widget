@@ -434,7 +434,7 @@ test(
           primary: [...document.querySelectorAll(".${P}-avail .${P}-avail-primary")].map((b) => b.textContent),
           note: [...document.querySelectorAll(".${P}-avail-note")].some((n) => n.textContent.includes("This is a request")),
         })`);
-        assert.equal(seen.none, "None of the rooms are free for these dates.");
+        assert.equal(seen.none, "We have no rooms available for these dates.");
         assert.deepEqual(seen.buttons, ["Try other dates"]);
         assert.deepEqual(seen.primary, ["Try other dates"]);
         assert.equal(seen.note, false, "no 'this is a request' where none can be sent");

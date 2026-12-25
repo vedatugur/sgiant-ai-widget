@@ -218,7 +218,7 @@ test("the first card of a several-room check says the rooms and the server's tot
     })()`);
     assert.match(got.meta!, /3 oda için/);
     assert.match(got.rooms!, /Oda 3.*2 yetişkin, 1 çocuk \(4 yaş\) ve 1 bebek \(0–1 yaş\)/);
-    assert.equal(got.this, "Bu karttaki fiyatlar Oda 1 ve Oda 2 için.");
+    assert.equal(got.this, "Buradaki fiyatlar Oda 1 ve Oda 2 için.");
     assert.match(got.totals!, /Tüm odalar için toplam/);
     assert.match(got.totals!, /Oda 3₺26\.880,00/);
     // The total is said in words beside the figure, not by a colour alone.

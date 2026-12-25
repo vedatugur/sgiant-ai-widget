@@ -257,7 +257,7 @@ test(
       const said = (await confirmations(page)).map((t) => t.trim());
       assert.equal(said.length, 3);
       assert.match(said[0], /Deniz manzaralı oda/, "the first is thanked");
-      assert.equal(said[1], "Bu rezervasyon talebini zaten gönderdiniz. Otel size dönüş yapacak.", "the server's sentence, not the page's");
+      assert.equal(said[1], "Bu rezervasyon talebini zaten gönderdiniz. Size döneceğiz.", "the server's sentence, not the page's");
       assert.match(said[2], /Aile odası/, "other dates are a new request");
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-br-sent").length`), 2);
       const stored = JSON.parse(await page.evaluate<string>(`sessionStorage.getItem(${JSON.stringify(STORE)})`));

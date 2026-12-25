@@ -2128,7 +2128,10 @@ function build(
                 },
               }
             : undefined,
-          several
+          several,
+          // Sent from the visit: no card was shown, and the server takes the
+          // rooms typed into the form (3.40.0).
+          !inConversation
         );
       },
       mount(c) {

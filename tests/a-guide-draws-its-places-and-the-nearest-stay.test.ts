@@ -371,8 +371,8 @@ test(
           primary: document.querySelector(".${P}-avail-nearest button").classList.contains("${P}-avail-primary"),
           cards: document.querySelectorAll(".${P}-avail").length,
         }))()`);
-        assert.equal(before.head, "Otel bu tarihlerde kapalı.");
-        assert.match(before.near, /^En yakın boş tarihler: 2\s?–\s?5 Mart 2027$/u);
+        assert.equal(before.head, "Bu tarihlerde kapalıyız.");
+        assert.match(before.near, /^En yakın müsait tarihler: 2\s?–\s?5 Mart 2027$/u);
         assert.equal(before.btn, "Bu tarihlere bak");
         assert.ok(before.primary);
         assert.equal(before.cards, 1, "the found stay is not drawn until asked for");
@@ -393,9 +393,9 @@ test(
       // A card without a code (an older server) keeps the window's own line;
       // a code it does not know is read as "none free".
       for (const [over, head] of [
-        [{}, "Bu tarihlerde boş oda yok."],
-        [{ notice: { code: "something_new" } }, "Bu tarihlerde boş oda yok."],
-        [{ notice: { code: "none_free" } }, "Bu tarihlerde boş oda yok."],
+        [{}, "Bu tarihlerde müsait odamız yok."],
+        [{ notice: { code: "something_new" } }, "Bu tarihlerde müsait odamız yok."],
+        [{ notice: { code: "none_free" } }, "Bu tarihlerde müsait odamız yok."],
       ] as const) {
         await page.open([1280, 900]);
         await mount(page, "https://api.example", { reply: `Yok.\n\n[[availability:{"id":"${ASKED}"}]]`, cards: { [ASKED]: availCard(over) } });

@@ -46,7 +46,7 @@ import {
   type CardRoom,
 } from "./availability";
 import { buildDateRange, type DateRangeControl } from "./date-range";
-import { buildAges, buildStepper } from "./booking-fields";
+import { buildAges, buildStepper } from "./booking-guests";
 import { firstChoice, type RoomsAsked } from "./booking-rooms";
 import { fill, plural, type BookingWords } from "./page-words";
 import { readItem, writeItem } from "./storage";

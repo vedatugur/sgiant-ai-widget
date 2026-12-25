@@ -18,11 +18,15 @@
  *    language to pick from.
  *
  * Every other field, the consent, the errors and the send are the form's.
- * Also here: the stepper and the ages, which the card's "Try other dates"
- * uses too, and what the form says once it is sent.
+ * Also here: what the form says once it is sent.
+ *
+ * THE PAGE'S OWN BUTTON opens the form with no card (3.40.0): the visitor may
+ * then add rooms to it (./booking-more-rooms), and every room is sent.
  */
 import { PREFIX } from "./prefix";
 import { buildDateRange } from "./date-range";
+import { buildAges, buildStepper, type AgesControl } from "./booking-guests";
+import { anyRoomAt, buildMoreRooms, type MoreRooms, type TypedRoom } from "./booking-more-rooms";
 import {
   daysBetween,
   formatStay,
@@ -37,6 +41,7 @@ import { fill, intlLang, plural, type BookingWords } from "./page-words";
 import {
   prefillFor,
   selectHint,
+  type CustomField,
   type SiteFormDef,
   type SiteFormExtras,
   type SiteFormField,
@@ -47,169 +52,6 @@ function n<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string): HTMLEle
   const e = document.createElement(tag);
   if (cls) e.className = cls.split(" ").map((c) => `${PREFIX}-${c}`).join(" ");
   return e;
-}
-
-const MINUS =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>';
-const PLUS =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
-
-export interface Stepper {
-  node: HTMLElement;
-  input: HTMLInputElement;
-  value(): number;
-  set(v: number): void;
-}
-
-/** A whole number with a minus and a plus beside it. */
-export function buildStepper(o: {
-  id: string;
-  label: string;
-  min: number;
-  max: number;
-  value: number;
-  words: Pick<BookingWords, "fewer" | "more">;
-  onChange?: (v: number) => void;
-}): Stepper {
-  const wrap = n("div", "step");
-  const minus = n("button", "step-btn");
-  minus.type = "button";
-  minus.innerHTML = MINUS;
-  minus.setAttribute("aria-label", fill(o.words.fewer, { label: o.label }));
-  minus.setAttribute("aria-controls", o.id);
-  const input = n("input", "field step-in");
-  input.type = "number";
-  input.inputMode = "numeric";
-  input.id = o.id;
-  input.min = String(o.min);
-  input.max = String(o.max);
-  input.step = "1";
-  const plus = n("button", "step-btn");
-  plus.type = "button";
-  plus.innerHTML = PLUS;
-  plus.setAttribute("aria-label", fill(o.words.more, { label: o.label }));
-  plus.setAttribute("aria-controls", o.id);
-  wrap.append(minus, input, plus);
-  const clamp = (v: number) => Math.min(o.max, Math.max(o.min, Math.round(v)));
-  const current = () => {
-    const v = Number(input.value);
-    return Number.isFinite(v) && input.value.trim() !== "" ? v : NaN;
-  };
-  const paint = () => {
-    const v = current();
-    minus.disabled = !(v > o.min);
-    plus.disabled = !(v < o.max) && !Number.isNaN(v);
-  };
-  const set = (v: number, tell = true) => {
-    input.value = String(clamp(v));
-    paint();
-    if (tell) o.onChange?.(Number(input.value));
-  };
-  minus.addEventListener("click", () => set((Number.isNaN(current()) ? o.min + 1 : current()) - 1));
-  plus.addEventListener("click", () => set((Number.isNaN(current()) ? o.min - 1 : current()) + 1));
-  input.addEventListener("input", () => {
-    paint();
-    const v = current();
-    if (!Number.isNaN(v) && v >= o.min && v <= o.max && Number.isInteger(v)) o.onChange?.(v);
-  });
-  input.addEventListener("change", () => {
-    if (!Number.isNaN(current())) set(current());
-  });
-  set(o.value, false);
-  return { node: wrap, input, value: () => current(), set: (v) => set(v) };
-}
-
-export interface AgesControl {
-  node: HTMLElement;
-  setCount(count: number): void;
-  /** Every age chosen, in order; null when one is missing. */
-  ages(): number[] | null;
-  count(): number;
-  /** The pickers still empty (3.6.1): only these are marked when the ages
-   *  are checked, and their number is said. */
-  empty(): HTMLSelectElement[];
-  set(ages: number[]): void;
-  focus(): void;
-}
-
-/** One age per child, following the children's number. */
-export function buildAges(o: {
-  id: string;
-  lang: string;
-  count: number;
-  ages: number[];
-  words: Pick<BookingWords, "childAge" | "agePick" | "ageUnder1" | "ageYears">;
-  labelledBy?: string;
-}): AgesControl {
-  const box = n("div", "ages");
-  box.setAttribute("role", "group");
-  if (o.labelledBy) box.setAttribute("aria-labelledby", o.labelledBy);
-  const kept: string[] = o.ages.map(String);
-  let count = 0;
-  const draw = () => {
-    box.replaceChildren();
-    for (let i = 0; i < count; i++) {
-      const cell = n("div", "age");
-      const id = `${o.id}-${i}`;
-      const lab = n("label", "age-l");
-      lab.htmlFor = id;
-      lab.textContent = fill(o.words.childAge, { n: new Intl.NumberFormat(intlLang(o.lang)).format(i + 1) });
-      const sel = n("select", "field age-s");
-      sel.id = id;
-      const empty = n("option");
-      empty.value = "";
-      empty.textContent = o.words.agePick;
-      sel.append(empty);
-      for (let a = 0; a <= 17; a++) {
-        const opt = n("option");
-        opt.value = String(a);
-        opt.textContent = a === 0 ? o.words.ageUnder1 : plural(o.words.ageYears, a, o.lang);
-        sel.append(opt);
-      }
-      sel.value = kept[i] ?? "";
-      sel.addEventListener("change", () => {
-        kept[i] = sel.value;
-        // Chosen: this picker is no longer the one that is missing.
-        if (sel.value !== "") sel.removeAttribute("aria-invalid");
-      });
-      cell.append(lab, sel);
-      box.append(cell);
-    }
-  };
-  const setCount = (c: number) => {
-    const next = Math.max(0, Math.min(12, Math.round(c) || 0));
-    if (next === count) return;
-    count = next;
-    draw();
-  };
-  setCount(o.count);
-  return {
-    node: box,
-    setCount,
-    count: () => count,
-    ages() {
-      const out: number[] = [];
-      for (let i = 0; i < count; i++) {
-        const v = kept[i];
-        if (v === undefined || v === "") return null;
-        out.push(Number(v));
-      }
-      return out;
-    },
-    set(ages) {
-      kept.length = 0;
-      kept.push(...ages.map(String));
-      draw();
-    },
-    empty: () =>
-      [...box.querySelectorAll<HTMLSelectElement>("select")].filter((x) => x.value === ""),
-    // The first one still to choose, else the first.
-    focus: () =>
-      (
-        [...box.querySelectorAll<HTMLSelectElement>("select")].find((x) => x.value === "") ??
-        box.querySelector<HTMLSelectElement>("select")
-      )?.focus(),
-  };
 }
 
 /** ISO 3166 regions a guest may come from; named by `Intl.DisplayNames`. */
@@ -258,7 +100,9 @@ export function bookingExtras(
   ctx: BookingFormContext,
   onRefused?: SiteFormExtras["onRefused"],
   /** One request for several rooms: every room the card offered. */
-  several?: RoomsAsked
+  several?: RoomsAsked,
+  /** The page's own button opened it: rooms may be added (3.40.0). */
+  addsRooms = false
 ): SiteFormExtras {
   const w = ctx.words;
   const lang = ctx.lang;
@@ -270,7 +114,90 @@ export function bookingExtras(
   const followChildren = (c: number) => {
     childrenNow = c;
     ages?.setCount(c);
-    if (agesBox) agesBox.hidden = c <= 0;
+    hideAges(c <= 0);
+  };
+  /** With no child there is nothing to say; but the box may hold the added
+   *  rooms, and then only what is the ages' own goes. */
+  const hideAges = (none: boolean) => {
+    if (!agesBox) return;
+    if (!more || lastRoomField?.role !== "children_ages") agesBox.hidden = none;
+    else
+      for (const x of agesBox.children)
+        if (x instanceof HTMLElement && x !== more.node && !x.classList.contains(`${PREFIX}-form-err`)) x.hidden = none;
+  };
+
+  // ROOMS ADDED TO THE FORM (3.40.0): under the last of the first room's own
+  // fields, whichever the business's form has. One without dates or adults
+  // cannot say a second room.
+  const roomFields = def.fields.filter(
+    (f) =>
+      ((f.role === "adults" || f.role === "children") && f.type === "number") ||
+      (f.role === "children_ages" && hasChildren) ||
+      isRoomField(f)
+  );
+  const adultsField = roomFields.find((f) => f.role === "adults");
+  const more: MoreRooms | null =
+    addsRooms && !several && adultsField && def.fields.some((f) => f.role === "stay" && f.type === "dateRange")
+      ? buildMoreRooms({
+          words: w,
+          lang,
+          adults: adultsField,
+          children: roomFields.find((f) => f.role === "children") ?? null,
+          room: roomFields.find(isRoomField) ?? null,
+          onChange: () => {
+            if (firstName) firstName.hidden = !more?.count();
+          },
+        })
+      : null;
+  const lastRoomField = roomFields[roomFields.length - 1];
+  let firstName: HTMLElement | null = null;
+  /** The rooms' block at the end of the first room's last field, and that
+   *  field held back while an added room misses a child's age. */
+  const withMore = (f: SiteFormField, c: CustomField): CustomField => {
+    if (!more || f !== lastRoomField) return c;
+    const missing = () => more.missing().length;
+    return {
+      ...c,
+      mount: (box) => {
+        box.insertBefore(more.node, box.querySelector(`.${PREFIX}-form-err`));
+        c.mount?.(box);
+      },
+      check: (v) => c.check?.(v) ?? (missing() ? plural(w.agesMissing, missing(), lang) : null),
+      invalid: () =>
+        // The first room's own problem marks its own controls, never an
+        // added room's.
+        (c.check?.(c.read()) ?? null) === null && missing()
+          ? more.missing()
+          : (c.invalid?.() ?? [...c.node.querySelectorAll<HTMLElement>("input,select")]),
+      focus: () => (missing() ? more.missing()[0]!.focus() : c.focus?.()),
+    };
+  };
+  /** Every room of the form now, the first as its own fields say it. */
+  const typed = (answers: Record<string, SiteFormValue>): TypedRoom[] | null => {
+    if (!more?.count()) return null;
+    const first = sentFacts(def, answers);
+    const at = def.fields.find(isRoomField);
+    const chosen = at ? answers[at.id] : undefined;
+    const i = typeof chosen === "string" && chosen ? (at!.optionValues ?? at!.options)!.indexOf(chosen) : -1;
+    const own = i >= 0 && i !== anyRoomAt(at!);
+    return [
+      {
+        adults: first.adults ?? 1,
+        childrenAges: first.childrenAges ?? [],
+        room: own ? (chosen as string) : null,
+        ...(own ? { shown: at!.options![i]! } : {}),
+      },
+      ...more.rooms(),
+    ];
+  };
+  const firstReads = new Map<string, () => SiteFormValue | undefined>();
+  const firstAnswers = (): Record<string, SiteFormValue> => {
+    const out: Record<string, SiteFormValue> = {};
+    for (const [id, read] of firstReads) {
+      const v = read();
+      if (v !== undefined) out[id] = v;
+    }
+    return out;
   };
 
   let rooms: RoomsControl | null = null;
@@ -318,6 +245,11 @@ export function bookingExtras(
   };
 
   const drawField: NonNullable<SiteFormExtras["drawField"]> = (f, pre, ui) => {
+    const drawn = drawOwn(f, pre, ui);
+    if (drawn && more) firstReads.set(f.id, drawn.read);
+    return drawn && withMore(f, drawn);
+  };
+  const drawOwn: NonNullable<SiteFormExtras["drawField"]> = (f, pre, ui) => {
     const role = f.role;
     if (several && role && ROOM_ROLES.has(role)) return drawRooms(f, ui, several);
     if (role === "stay" && f.type === "dateRange") {
@@ -364,6 +296,12 @@ export function bookingExtras(
     if ((role === "adults" || role === "children") && f.type === "number") {
       const wrap = n("div", "br-field");
       const id = `${ui.id}-n`;
+      if (more && role === "adults") {
+        firstName = n("div", "br-room-name");
+        firstName.textContent = fill(w.partyRoom, { n: "1" });
+        firstName.hidden = true;
+        wrap.append(firstName);
+      }
       wrap.append(ui.caption(id));
       const lo = typeof f.min === "number" ? f.min : role === "adults" ? 1 : 0;
       const hi = typeof f.max === "number" ? f.max : role === "adults" ? 10 : 6;
@@ -420,11 +358,11 @@ export function bookingExtras(
         focus: () => control.focus(),
         mount: (box) => {
           agesBox = box;
-          box.hidden = control.count() <= 0;
+          hideAges(control.count() <= 0);
         },
       };
     }
-    if (role === "room_type" && f.type === "select" && f.options?.length) {
+    if (isRoomField(f)) {
       const id = ui.id;
       const wrap = n("div", "br-field");
       wrap.append(ui.caption(id));
@@ -434,20 +372,20 @@ export function bookingExtras(
       // business typed in by hand has none either (seen live 2026-12-11: a
       // holiday home before "Fark etmez" opened the form already chosen),
       // so of several it is the last, where the form's preset puts it.
-      const anyAt = f.optionRefs?.lastIndexOf("") ?? -1;
+      const anyAt = anyRoomAt(f);
       if (anyAt < 0) {
         const any = n("option");
         any.value = "";
         any.textContent = w.noPreference;
         sel.append(any);
       }
-      for (const o of f.options) {
+      for (const o of f.options!) {
         const opt = n("option");
         opt.value = o;
         opt.textContent = o;
         sel.append(opt);
       }
-      const first = anyAt >= 0 ? f.options[anyAt]! : "";
+      const first = anyAt >= 0 ? f.options![anyAt]! : "";
       sel.value = typeof pre === "string" ? pre : first;
       wrap.append(sel);
       const hint = selectHint(sel, f);
@@ -487,6 +425,16 @@ export function bookingExtras(
 
   const facts = (answers: Record<string, SiteFormValue>): SentFacts => {
     const all = sentFacts(def, answers);
+    const asRooms = typed(answers);
+    if (asRooms)
+      return {
+        ...(all.stay ? { stay: all.stay } : {}),
+        rooms: asRooms.map((r) => ({
+          adults: r.adults,
+          childrenAges: r.childrenAges,
+          ...(r.shown ? { room: r.shown } : {}),
+        })),
+      };
     if (!rooms || !several) return all;
     const asked = rooms.asked();
     return {
@@ -510,6 +458,17 @@ export function bookingExtras(
     afterSent,
     keep,
     ...(onRefused ? { onRefused } : {}),
+    ...(more
+      ? {
+          // Every room, the first included: no card says them.
+          body: () => {
+            const all = typed(firstAnswers());
+            return all
+              ? { party: { rooms: all.map(({ adults, childrenAges, room }) => ({ adults, childrenAges, room })) } }
+              : {};
+          },
+        }
+      : {}),
     ...(several
       ? {
           // The card and each room's type: all the server takes of them.
@@ -523,6 +482,10 @@ export function bookingExtras(
       : {}),
   };
 }
+
+/** The form's field that chooses a room. */
+const isRoomField = (f: SiteFormField): boolean =>
+  f.role === "room_type" && f.type === "select" && Boolean(f.options?.length);
 
 /** The fields the rooms block stands for in a request for several rooms. */
 const ROOM_ROLES: ReadonlySet<string> = new Set(["stay", "adults", "children", "children_ages", "room_type"]);

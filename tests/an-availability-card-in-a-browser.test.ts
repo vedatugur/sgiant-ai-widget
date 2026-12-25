@@ -169,7 +169,7 @@ test(
       assert.match(t, /itibarıyla/, "as of a time");
       assert.match(t, /₺17\.600,00/);
       assert.match(t, /4 gece için · vergiler dahil/);
-      assert.match(t, /Bu bir taleptir: müsaitliği ve fiyatı otel teyit eder\./);
+      assert.match(t, /Bu bir taleptir: müsaitliği ve fiyatı ekibimiz teyit eder\./);
       assert.match(t, /En az 5 gece konaklama/);
       assert.doesNotMatch(t, /97/, "no room count is ever drawn");
       // The directive itself is never shown.
@@ -194,7 +194,7 @@ test(
       assert.ok(await until(page, `document.querySelector(".${P}-avail-pending")`));
       let t = await text(page, `.${P}-avail`);
       assert.doesNotMatch(t, /₺|€|TRY|\d+[.,]\d{2}/, "no figure while the price is asked for");
-      assert.match(t, /otelin fiyatı alınıyor/);
+      assert.match(t, /fiyatlarımız alınıyor/);
       // The price's two lines are kept, unseen and unread; the visitor is on
       // the room's button.
       const before = await page.evaluate<Record<string, any>>(`(() => {

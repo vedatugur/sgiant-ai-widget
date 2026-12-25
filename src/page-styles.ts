@@ -594,6 +594,23 @@ ${pg} .${P}-br-rooms-sum{display:flex;flex-wrap:wrap;align-items:baseline;justif
 ${pg} .${P}-br-sum-l{font-weight:600}
 ${pg} .${P}-br-sum-a{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 ${pg} .${P}-br-sum-c{flex:1 1 100%;font-size:13px;color:var(--pg-muted)}
+/* Rooms added to the page's own form (./booking-more-rooms). */
+${pg} .${P}-br-more{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;margin-block-start:12px}
+${pg} .${P}-br-more [hidden],${pg} .${P}-br-field[hidden]{display:none}
+${pg} .${P}-br-more .${P}-br-rooms-list{align-self:stretch}
+${pg} .${P}-br-more .${P}-br-room{gap:12px}
+${pg} .${P}-br-more .${P}-br-room-head{align-items:center;justify-content:space-between;flex-wrap:nowrap}
+${pg} .${P}-br-room-name:focus{outline:none}
+${pg} .${P}-br-guests{display:flex;flex-wrap:wrap;gap:12px 24px}
+${pg} .${P}-br-cell{display:flex;flex-direction:column;gap:6px;min-width:0}
+${pg} .${P}-br-cell-l{font-size:14px;font-weight:600}
+${pg} .${P}-br-add{display:inline-flex;align-items:center;gap:8px;min-height:var(--pg-hit);padding-block:0;padding-inline:12px 16px;border:1px dashed var(--pg-border);border-radius:12px;background:transparent;color:var(--pg-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+${pg} .${P}-br-add svg{width:18px;height:18px;flex:0 0 auto}
+${pg} .${P}-br-remove{min-height:var(--pg-hit);margin-block:-8px;margin-inline-end:-6px;padding-block:0;padding-inline:6px;border:0;background:none;color:var(--pg-muted);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media (hover:hover) and (pointer:fine){
+  ${pg} .${P}-br-add:hover{border-color:var(--pg-ink)}
+  ${pg} .${P}-br-remove:hover{color:var(--pg-text)}
+}
 ${pg} .${P}-br-rooms-note{margin:0;font-size:13px;color:var(--pg-muted)}
 /* One request for several items (./item-list): the list inside the form. */
 ${pg} .${P}-il{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -631,7 +648,7 @@ ${chat} .${P}-site-form-pair{font-size:16px}
 ${chat} .${P}-site-form .${P}-form-err{font-size:14px}
 /* A field to fix: its control in the error colour, not a frame round its label. */
 ${chat} .${P}-site-form .${P}-field-invalid{outline:0}
-${chat} .${P}-site-form .${P}-field-invalid :is(.${P}-field,.${P}-dr-end):not(.${P}-age-s){border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
+${chat} .${P}-site-form .${P}-field-invalid:not(:has(.${P}-br-more)) :is(.${P}-field,.${P}-dr-end):not(.${P}-age-s),${chat} .${P}-site-form .${P}-field-invalid .${P}-field[aria-invalid="true"]{border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
 /* The children's ages: only the pickers still empty, in the form and in the card's editor. */
 ${pg} .${P}-age-s[aria-invalid="true"]{border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
 ${chat} .${P}-site-form-consent{font-size:14px;line-height:1.45}

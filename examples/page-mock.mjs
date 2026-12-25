@@ -942,6 +942,9 @@ export function createPageMock(o) {
   function judge(b, lang) {
     const said = (code) => json({ error: REFUSALS[code].en, code, message: REFUSALS[code][lang] ?? REFUSALS[code].en }, 409);
     const a = b.answers ?? {};
+    // The page's own form is sent from the visit, with no card to name, for
+    // one room or several (3.40.0); this stand-in calls nothing full there.
+    if (!b.threadId && !b.party?.checkId) return null;
     // SEVERAL ROOMS: the card of this conversation and its rooms, nothing
     // the page says of the guests or the prices.
     if (b.party) {

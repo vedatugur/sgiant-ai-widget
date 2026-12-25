@@ -190,6 +190,14 @@ export interface BookingWords {
   roomsNoTotal: string;
   /** The dates and the guests are the check's: how to change them. */
   roomsChange: string;
+  /** 3.40.0, rooms added to the form the page's own button opened. */
+  addRoom: string;
+  /** Takes an added room off again. */
+  removeRoom: string;
+  /** Said to a screen reader once it is off; `{room}` is `partyRoom`. */
+  roomRemoved: string;
+  /** In the button's place once there are `{n}` rooms. */
+  roomsMost: string;
   cannotCheckTitle: string;
   cannotCheckBody: string;
   loading: string;

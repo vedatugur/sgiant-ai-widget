@@ -170,9 +170,13 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.35.0 (from b7384463…, 2026-12-23): rules were ADDED for the
   // list of a form that takes several items (-il, -il-*); none matches a
   // form for one.
+  // Moved for 3.40.0 (from ac681970…, 2026-12-25): rules were ADDED for the
+  // rooms a visitor adds to the page's own booking request (-br-more, -br-add,
+  // -br-remove, -br-guests, -br-cell), and a refused field that holds them
+  // outlines only the control that is wrong; none matches another form.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "ac681970585ec42b3e9287c63b56ff4448fb02e045d52b1be247506087a743fb"
+    "f16081695f7e528001b5513b4b1eb4deadfc1537a1307f879b6e3bc865e7cf3a"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
