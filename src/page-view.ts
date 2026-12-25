@@ -1703,6 +1703,9 @@ function build(
         // A pinch, and a wheel or a touchpad already going sideways, are the browser's.
         if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
         const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? row.clientWidth : 1;
+        // Whatever pointer the device says it has (an old PC may say none), a
+        // wheel turned here: the row must not snap back.
+        row.style.scrollSnapType = "none";
         const before = row.scrollLeft;
         row.scrollLeft = before + e.deltaY * unit * sign();
         if (row.scrollLeft !== before) e.preventDefault();

@@ -4,16 +4,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-browser.ts";
 
-/**
- * 3.18.0: THE HOST'S OWN OPENING (`adopt.slots`, place "opening").
- *
- * A page app draws a business's first screen its own way (a full-screen
- * cover, a split page, a deck of cards) on its server. The window takes that
- * element in place of its own cover, mark, name and description, draws no
- * greeting or questions under it while it is there, and asks the host's
- * `[data-sgiant-aiw-ask]` questions as its own chips do. The business and
- * every address here are invented.
- */
 
 const P = "sgiant-aiw";
 const ROOT = join(import.meta.dirname, "..");
@@ -97,15 +87,21 @@ test(
       async (page) => {
         await page.open([700, 800]);
         await mount(page, ["op"]);
-        assert.ok(await until(page, seen("next")), "more to the end");
+        // The arrows are for a mouse. Headless Chrome on Linux (the release
+        // runner) reports no pointer at all: none is drawn there, and the
+        // wheel must hold all the same.
+        const fine = await page.evaluate<boolean>(`matchMedia("(any-pointer:fine)").matches`);
+        if (fine) assert.ok(await until(page, seen("next")), "more to the end");
+        else assert.equal(await page.evaluate(seen("next")), false, "no arrow without a mouse");
         assert.equal(await page.evaluate(seen("prev")), false, "nothing before the first question");
         const dock = `.${P}-suggestions-dock`;
         assert.deepEqual(await page.evaluate(turn(dock, 40)), [40, true], "a small turn is kept");
-        assert.ok(await until(page, seen("prev")));
+        if (fine) assert.ok(await until(page, seen("prev")));
         // A sideways turn is the browser's; a turn back at the start moves nothing and is not taken.
         assert.deepEqual(await page.evaluate(turn(dock, 5, 60)), [40, false]);
         assert.deepEqual(await page.evaluate(turn(`.${P}-suggestions-next`, -400)), [0, true], "over an arrow too");
         assert.deepEqual(await page.evaluate(turn(dock, -100)), [0, false]);
+        if (!fine) return;
         // The arrows, on top of the questions, until the last one is whole.
         for (let i = 0; i < 12 && (await page.evaluate(seen("next"))); i++) {
           const hit = await page.evaluate(`(() => {
