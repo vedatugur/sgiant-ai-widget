@@ -314,7 +314,12 @@ export function addMsg(
     for (const a of attachments) {
       const chip = el("span", `${PREFIX}-att`);
       chip.title = `${a.filename} (${a.contentType})`;
-      chip.textContent = `${attIcon(a.kind)} ${a.filename}`;
+      // In an element of its own, as the composer's chips have it: a bare text
+      // in the chip's flex row is never cut, and one long file name made the
+      // whole conversation scroll sideways on a phone (2026-12-25).
+      const name = el("span", "");
+      name.textContent = `${attIcon(a.kind)} ${a.filename}`;
+      chip.appendChild(name);
       chips.appendChild(chip);
       if (a.kind === "image" && a.mediaId) photos.push([a.mediaId, chip]);
     }

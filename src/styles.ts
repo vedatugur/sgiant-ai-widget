@@ -477,9 +477,9 @@ export function injectStyles(): void {
 .${PREFIX}-assistant pre.md-pre code{background:none;padding:0;color:inherit;font-size:var(--aiw-font-xs);white-space:pre}
 .${PREFIX}-assistant blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid color-mix(in srgb,var(--aiw-accent) 40%,transparent);color:var(--aiw-text-2)}
 .${PREFIX}-assistant hr{border:none;border-top:1px solid var(--aiw-border);margin:10px 0}
-.${PREFIX}-assistant table.md-table{width:100%;border-collapse:collapse;font-size:var(--aiw-font-xs);margin:8px 0}
-.${PREFIX}-assistant table.md-table th{text-align:left;font-weight:700;color:var(--aiw-text-2);border-bottom:1px solid var(--aiw-border);padding:5px 8px}
-.${PREFIX}-assistant table.md-table td{border-bottom:1px solid var(--aiw-border-soft);padding:5px 8px}
+.${PREFIX}-assistant table.md-table{display:block;width:max-content;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border-collapse:collapse;font-size:var(--aiw-font-xs);margin:8px 0}
+.${PREFIX}-assistant table.md-table th{text-align:left;word-break:normal;overflow-wrap:normal;font-weight:700;color:var(--aiw-text-2);border-bottom:1px solid var(--aiw-border);padding:5px 8px}
+.${PREFIX}-assistant table.md-table td{border-bottom:1px solid var(--aiw-border-soft);word-break:normal;overflow-wrap:normal;padding:5px 8px}
 .${PREFIX}-assistant strong{font-weight:700}.${PREFIX}-assistant del{opacity:.7}
 .${PREFIX}-widget-host{padding:8px}
 .${PREFIX}-typing{align-self:flex-start;display:flex;gap:4px;padding:10px 12px}
@@ -823,6 +823,7 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-att{display:inline-flex;align-items:center;gap:5px;max-width:180px;border:1px solid var(--aiw-border);background:var(--aiw-surface-2);border-radius:var(--aiw-radius-md);padding:3px 8px;font-size:var(--aiw-font-xs);color:var(--aiw-text-2);white-space:nowrap}
 .${PREFIX}-att>span{overflow:hidden;text-overflow:ellipsis}
 .${PREFIX}-atts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;max-width:92%}
+.${PREFIX}-atts>.${PREFIX}-att{min-width:0;max-width:min(100%,280px)}
 .${PREFIX}-atts.${PREFIX}-user{align-self:flex-end;justify-content:flex-end}
 .${PREFIX}-att-photo{padding:0;overflow:hidden;max-width:none}
 .${PREFIX}-att-pic{display:block;width:96px;height:96px;object-fit:cover}
