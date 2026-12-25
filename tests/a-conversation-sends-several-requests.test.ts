@@ -172,10 +172,27 @@ const confirmations = (page: Page) =>
 
 test("every language says ALREADY_SENT as this request, not as this conversation", () => {
   const by = (c: string) => PAGE_LANGUAGE_PACKS.find((p) => p.code === c)!.booking.alreadySent;
-  assert.equal(by("tr"), "Bu talebi zaten gönderdiniz. Otel size dönecek.");
-  assert.equal(by("en"), "You've already sent this request. The hotel will get back to you.");
+  assert.equal(by("tr"), "Bu talebi zaten gönderdiniz. Size döneceğiz.");
+  assert.equal(by("en"), "You've already sent this request. We will get back to you.");
   for (const p of PAGE_LANGUAGE_PACKS)
     assert.doesNotMatch(p.booking.alreadySent, /sohbet|conversation|Gespräch|разговор|对话/, p.code);
+});
+
+// A hotel's owner, 2026-12-23: "The hotel will then reply" read as somebody
+// else's desk. The page is the business's own, so its fixed words say "we",
+// and what the assistant's rules call "the card" is never named to a visitor.
+// The demo's own sentence tells what a real hotel would do.
+test("every language speaks as the business and never says card", () => {
+  for (const p of PAGE_LANGUAGE_PACKS) {
+    const said = Object.entries(p.booking as unknown as Record<string, unknown>).filter(
+      (e): e is [string, string] => typeof e[1] === "string" && !/demo/i.test(e[0]),
+    );
+    assert.ok(said.length > 40, `${p.code}: the words were read`);
+    for (const [k, v] of said) {
+      assert.doesNotMatch(v, /\botel|the hotel|hotel'|das hotel|des hotels|l’hôtel|отел|酒店/iu, `${p.code}.${k}: ${v}`);
+      assert.doesNotMatch(v, /\bkart|\bcards?\b|\bkarte|\bcarte|карточ|卡片/iu, `${p.code}.${k}: ${v}`);
+    }
+  }
 });
 
 test(
@@ -263,7 +280,7 @@ test(
       await requestFrom(page, 0, "Ayşe");
       const said = await confirmations(page);
       assert.equal(said.length, 1);
-      assert.equal(said[0].trim(), "Bu talebi zaten gönderdiniz. Otel size dönecek.");
+      assert.equal(said[0].trim(), "Bu talebi zaten gönderdiniz. Size döneceğiz.");
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-br-sent").length`), 0);
       const stored = JSON.parse(await page.evaluate<string>(`sessionStorage.getItem(${JSON.stringify(STORE)})`));
       assert.ok(!stored.messages.some((m: any) => m.sent), "no record");

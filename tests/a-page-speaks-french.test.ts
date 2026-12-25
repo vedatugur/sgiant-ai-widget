@@ -53,7 +53,7 @@ test("fr, fr-FR, fr_FR and FR read the French pack; it is listed", () => {
 test("the sentences the server says too are the server's, word for word", () => {
   assert.equal(fr.window.siteUnavailable, "L’assistant n’est pas disponible sur ce site pour le moment.");
   assert.equal(fr.page.passFailed, "Nous n’avons pas pu vérifier votre connexion. Rechargez la page et réessayez.");
-  assert.equal(fr.booking.alreadySent, "Vous avez déjà envoyé cette demande. L’hôtel reviendra vers vous.");
+  assert.equal(fr.booking.alreadySent, "Vous avez déjà envoyé cette demande. Nous reviendrons vers vous.");
   // The mock answers as the server does, in the same words.
   const seen: string[] = [];
   const body = { formId: "f", answers: {}, language: "fr" };

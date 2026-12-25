@@ -142,7 +142,7 @@ test("the page draws the place card itself, and every language has its words", (
     assert.match(p.booking.nearestDates, /\{dates\}/, `${p.code}: nearestDates`);
   }
   const tr = PAGE_LANGUAGE_PACKS.find((p: { code: string }) => p.code === "tr");
-  assert.equal(tr.booking.noneAvailable, "Bu tarihlerde boş oda yok.");
+  assert.equal(tr.booking.noneAvailable, "Bu tarihlerde müsait odamız yok.");
   assert.equal(tr.booking.seeTheseDates, "Bu tarihlere bak");
   const mine = [JSON.stringify(tr.places), tr.booking.noneFreeClosed, tr.booking.nearestDates, tr.booking.seeTheseDates].join(" ");
   assert.doesNotMatch(mine, /istek/i, "Turkish says talep");
