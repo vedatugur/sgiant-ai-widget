@@ -801,6 +801,13 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A visitor adds rooms to the page's own booking request** (3.40.0, page
+  mode): under the guests of a booking form the page offers without a check,
+  "Add a room" takes up to four rooms, each with its own guests, children's
+  ages and room type, and one request is sent with all of them. A child's age
+  is asked from 0 to 17. The page's fixed words speak as the business ("we",
+  never "the hotel"). New words in the six languages (de, ru, zh, fr
+  machine-drafted, not reviewed).
 - **One request for several items** (3.35.0, page mode): a form whose
   `severalItems` says so opens with a list of what the business offers; each
   item's button puts it on that list, and one request is sent. New words in
