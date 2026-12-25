@@ -327,6 +327,8 @@ test(
       await mount(page, { replies: [{ say: SHOW(["Deniz Odası", "Havalimanı transferi", "Kahvaltı", "Spa"]) }], patch: { offerings: many } });
       await ask(page, "Neler var?");
       assert.ok(await until(page, `document.querySelector(".${P}-offer-host ul")`));
+      // Their state is set one frame after the row is drawn.
+      assert.ok(await until(page, `[...document.querySelectorAll(".${P}-offer-host .${P}-offers-prev")].pop()?.disabled === true`));
       const arrows = await page.evaluate<Record<string, any>>(`(() => {
         const host = [...document.querySelectorAll(".${P}-offer-host")].pop();
         const navs = [...host.querySelectorAll(".${P}-offers-nav")];
