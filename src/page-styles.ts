@@ -285,9 +285,27 @@ ${chat} .${P}-suggestion[aria-pressed="true"]::before{content:"\\2713";content:"
 @media (max-height:380px){
   ${chat} .${P}-suggestions.${P}-suggestions-dock{display:none !important}
 }
-@media (pointer:fine){
-  ${chat} .${P}-suggestions.${P}-suggestions-dock{scrollbar-width:thin}
-  ${chat} .${P}-suggestions-dock::-webkit-scrollbar{display:block;height:6px}
+/* 3.42.0, ITS ARROWS, for a mouse (./page-view questionArrows): one over
+   each end that has more, in a box of no height right under the row, so the
+   row and what is under it stand where they stood. No snapping there: it
+   pulled a small turn of the wheel back. */
+${chat} .${P}-suggestions-nav{display:none}
+@media (any-pointer:fine){
+  ${chat} .${P}-suggestions.${P}-suggestions-dock{scroll-snap-type:none}
+  ${chat} .${P}-suggestions-nav{display:block;position:relative;z-index:4;flex:0 0 auto;box-sizing:border-box;width:100%;max-width:calc(var(--pg-col) + 32px);height:0;margin:0 auto;--aiw-qn:4px}
+  ${chat} .${P}-suggestions-nav > button{position:absolute;bottom:var(--aiw-qn);display:grid;place-items:center;box-sizing:border-box;width:var(--pg-hit);height:var(--pg-hit);margin:0;padding:0;border:1px solid var(--pg-border);border-radius:50%;background:var(--pg-bg);color:var(--pg-text);box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:pointer}
+  ${chat} .${P}-suggestions-nav > button[hidden]{display:none}
+  ${chat} .${P}-suggestions-nav > .${P}-suggestions-prev{inset-inline-start:4px}
+  ${chat} .${P}-suggestions-nav > .${P}-suggestions-next{inset-inline-end:4px}
+  ${chat} .${P}-suggestions-nav svg{width:18px;height:18px}
+  ${chat} .${P}-suggestions-nav > .${P}-suggestions-next svg,${pg}[dir=rtl] .${P}-suggestions-nav > .${P}-suggestions-prev svg{transform:scaleX(-1)}
+  ${pg}[dir=rtl] .${P}-suggestions-nav > .${P}-suggestions-next svg{transform:none}
+}
+@media (hover:hover) and (pointer:fine){
+  ${chat} .${P}-suggestions-nav > button:hover{border-color:var(--pg-ink)}
+}
+@media (max-height:380px){
+  ${chat} .${P}-suggestions-nav{display:none}
 }
 /* 3.26.0, THE QUESTIONS IN ONE ROW ON A PHONE. Under the greeting they
    took a line each, some 200px of a 375px screen. Below 640px they are one

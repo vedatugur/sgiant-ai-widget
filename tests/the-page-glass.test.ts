@@ -179,9 +179,12 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // -offers-found, -offers-clear), a tile's total and its request button
   // (-offer-total, -offer-ask, -offers-asks); none matches a strip of few
   // items with no form.
+  // Moved for 3.42.0 (from 4a668520…, 2026-12-25): the row of questions no
+  // longer snaps for a mouse, its scroll bar there is gone, and its arrows
+  // (-suggestions-nav, -prev, -next) were ADDED.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "4a6685205dda81fcfbc262ab1bc8c94913bd4846d49315d7343f5ea3251e3ae7"
+    "a1925d9979adc110a6a70d861b5dc0657e6ee63c45cdee15599d7ad24cd097e9"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

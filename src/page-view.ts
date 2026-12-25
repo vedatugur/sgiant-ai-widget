@@ -345,6 +345,8 @@ const PAGE_STATUSES = {
 } as const satisfies Record<string, keyof PageWords>;
 
 const ICON = {
+  chevron:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   globe:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
   moon:
@@ -1662,6 +1664,64 @@ function build(
       const below = offline.parentElement === form.parentElement ? offline : form;
       below.before(suggestionsEl);
       suggestionsEl.classList.add(`${PREFIX}-suggestions-dock`);
+      suggestionsEl.after(questionArrows(suggestionsEl));
+    };
+
+    /** A MOUSE CANNOT SWIPE (3.42.0, the owner on an old Windows PC, whose
+     *  wheel turns one way only): the row said it went on and gave no way
+     *  there. The wheel over it moves it sideways, and an arrow stands at an
+     *  end that has more. For a mouse only (CSS); a keyboard tabs from
+     *  question to question and the browser brings each into view. */
+    const questionArrows = (row: HTMLElement): HTMLElement => {
+      const nav = node("div", "suggestions-nav");
+      const sign = (): 1 | -1 => (getComputedStyle(row).direction === "rtl" ? -1 : 1);
+      const arrow = (dir: 1 | -1): HTMLButtonElement => {
+        const b = node("button", dir < 0 ? "suggestions-prev" : "suggestions-next");
+        b.type = "button";
+        b.tabIndex = -1;
+        b.hidden = true;
+        b.innerHTML = ICON.chevron;
+        b.setAttribute("aria-label", dir < 0 ? ow.prev : ow.next);
+        // The focus stays in the box: the row is there while it has it.
+        b.addEventListener("mousedown", (e) => e.preventDefault());
+        b.addEventListener("click", () => {
+          const calm = window.matchMedia?.("(prefers-reduced-motion:reduce)").matches;
+          row.scrollBy({ left: dir * sign() * row.clientWidth * 0.7, behavior: calm ? "auto" : "smooth" });
+        });
+        return b;
+      };
+      const prev = arrow(-1);
+      const next = arrow(1);
+      nav.append(prev, next);
+      const sync = (): void => {
+        const max = row.scrollWidth - row.clientWidth;
+        const at = Math.abs(row.scrollLeft);
+        prev.hidden = max <= 1 || at <= 1;
+        next.hidden = max <= 1 || at >= max - 1;
+      };
+      const onWheel = (e: WheelEvent): void => {
+        // A pinch, and a wheel or a touchpad already going sideways, are the browser's.
+        if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? row.clientWidth : 1;
+        const before = row.scrollLeft;
+        row.scrollLeft = before + e.deltaY * unit * sign();
+        if (row.scrollLeft !== before) e.preventDefault();
+      };
+      row.addEventListener("scroll", sync, { passive: true });
+      row.addEventListener("wheel", onWheel, { passive: false });
+      // Over an arrow too: the pointer is on it after a press.
+      nav.addEventListener("wheel", onWheel, { passive: false });
+      const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(sync) : null;
+      sizes?.observe(row);
+      const kids = typeof MutationObserver === "function" ? new MutationObserver(sync) : null;
+      kids?.observe(row, { childList: true });
+      cleanups.push(() => {
+        row.removeEventListener("scroll", sync);
+        row.removeEventListener("wheel", onWheel);
+        sizes?.disconnect();
+        kids?.disconnect();
+      });
+      return nav;
     };
 
     // ── The availability card and the booking request (3.6.0) ────────────

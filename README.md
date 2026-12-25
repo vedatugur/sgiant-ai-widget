@@ -801,6 +801,11 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A mouse reaches every ready question** (3.42.0): over the row above the
+  box the wheel moves it sideways, and an arrow stands at an end that has
+  more (`.sgiant-aiw-suggestions-nav`, a box of no height after the row). On
+  a computer the row no longer snaps: the snap pulled a turn of the wheel
+  back to where it was. Touch and the keyboard are as they were.
 - **A visitor narrows what a business offers, and asks from the tile** (3.41.0,
   page mode, for every page, nothing to switch on): with eight items or more
   the opening strip has a filter for each fact most items share (at most
