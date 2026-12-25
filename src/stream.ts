@@ -10,6 +10,7 @@ import { addMsg, el, maskMarkdown, parseLine } from "./dom";
 import { SITE_FORM_TAG } from "./site-form";
 import { pageOf, type SentRecord } from "./page-hooks";
 import { tagJson } from "./parts/part-check";
+import type { SlowAsk } from "./slow-ask";
 import {
   LEAD_TOKEN,
   proposalFields,
@@ -159,6 +160,7 @@ export interface TurnStreamContext {
    */
   turnStops: Map<string, AbortController>;
   qualityAsked: Set<string>;
+  slowAsk: SlowAsk;
   threadTurns: Map<string, number>;
   richDisposers: (() => void)[];
   customRenderers: Record<string, DirectiveRenderer>;
@@ -287,6 +289,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
     pendingThreads,
     turnStops,
     qualityAsked,
+    slowAsk,
     threadTurns,
     richDisposers,
     customRenderers,
@@ -652,8 +655,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
     // just streamed, on surfaces where no canonical reload paints one (#299).
     let liveMessageId: string | undefined;
     let liveModel: string | undefined;
-    // Wall-clock for the quality prompt's 20s trigger — comfortably past a
-    // normal tool-using answer and far short of the 300s ceiling.
+    // Wall-clock for the quality prompt's slow trigger (QUALITY_SLOW_MS).
     const turnStartedAt = Date.now();
     let transportLost = false;
     // Chars of assistantRaw already painted into the streaming bubble. The
@@ -1588,9 +1590,12 @@ export function createTurnStream(ctx: TurnStreamContext) {
       turns > 1 &&
       // At most once per thread per session.
       !qualityAsked.has(threadKey) &&
-      (failure || elapsed >= QUALITY_SLOW_MS)
+      // A slow answer also waits for its seven days (./slow-ask); a failure
+      // neither reads that mark nor writes it.
+      (failure || (elapsed >= QUALITY_SLOW_MS && slowAsk.due(Date.now())))
     ) {
       qualityAsked.add(threadKey);
+      if (!failure) slowAsk.shown(Date.now());
       renderQualityPrompt(
         failure ? "failed" : "slow",
         liveMessageId,

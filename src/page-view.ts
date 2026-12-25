@@ -43,6 +43,7 @@ import { askIntoHost, availabilityPart, checkIntoHost, type CardContext, type St
 import { OFFERING_LIMITS, OFFERING_TAG, readOfferings, type Offering } from "./offering";
 import { createItemReader, type ItemReader } from "./page-items";
 import { PLACES_TAG, placesPart } from "./place-card";
+import { HANDOFF_TAG, handoffPart, injectHandoffStyles, telHref } from "./handoff-card";
 import {
   buildRow,
   continueIcons,
@@ -308,14 +309,21 @@ const PAGE_BG = { light: "#ffffff", dark: "#111317" } as const;
  * 3.8.0 the card of what the business offers, `[[offering:{"ids":[…]}]]`
  * (site-page.yaml `offerings`), which the server places after a reply, and
  * since 3.12.0 the answer helper under a question, `[[answer:{…}]]`
- * (site-page.yaml `answer_helpers`, ./answer-helper). A part
+ * (site-page.yaml `answer_helpers`, ./answer-helper), and since 3.43.0 the
+ * hand-off to the business, `[[handoff:{"text":…}]]` (./handoff-card). A part
  * named here is drawn by its renderer whether or not the window's parts
  * dictionary knows it, live and again from a kept conversation; the column
  * gives it the full width. Its renderer needs the page (its api, its
  * visitor pass, its language), so each page builds its own; the names are
  * fixed here.
  */
-export const PAGE_PART_NAMES: readonly string[] = [AVAILABILITY_TAG, OFFERING_TAG, ANSWER_TAG, PLACES_TAG];
+export const PAGE_PART_NAMES: readonly string[] = [
+  AVAILABILITY_TAG,
+  OFFERING_TAG,
+  ANSWER_TAG,
+  PLACES_TAG,
+  HANDOFF_TAG,
+];
 
 /** Codes of a refusal that is not "we are busy". */
 const NOT_BUSY = new Set([
@@ -613,6 +621,43 @@ function wechatIdRow(id: string, w: ReturnType<typeof pagePack>["page"]): HTMLEl
   return [row, said];
 }
 
+/**
+ * WeChat's button and its panel, as two list items (3.43.0: shared by the
+ * contact block and the hand-off card), or null when the business gave
+ * neither an ID nor a QR code. `onFirst`: one event per intent, the first
+ * opening, not every toggle or copy. `onOpen`: every opening.
+ */
+function wechatItems(
+  c: SitePageContact,
+  w: ReturnType<typeof pagePack>["page"],
+  label: string,
+  onFirst?: () => void,
+  onOpen?: (panel: HTMLElement) => void
+): HTMLElement[] | null {
+  // An ID, a QR code, or both (3.17.0: the code alone is enough).
+  if (!c.wechat && !c.wechatQr) return null;
+  const panel = wechatPanel(c.wechat, c.wechatQr, w);
+  const li = node("li");
+  const b = node("button", "page-link");
+  b.type = "button";
+  b.innerHTML = ICON.wechat;
+  b.append(document.createTextNode(label));
+  b.setAttribute("aria-expanded", "false");
+  b.setAttribute("aria-controls", panel.id);
+  let told = false;
+  b.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    b.setAttribute("aria-expanded", String(!panel.hidden));
+    if (panel.hidden) return;
+    onOpen?.(panel);
+    if (told) return;
+    told = true;
+    onFirst?.();
+  });
+  li.append(b);
+  return [li, panel];
+}
+
 function contactBlock(
   c: SitePageContact,
   w: ReturnType<typeof pagePack>["page"],
@@ -633,34 +678,11 @@ function contactBlock(
     li.append(a);
     items.push(li);
   };
-  if (c.phone) add(`tel:${c.phone.replace(/[^\d+]/g, "")}`, w.contactCall, ICON.phone, false, "phone");
+  if (c.phone) add(telHref(c.phone), w.contactCall, ICON.phone, false, "phone");
   if (c.whatsapp) add(c.whatsapp, w.contactWhatsapp, ICON.chat, true, "whatsapp");
   if (c.telegram) add(c.telegram, w.contactTelegram, ICON.telegram, true, "telegram");
-  let wechat: HTMLElement | null = null;
-  // An ID, a QR code, or both (3.17.0: the code alone is enough).
-  if (c.wechat || c.wechatQr) {
-    wechat = wechatPanel(c.wechat, c.wechatQr, w);
-    const li = node("li");
-    const b = node("button", "page-link");
-    b.type = "button";
-    b.innerHTML = ICON.wechat;
-    b.append(document.createTextNode(w.contactWechat));
-    b.setAttribute("aria-expanded", "false");
-    b.setAttribute("aria-controls", wechat.id);
-    const panel = wechat;
-    let told = false;
-    b.addEventListener("click", () => {
-      panel.hidden = !panel.hidden;
-      b.setAttribute("aria-expanded", String(!panel.hidden));
-      // One event per intent: the first opening, not every toggle or copy.
-      if (!panel.hidden && !told) {
-        told = true;
-        onClick?.("wechat");
-      }
-    });
-    li.append(b);
-    items.push(li, wechat);
-  }
+  const wechat = wechatItems(c, w, w.contactWechat, onClick && (() => onClick("wechat")));
+  if (wechat) items.push(...wechat);
   if (c.email) add(`mailto:${c.email}`, w.contactEmail, ICON.mail, false, "email");
   if (!direct && c.mapsUrl) add(c.mapsUrl, w.contactMap, ICON.pin, true, "maps");
   if (!direct && c.website) add(c.website, w.contactWebsite, ICON.web, true, "website");
@@ -699,6 +721,7 @@ function build(
   injectStyles();
   injectPageStyles();
   injectAnswerHelperStyles();
+  injectHandoffStyles();
   // Glass unless the host asked for the plain look by name: an unknown value
   // (a typo, a newer look this version does not know) is the default.
   const glass = o.look !== "plain";
@@ -1816,6 +1839,15 @@ function build(
           schemeWatchers.add(f);
           return () => schemeWatchers.delete(f);
         },
+      }),
+      // The hand-off card (3.43.0): the contact block's own links, icons and
+      // WeChat panel, with the visitor's message in them.
+      [HANDOFF_TAG]: handoffPart({
+        contact: page.contact,
+        words: pack.handoff,
+        icons: { whatsapp: ICON.chat, telegram: ICON.telegram, email: ICON.mail, phone: ICON.phone },
+        wechat: (label, onOpen, onFirst) => wechatItems(page.contact, w, label, onFirst, onOpen),
+        onClick: (method) => emit({ type: "contact_click", method, placement: "reply" }),
       }),
     };
     /** A check the page runs itself, drawn as a new card under the form. */

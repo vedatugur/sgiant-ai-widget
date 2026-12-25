@@ -270,4 +270,16 @@ export const PAGE_PACK_FR: PageLanguagePack = {
     to: "Au",
     orType: "Vous pouvez aussi écrire votre réponse.",
   },
+  // MACHINE-DRAFTED, NOT YET REVIEWED (3.43.0).
+  handoff: {
+    title: "Parlez à notre équipe",
+    note: "Votre message est prêt. Vous pouvez le modifier avant de l’envoyer.",
+    whatsapp: "Écrire sur WhatsApp",
+    telegram: "Écrire sur Telegram",
+    wechat: "Écrire sur WeChat",
+    email: "Envoyer un e-mail",
+    phone: "Appeler",
+    copied: "Message copié",
+    subject: "Message depuis la page de votre assistant",
+  },
 };

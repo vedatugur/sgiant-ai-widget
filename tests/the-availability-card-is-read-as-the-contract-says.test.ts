@@ -266,6 +266,6 @@ test("every language has every booking word, each plural its language needs, and
     assert.match(readFileSync(join(src, f), "utf8"), /MACHINE-DRAFTED, NOT YET REVIEWED BY A NATIVE SPEAKER/);
 });
 
-test("the parts a page draws itself: the availability card, since 3.8.0 the card of items, since 3.12.0 the answer helper, since 3.27.1 the guide's places", () => {
-  assert.deepEqual([...PAGE_PART_NAMES], ["availability", "offering", "answer", "places"]);
+test("the parts a page draws itself: the availability card, since 3.8.0 the card of items, since 3.12.0 the answer helper, since 3.27.1 the guide's places, since 3.43.0 the hand-off", () => {
+  assert.deepEqual([...PAGE_PART_NAMES], ["availability", "offering", "answer", "places", "handoff"]);
 });

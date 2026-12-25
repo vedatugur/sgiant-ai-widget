@@ -149,5 +149,32 @@ export function stripAllDirectives(text: string): string {
     const after = t.slice(d.end);
     t = / $/.test(before) && /^ /.test(after) ? before + after.slice(1) : before + after;
   }
+  const whole = withoutBrokenHandoff(t);
+  if (whole !== t) {
+    cut = true;
+    t = whole;
+  }
   return cut ? t.replace(/\n{3,}/g, "\n\n").trim() : t;
+}
+
+/**
+ * A HAND-OFF THAT DOES NOT PARSE IS TAKEN OUT TOO (3.43.0). A broken
+ * directive of another kind stays as written, since where it ends is a
+ * guess. This one holds the visitor's own message and stands in a paragraph
+ * of its own, so its end is known well enough: the first `]]` that ends a
+ * line, else the end of the line with a `]]` in it, else (a reply cut
+ * short) the end of the text.
+ * Every whole directive is out of the text by now, so none is taken with it.
+ */
+function withoutBrokenHandoff(text: string): string {
+  let t = text;
+  for (let i = 0; i < 4; i++) {
+    const open = /\[\[[ \t]*handoff[ \t]*:/i.exec(t);
+    if (!open) break;
+    const from = open.index + open[0].length;
+    const rest = t.slice(from);
+    const end = /\]\]+(?=[ \t]*(?:\n|$))/.exec(rest) ?? /\]\][^\n]*/.exec(rest);
+    t = t.slice(0, open.index) + (end ? rest.slice(end.index + end[0].length) : "");
+  }
+  return t;
 }

@@ -269,4 +269,16 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     to: "По",
     orType: "Можно также написать ответ.",
   },
+  // MACHINE-DRAFTED, NOT YET REVIEWED (3.43.0).
+  handoff: {
+    title: "Свяжитесь с нашей командой",
+    note: "Ваше сообщение готово. Перед отправкой его можно изменить.",
+    whatsapp: "Написать в WhatsApp",
+    telegram: "Написать в Telegram",
+    wechat: "Написать в WeChat",
+    email: "Отправить письмо",
+    phone: "Позвонить",
+    copied: "Сообщение скопировано",
+    subject: "Пишу со страницы вашего ассистента",
+  },
 };

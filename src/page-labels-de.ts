@@ -268,4 +268,16 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     to: "Bis",
     orType: "Sie können Ihre Antwort auch schreiben.",
   },
+  // MACHINE-DRAFTED, NOT YET REVIEWED (3.43.0).
+  handoff: {
+    title: "Sprechen Sie mit unserem Team",
+    note: "Ihre Nachricht ist fertig. Sie können sie vor dem Senden noch ändern.",
+    whatsapp: "Per WhatsApp schreiben",
+    telegram: "Per Telegram schreiben",
+    wechat: "Per WeChat schreiben",
+    email: "E-Mail senden",
+    phone: "Anrufen",
+    copied: "Nachricht kopiert",
+    subject: "Nachricht von Ihrer Assistentenseite",
+  },
 };

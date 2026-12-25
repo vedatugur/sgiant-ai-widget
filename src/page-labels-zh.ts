@@ -261,4 +261,16 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     to: "结束",
     orType: "您也可以直接输入回答。",
   },
+  // MACHINE-DRAFTED, NOT YET REVIEWED (3.43.0).
+  handoff: {
+    title: "联系我们的团队",
+    note: "您的消息已写好。发送前可以修改。",
+    whatsapp: "通过 WhatsApp 联系",
+    telegram: "通过 Telegram 联系",
+    wechat: "通过微信联系",
+    email: "发送电子邮件",
+    phone: "致电",
+    copied: "消息已复制",
+    subject: "来自您助手页面的咨询",
+  },
 };

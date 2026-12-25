@@ -193,4 +193,15 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     to: "To",
     orType: "You can also type your answer.",
   },
+  handoff: {
+    title: "Talk to our team",
+    note: "Your message is ready. You can change it before you send it.",
+    whatsapp: "Write on WhatsApp",
+    telegram: "Write on Telegram",
+    wechat: "Write on WeChat",
+    email: "Send an e-mail",
+    phone: "Call",
+    copied: "Message copied",
+    subject: "Writing from your assistant page",
+  },
 };

@@ -1,4 +1,5 @@
 import type { AnswerHelperWords } from "./answer-helper";
+import type { HandoffWords } from "./handoff-card";
 import type { PlaceWords } from "./place-card";
 import type { WidgetLabels } from "./labels";
 
@@ -418,6 +419,8 @@ export interface PageLanguagePack {
   helper: AnswerHelperWords;
   /** The guide's place card (3.27.1, ./place-card). */
   places: PlaceWords;
+  /** The hand-off card under a reply (3.43.0, ./handoff-card). */
+  handoff: HandoffWords;
 }
 
 /** `{token}` filled from `params`; a token with no value is left as it is. */

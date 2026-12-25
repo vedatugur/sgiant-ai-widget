@@ -13,13 +13,13 @@ import { WIDGET_LABELS } from "../dist/labels.js";
  */
 const src = widgetSrc;
 
-test("the slow trigger is 20s — past a tool-using answer, short of the ceiling", () => {
+test("the slow trigger is 60s — past a long tool-using answer, short of the ceiling", () => {
   const m = src.match(/QUALITY_SLOW_MS\s*=\s*([0-9_]+)/);
   assert.ok(m, "QUALITY_SLOW_MS is gone — the slow trigger has no threshold");
   assert.equal(
     Number(m[1].replace(/_/g, "")),
-    20_000,
-    "the decision on #299 is 20 seconds"
+    60_000,
+    "since 3.43.0 a minute: at 20 seconds nearly every conversation was asked"
   );
 });
 
@@ -35,6 +35,11 @@ test("a thread's FIRST turn is never asked", () => {
 test("at most once per thread per session", () => {
   assert.match(src, /qualityAsked\.has\(/, "the once-per-thread read is gone");
   assert.match(src, /qualityAsked\.add\(/, "nothing marks a thread as asked");
+});
+
+test("the slow question alone waits for its seven days (tests/the-slow-question-comes-rarely)", () => {
+  assert.match(src, /failure \|\| \(elapsed >= QUALITY_SLOW_MS && slowAsk\.due\(/);
+  assert.match(src, /if \(!failure\) slowAsk\.shown\(/, "a failure must not spend the seven days");
 });
 
 test("the two triggers ask DIFFERENT questions", () => {

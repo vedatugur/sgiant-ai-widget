@@ -41,6 +41,7 @@ import {
   writeJson,
   tabKey,
 } from "./storage";
+import { createSlowAsk } from "./slow-ask";
 // From `./limits`, not `@sgiant/shared` — see the note in that file. The
 // history is worth keeping: this import was first written as
 // `@sgiant/ui/tokens`, which made a vanilla-DOM widget declare a React library
@@ -1453,9 +1454,10 @@ export function createAiChatWidget(
    *  (the server names the thread in the first frame). */
   const NEW_TURN_KEY = "·new·";
   /** How long a single assistant turn must run before the widget asks whether
-   *  the wait was worth it (#299). 20s is comfortably past a normal tool-using
-   *  answer and far short of the 300s ceiling. */
-  const QUALITY_SLOW_MS = 20_000;
+   *  the wait was worth it (#299). A minute since 3.43.0: at 20s a good
+   *  answer with a few tools counted, and nearly every conversation was
+   *  asked. Far short of the 300s ceiling. */
+  const QUALITY_SLOW_MS = 60_000;
   /** Threads with a response in flight — drives the History list's
    *  "answering…" spinner and the per-thread busy state. */
   const pendingThreads = new Set<string>();
@@ -3467,6 +3469,9 @@ export function createAiChatWidget(
   // thread per session (#299): a widget that asks after every slow turn is a
   // widget people learn to dismiss without reading.
   const qualityAsked = new Set<string>();
+  /** The slow question's own rule on top (3.43.0): once in seven days per
+   *  browser. Not tied to a conversation, so its key is the browser's. */
+  const slowAsk = createSlowAsk(`${ns}:slow-asked`);
   /** Turns completed per thread this session — the "never on the first turn"
    *  half of the rule above. */
   const threadTurns = new Map<string, number>();
@@ -5487,6 +5492,7 @@ export function createAiChatWidget(
     pendingThreads,
     turnStops,
     qualityAsked,
+    slowAsk,
     threadTurns,
     richDisposers,
     customRenderers,

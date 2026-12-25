@@ -199,4 +199,15 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     to: "Bitiş",
     orType: "İsterseniz yanıtınızı yazarak da gönderebilirsiniz.",
   },
+  handoff: {
+    title: "Ekibimizle görüşün",
+    note: "Mesajınız hazır. Göndermeden önce değiştirebilirsiniz.",
+    whatsapp: "WhatsApp'tan yaz",
+    telegram: "Telegram'dan yaz",
+    wechat: "WeChat'ten yaz",
+    email: "E-posta gönder",
+    phone: "Ara",
+    copied: "Mesaj kopyalandı",
+    subject: "Asistan sayfanızdan yazıyorum",
+  },
 };

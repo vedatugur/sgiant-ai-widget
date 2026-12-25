@@ -715,6 +715,17 @@ export function createPageMock(o) {
       frames.push({ type: "done", messageId: crypto.randomUUID() });
       return stream(frames);
     }
+    // The hand-off card (3.43.0): ask "ekiple görüş" / "talk to the team".
+    if (/ekip|talk to|the team/.test(q)) {
+      const [said, message] =
+        lang === "tr"
+          ? ["Elbette, ekibimiz size yardımcı olur. Mesajınızı sizin için hazırladım.", "Merhaba, 12–14 Haziran için 2 kişilik deniz manzaralı oda bakıyoruz.\nYanımızda küçük bir köpek olacak, uygun mudur?\nTeşekkürler."]
+          : ["Of course, our team can help. I have written your message for you.", "Hello, we are looking for a sea view room for two, 12 to 14 June.\nWe travel with a small dog, is that all right?\nThank you."];
+      for (const w of words(said, lang)) frames.push({ type: "text", d: w }, { wait: wordMs });
+      frames.push({ type: "assistant_delta", text: `\n\n[[handoff:${JSON.stringify({ text: message })}]]` });
+      frames.push({ type: "done", messageId: crypto.randomUUID() });
+      return stream(frames);
+    }
     // A callback request (3.11.0): the form with "e-mail or phone".
     if (/geri ara|callback|rückruf|rappel|перезвон|回电/.test(q)) {
       const reply = serverReply(`${r.form}\n\n[[site-form:${JSON.stringify({ id: FORM_CONTACT, prefill: {} })}]]`, []);

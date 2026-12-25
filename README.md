@@ -683,7 +683,7 @@ const page = createSitePage({
   | `form_open` | a business form opened | `formId`, `formKind` (`general` or `booking_request`), `formName`, `refilled` (a form already open filled again from a card), `offeringId` (3.8.0: opened from an item's card), `placement` (3.20.0: `opening` the opening view's request buttons, `offering` an item's "leave a request", `reoffer` the button a reload offers, `availability` a room on a card, `assistant` a form the assistant opened) |
   | `form_sent` | **the conversion**: the submit answered 201 with the submission's id | `submissionId`, `formId`, `formKind`, `formName`; for a booking request `nights`, `adults`, `children`, `roomId`, and `value`, `currency` when a card showed a total for that room; `offeringId` (3.8.0); `placement` (3.20.0) |
   | `form_refused` | the form was not sent | `formId`, `formKind`, `reason`: `already_sent`, `availability_not_shown`, `not_available_for_dates`, `no_longer_available`, `fields`, `consent` (the window's own check or the server's), `no_conversation`, `too_many`, `error`; `offeringId` (3.8.0); `placement` (3.20.0) |
-  | `contact_click` | a contact link followed, or (3.11.0) the WeChat panel first opened | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`, and since 3.11.0 `telegram`, `wechat`), `placement` (`opening`, `error`, `closed`, and since 3.15.0 `reply`: an e-mail address, phone number or web address in an assistant's answer, with `method` `email`, `phone` or `website`; since 3.16.0 `section`: an `a[data-contact]` in a host's section the page took over, `adopt.slots`) |
+  | `contact_click` | a contact link followed, or (3.11.0) the WeChat panel first opened | `method` (`phone`, `whatsapp`, `email`, `maps`, `website`, and since 3.11.0 `telegram`, `wechat`), `placement` (`opening`, `error`, `closed`, and since 3.15.0 `reply`: an e-mail address, phone number or web address in an assistant's answer, with `method` `email`, `phone` or `website`, and since 3.43.0 a button of the hand-off card, with `method` `whatsapp`, `telegram`, `wechat`, `email` or `phone`; since 3.16.0 `section`: an `a[data-contact]` in a host's section the page took over, `adopt.slots`) |
   | `language_switch` | a language in the menu chosen, before the browser leaves | `from`, `to` |
   | `suggestion_click` | a suggested question or a "leave a request" chip pressed | `chipKind` (`suggestion` or `request`), `chipIndex` (from 0) |
   | `view_item_list` | 3.8.0: items drawn live: the opening view's strip (once a page load, the first time the opening view is on screen with it) or a reply's card (one item or a row); never a card drawn again from a kept conversation | `itemIds`, `itemNames` (the business's own names), `placement` (`opening` or `reply`) |
@@ -801,6 +801,17 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A reply hands the visitor to the business** (3.43.0, page mode): a reply
+  that carries `[[handoff:{"text":"…"}]]` is drawn with a card under it: the
+  visitor's own message, and a button for each direct way the page's contact
+  has, the message already in it. See "The hand-off card".
+  Also in 3.43.0: "That took a while, was the answer worth it?" is asked only
+  after an answer of 60 seconds or more (20 before), and at most once in
+  seven days per browser, counted from when it was shown
+  (`<storageNamespace>:slow-asked`, a time and nothing else). A failed
+  turn's question is as it was, once per conversation.
+  New words in the six languages (de, ru, zh, fr machine-drafted, not
+  reviewed).
 - **A mouse reaches every ready question** (3.42.0): over the row above the
   box the wheel moves it sideways, and an arrow stands at an end that has
   more (`.sgiant-aiw-suggestions-nav`, a box of no height after the row). On
@@ -1185,6 +1196,39 @@ plain and glass sheets are unchanged. `readAnswerHelper`, `ANSWER_KINDS`
 and `ANSWER_LIMITS` are exported. In `examples/page.html`, ask "tarih
 sor", "kaç kişi", "oda seç" or "varış günü" (en: "ask for dates", "how
 many", "which room", "arrival day").
+
+### The hand-off card (3.43.0)
+
+When a visitor wants a person, the server may put this in a paragraph of its
+own in a reply on a hosted page (or send it as a `part` frame, `handoff`):
+
+```
+[[handoff:{"text":"the visitor's own message to the business"}]]
+```
+
+`text` is ready to send, up to 600 characters (longer is cut there), and may
+hold line breaks. Under that reply the page draws a title, the message as it
+will be sent, a line saying it can still be changed, and a button for each
+direct way the page's `contact` has, in this order:
+
+| way | what its button does |
+| --- | --- |
+| WhatsApp | `wa.me/<digits>?text=…`, a new tab; the main button |
+| Telegram | `https://t.me/<username>?text=…`, a new tab |
+| WeChat | opens the contact block's WeChat panel and copies the message, saying so; where the clipboard is refused it says nothing |
+| e-mail | a `mailto:` with a subject and the message |
+| phone | a plain `tel:` |
+
+Nothing is sent from the page: each opens the visitor's own app. The text is
+only ever set as text and encoded into the address; the ways are the page's
+own contact, never something the directive names. With no direct way, no
+text or JSON that does not parse, nothing is drawn and no text is left. The
+card is drawn again from a kept conversation, and an older card's buttons go
+on working. Each button is the `contact_click` the contact block sends, with
+`placement` `reply` (WeChat once per card). Its sheet is its own
+(`data-sgiant-aiw-handoff`), so the plain and glass sheets are unchanged. A
+window that is not a hosted page takes the directive out and draws nothing.
+`HANDOFF_TAG`, `HANDOFF_TEXT_MAX` and `readHandoff` are exported.
 
 ### Handing over a server-drawn page (3.6.1)
 

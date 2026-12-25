@@ -53,6 +53,8 @@ export {
   type AnswerHelper,
   type AnswerKind,
 } from "./answer-helper";
+// The hand-off card (3.43.0): the directive's tag and its reader.
+export { HANDOFF_TAG, HANDOFF_TEXT_MAX, readHandoff } from "./handoff-card";
 // The cover's box, one contract for the page app's server and the page
 // (3.6.1): its numbers, its `sizes` and its CSS for the host's own markup.
 export {
