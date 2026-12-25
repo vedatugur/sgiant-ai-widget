@@ -53,6 +53,7 @@ import {
 } from "./offering-card";
 import { PAGE_OFFERS_CLASS } from "./page-offers";
 import { createPriceBook, type PriceBook } from "./page-price";
+import { pricedByDay } from "./offer-filter";
 import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
 import { buildItems, drawSentItems, readSentItems } from "./item-list";
 import { sentSiteForm, type SiteFormDef } from "./site-form";
@@ -1481,6 +1482,8 @@ function build(
       offeringImage: page.offeringImage,
       still: page.calm || Boolean(o.preview),
       words: ow,
+      language: page.language,
+      booking: pack.booking,
       root: () => (root.isConnected ? root : null),
       emit,
       act: (item, from) => actOn(item, from),
@@ -1810,7 +1813,13 @@ function build(
           action.formId,
           {},
           undefined,
-          { offeringId: item.id, line: fill(ow.about, { name: item.name }) },
+          {
+            offeringId: item.id,
+            line: fill(ow.about, { name: item.name }),
+            name: item.name,
+            // 3.41.0: only an item the dates give a total for.
+            ...(offerCtx.dates && pricedByDay(item) ? { dates: offerCtx.dates } : {}),
+          },
           "offering"
         )
         .then((out) => {

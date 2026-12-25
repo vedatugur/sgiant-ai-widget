@@ -61,6 +61,10 @@ export type PageFormEvent =
 export interface FormAbout {
   offeringId: string;
   line: string;
+  /** 3.41.0: its name, and the dates chosen over the strip: put into the
+   *  form's own fields for them (./site-form `itemPrefill`). */
+  name?: string;
+  dates?: { from: string; to: string };
 }
 
 /**

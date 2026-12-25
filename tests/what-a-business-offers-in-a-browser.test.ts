@@ -181,7 +181,7 @@ test(
           count: strip.querySelector(".${P}-offers-count").textContent,
           countHidden: strip.querySelector(".${P}-offers-count").getAttribute("aria-hidden"),
           tiles: [...strip.querySelectorAll("li > button.${P}-offer-tile")].map((b) => b.querySelector(".${P}-offer-name").textContent),
-          oneButton: [...strip.querySelectorAll("li")].every((li) => li.querySelectorAll("button,a,input").length === 1),
+          buttons: [...strip.querySelectorAll("li")].map((li) => [...li.querySelectorAll("button,a,input")].map((b) => b.classList.contains("${P}-offer-tile") ? "tile" : b.getAttribute("aria-label"))),
           animated: strip.classList.contains("${P}-offers-in"),
           img: { loading: img.getAttribute("loading"), decoding: img.getAttribute("decoding"), alt: img.alt, sizes: img.sizes, widths: img.srcset.split(", ").map((c) => c.split(" ")[1]), w: img.getAttribute("width"), h: img.getAttribute("height") },
           boxes,
@@ -200,7 +200,8 @@ test(
       assert.equal(shape.count, "1 / 2");
       assert.equal(shape.countHidden, "true");
       assert.deepEqual(shape.tiles, ["Deniz Odası", "Havalimanı transferi"]);
-      assert.ok(shape.oneButton, "the whole tile is one button");
+      // 3.41.0: an item with a form has its request on the tile too.
+      assert.deepEqual(shape.buttons, [["tile"], ["tile", "Talep bırak: Havalimanı transferi"]]);
       assert.equal(shape.animated, false, "the server drew it: it does not enter");
       assert.deepEqual(shape.img, { loading: "lazy", decoding: "async", alt: "Koya bakan balkonlu bir oda", sizes: "(min-width: 366px) 260px, calc(78vw - 25px)", widths: ["320w", "640w", "1280w"], w: "1600", h: "1200" });
       // The transfer has no photo, the room has: a plain box of the same size.

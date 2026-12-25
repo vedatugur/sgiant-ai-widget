@@ -801,6 +801,18 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A visitor narrows what a business offers, and asks from the tile** (3.41.0,
+  page mode, for every page, nothing to switch on): with eight items or more
+  the opening strip has a filter for each fact most items share (at most
+  three; whole numbers are "at least") and for the price; where items are
+  priced by the day or night and take a request, the visitor picks dates and
+  each tile says its total, which is a sum and not an offer; and an item with
+  a form has its request on the tile, the form opening with the item and the
+  dates filled in. A host that draws the strip on its server adds
+  `offerToolsHtml(items, hints)` between the head and the rail,
+  `PAGE_OFFER_TOOLS_CLASS.asks` on an item for which `offerAsks(item, image)`
+  holds, and `offerAskHtml(item, language)` after its tile. New words in the
+  six languages (de, ru, zh, fr machine-drafted, not reviewed).
 - **A visitor adds rooms to the page's own booking request** (3.40.0, page
   mode): under the guests of a booking form the page offers without a check,
   "Add a room" takes up to four rooms, each with its own guests, children's

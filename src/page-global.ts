@@ -49,6 +49,8 @@ export {
   pageOffersCss,
   pageCurrencyCss,
 } from "./page-offers";
+// Filters, dates and a tile's request button (3.41.0), for a host's server.
+export { PAGE_OFFER_TOOLS_CLASS, offerAskHtml, offerAsks, offerToolsHtml } from "./offer-filter";
 // An item's mark (2026-12-23): the drawings, for a host's server.
 export { OFFER_ICONS, isOfferIcon } from "./offer-icons";
 // Live prices (3.27.0, sgiant-platform#741): the platform's own rule and

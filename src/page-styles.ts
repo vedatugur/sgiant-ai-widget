@@ -751,6 +751,9 @@ ${pg}[dir=rtl] .${P}-offers-next svg{transform:none}
 }
 ${pg} .${OC.tile}{transition:transform 120ms var(--ease-out)}
 ${pg} .${OC.tile}:active{transform:scale(.98)}
+/* 3.41.0: a tile that shares its card with a request button stays put. */
+${pg} .${P}-offers-asks>.${OC.tile}:active{transform:none;background:var(--pg-raised)}
+${pg} .${P}-offers-asks>.${P}-offer-msg:not([hidden]){padding:0 12px 10px}
 ${pg} .${OC.photo} img{transition:transform calc(var(--duration-base) * .8) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){
   ${pg} .${OC.tile}:hover{border-color:var(--pg-ink)}

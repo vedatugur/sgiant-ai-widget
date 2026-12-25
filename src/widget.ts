@@ -19,6 +19,7 @@
  * See [[project_unified_managed_ai]].
  */
 
+import { offerToolWords } from "./offer-filter";
 import { composerMaxLength } from "./message-limit.js";
 
 /** The on-page control actions an api from before sgiant-platform#703 may
@@ -140,6 +141,7 @@ import {
   buildSiteForm,
   parseSiteFormDirective,
   prefillSiteForm,
+  itemPrefill,
   readSiteForms,
   siteFormAddresses,
   type SiteFormDirective,
@@ -5600,7 +5602,7 @@ export function createAiChatWidget(
     /** Sent from the page's visit, with no conversation id. */
     const viaVisit = pageOpened && !hasFiles;
     const placed = { placement };
-    let prefill = spec.prefill;
+    let prefill = opener ? { ...itemPrefill(def, opener), ...spec.prefill } : spec.prefill;
     if (room) {
       const field = def.fields.find((f) => f.role === "room_type");
       const shown = field ? roomOptionFor(field, room.ref) : undefined;
@@ -5661,7 +5663,8 @@ export function createAiChatWidget(
       lang: consent.language ?? (own === WIDGET_LABELS_TR ? "tr" : "en"),
       words: {
         optional: L("siteFormOptional"),
-        prefilled: L("siteFormPrefilled"),
+        // 3.41.0: from an item, what was chosen there; else the conversation.
+        prefilled: opener && placement === "offering" ? offerToolWords(consent.language).filled : L("siteFormPrefilled"),
         send: L("siteFormSend"),
         notNow: L("siteFormNotNow"),
         privacy: L("siteFormPrivacy"),

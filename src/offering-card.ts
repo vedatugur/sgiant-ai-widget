@@ -37,6 +37,20 @@ import { cardIds, type Offering } from "./offering";
 import { fill, type OfferWords } from "./page-words";
 import type { SitePageEvent } from "./page-events";
 import type { PriceBook } from "./page-price";
+import { buildDateRange, type DateRangeWords } from "./date-range";
+import { daysBetween, formatDay } from "./availability";
+import {
+  countWords,
+  offerAskHtml,
+  offerAsks,
+  offerFacets,
+  offersKept,
+  offerToolsHtml,
+  offerToolWords,
+  offerTotal,
+  PAGE_OFFER_TOOLS_CLASS as T,
+  type OfferHints,
+} from "./offer-filter";
 
 export type OfferPlacement = "opening" | "reply" | "availability";
 
@@ -92,6 +106,23 @@ export interface OfferContext {
    *  (`calm`, ./site-page), or this is the panel's preview, drawn again at
    *  every edit. */
   still?: boolean;
+  /** 3.41.0: the page's language and its calendar's words, for the strip's
+   *  filters and dates (./offer-filter). Absent: a strip without them. */
+  language?: string;
+  booking?: Pick<DateRangeWords, "chooseDate" | "prevMonth" | "nextMonth" | "clearDates">;
+  /** 3.41.0: the dates chosen over the strip, kept here for a detail's
+   *  total and an item's form. */
+  dates?: { from: string; to: string } | null;
+}
+
+/** The hints an item's figures are read with. */
+const hintsOf = (ctx: OfferContext): OfferHints =>
+  ctx.prices?.hints() ?? { language: ctx.language ?? "en" };
+
+/** An item's total for the dates chosen, or null. */
+function totalEl(item: Offering, ctx: OfferContext): HTMLElement | null {
+  const t = ctx.dates ? offerTotal(item, daysBetween(ctx.dates.from, ctx.dates.to), hintsOf(ctx)) : null;
+  return t ? n("span", T.total, t) : null;
 }
 
 /** An item's stock badge (3.28.0), or null for an item in stock. */
@@ -361,6 +392,11 @@ export function buildRow(
     openOfferDetail(item, opener, ctx, o.placement);
   };
   items.forEach((item, i) => list.append(tile(item, ctx, kind, open, i)));
+  const tools = o.placement === "opening" && ctx.language ? buildTools(items, ctx, list, () => sync()) : null;
+  if (o.placement === "opening" && ctx.language)
+    items.forEach((item, i) => {
+      if (offerAsks(item, ctx.offeringImage)) addAsk(list.children[i] as HTMLElement, item, ctx);
+    });
   const rail = n("div", C.rail);
   rail.append(list);
   // For a mouse only (CSS: pointer fine): a touch screen swipes, a keyboard
@@ -372,7 +408,7 @@ export function buildRow(
     b.innerHTML = ICON.chevron;
     b.setAttribute("aria-label", dir < 0 ? w.prev : w.next);
     b.addEventListener("click", () => {
-      const step = (list.querySelector<HTMLElement>(`.${C.item}`)?.offsetWidth ?? 260) + 12;
+      const step = (list.querySelector<HTMLElement>(`.${C.item}:not([hidden])`)?.offsetWidth ?? 260) + 12;
       const rtl = getComputedStyle(list).direction === "rtl";
       list.scrollBy({ left: dir * step * (rtl ? -1 : 1), behavior: reduced() ? "auto" : "smooth" });
     });
@@ -402,14 +438,17 @@ export function buildRow(
       // tiles are seen whole, "2 / 4" when one is.
       const box = list.getBoundingClientRect();
       const seen: number[] = [];
-      list.querySelectorAll<HTMLElement>(`.${C.item}`).forEach((li, i) => {
+      // 3.41.0: of the tiles the filters leave.
+      const left = [...list.querySelectorAll<HTMLElement>(`.${C.item}`)].filter((li) => !li.hidden);
+      count.hidden = !left.length;
+      left.forEach((li, i) => {
         const r = li.getBoundingClientRect();
         if (r.width && r.left >= box.left - 2 && r.right <= box.right + 2) seen.push(i + 1);
       });
       const first = seen.length ? Math.min(...seen) : 1;
       const last = seen.length ? Math.max(...seen) : 1;
       const shown = last > first ? `${first}\u2013${last}` : String(first);
-      count.textContent = fill(w.count, { n: shown, total: items.length });
+      count.textContent = fill(w.count, { n: shown, total: left.length });
     }
   };
   let frame = 0;
@@ -428,9 +467,156 @@ export function buildRow(
   // Its sizes are known once it is in the document.
   requestAnimationFrame(sync);
   if (typeof ResizeObserver === "function") new ResizeObserver(() => sync()).observe(list);
+  if (tools) strip.append(...tools);
   strip.append(rail);
   if (o.draw ?? o.animate) drawOnSight(strip, ctx);
   return strip;
+}
+
+/** From the markup the server writes too, made live. */
+function live(html: string): HTMLElement {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  const el = t.content.firstElementChild as HTMLElement;
+  for (const c of [el, ...el.querySelectorAll<HTMLElement>("[disabled]")]) c.removeAttribute("disabled");
+  return el;
+}
+
+/** A tile's own request button (3.41.0): its form, one press away. */
+function addAsk(li: HTMLElement, item: Offering, ctx: OfferContext): void {
+  const b = live(offerAskHtml(item, ctx.language!)) as HTMLButtonElement;
+  const msg = n("p", "offer-msg");
+  msg.setAttribute("role", "alert");
+  msg.hidden = true;
+  b.addEventListener("click", () => ctx.act(item, { button: b, msg, returnTo: b }));
+  li.classList.add(T.asks);
+  li.append(b, msg);
+}
+
+/**
+ * THE STRIP'S TOOLS (3.41.0, ./offer-filter): the filters, the dates with
+ * their calendar, and a line that says what is left. Null when the items
+ * need none.
+ */
+function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLElement, moved: () => void): HTMLElement[] | null {
+  const lang = ctx.language!;
+  const html = offerToolsHtml(items, hintsOf(ctx));
+  if (!html) return null;
+  const w = offerToolWords(lang);
+  const bar = live(html);
+  const found = n("div", T.found);
+  found.hidden = true;
+  const said = n("span");
+  said.setAttribute("role", "status");
+  const clear = n("button", T.clear, w.clear);
+  clear.type = "button";
+  found.append(said, clear);
+  const chosen: Record<string, string> = {};
+  let facets = offerFacets(items, hintsOf(ctx));
+  const selects = (): HTMLSelectElement[] => [...bar.querySelectorAll("select")];
+
+  const draw = (): void => {
+    const kept = offersKept(items, facets, chosen);
+    const some = Object.values(chosen).some(Boolean);
+    items.forEach((item, i) => {
+      const li = list.children[i] as HTMLElement;
+      li.hidden = !kept.has(item.id);
+      const tile = li.querySelector<HTMLElement>(`.${C.tile}`);
+      tile?.querySelector(`.${T.total}`)?.remove();
+      const total = totalEl(item, ctx);
+      if (total) tile?.append(total);
+    });
+    for (const s of selects()) s.toggleAttribute("data-on", Boolean(s.value));
+    found.hidden = !some && !ctx.dates;
+    said.textContent = [
+      some ? (kept.size ? `${countWords(w.found, kept.size, lang)}.` : w.none) : "",
+      ctx.dates && kept.size ? w.about : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    moved();
+  };
+  bar.addEventListener("change", (e) => {
+    const s = e.target;
+    if (!(s instanceof HTMLSelectElement)) return;
+    chosen[s.getAttribute("data-facet") ?? ""] = s.value;
+    list.scrollLeft = 0;
+    draw();
+  });
+
+  const pill = bar.querySelector<HTMLButtonElement>(`.${T.dates}`);
+  const days = n("div", T.days);
+  days.hidden = true;
+  let resetDates = (): void => {};
+  if (pill && ctx.booking) {
+    days.id = uid("dates");
+    pill.setAttribute("aria-controls", days.id);
+    const night = !items.some((i) => i.action?.kind === "request" && i.prices?.unit === "day");
+    const show = (on: boolean): void => {
+      days.hidden = !on;
+      pill.setAttribute("aria-expanded", String(on));
+    };
+    const day = (iso: string): string => formatDay(iso, lang, { day: "numeric", month: "short" });
+    const range = buildDateRange({
+      id: uid("dr"),
+      lang,
+      // The visitor's own today.
+      min: new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
+      words: {
+        ...ctx.booking,
+        checkIn: w.from,
+        checkOut: w.to,
+        pickCheckOut: w.pickTo,
+        rangeChosen: w.rangeChosen,
+        nights: night ? w.nights : w.days,
+      },
+      onChange: (v) => {
+        const both = Boolean(v.from && v.to);
+        ctx.dates = both ? { from: v.from, to: v.to } : null;
+        pill.textContent = both
+          ? `${day(v.from)} – ${day(v.to)}, ${countWords(night ? w.nights : w.days, daysBetween(v.from, v.to), lang)}`
+          : w.dates;
+        pill.toggleAttribute("data-on", both);
+        if (both && !days.hidden) {
+          show(false);
+          pill.focus({ preventScroll: true });
+        }
+        draw();
+      },
+    });
+    days.append(range.node);
+    resetDates = () => {
+      range.set(null);
+      show(false);
+    };
+    pill.addEventListener("click", () => {
+      show(days.hidden);
+      // Its calendar at once: one press, not two.
+      if (!days.hidden) range.node.querySelector<HTMLButtonElement>("button")?.click();
+    });
+  } else pill?.remove();
+
+  clear.addEventListener("click", () => {
+    for (const s of selects()) s.value = "";
+    for (const k of Object.keys(chosen)) delete chosen[k];
+    list.scrollLeft = 0;
+    if (ctx.dates) resetDates();
+    draw();
+    // The button is gone: the focus goes to the first of its row.
+    bar.querySelector<HTMLElement>("button,select")?.focus({ preventScroll: true });
+  });
+  // Another currency: other steps, so a price chosen in the old one goes.
+  ctx.prices?.onChange(() => {
+    facets = offerFacets(items, hintsOf(ctx));
+    const old = bar.querySelector<HTMLSelectElement>('select[data-facet="price"]');
+    const next = live(offerToolsHtml(items, hintsOf(ctx)) || "<div></div>").querySelector<HTMLSelectElement>('select[data-facet="price"]');
+    if (old && next && old.innerHTML !== next.innerHTML) {
+      old.innerHTML = next.innerHTML;
+      delete chosen.price;
+    }
+    draw();
+  });
+  return [bar, days, found];
 }
 
 /** One item, whole, under a reply. */
@@ -597,6 +783,8 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
   if (item.facts.length) body.append(factList(item.facts));
   const price = priceEl(item, ctx, "p", "offer-card-price");
   if (price) body.append(price);
+  const total = totalEl(item, ctx);
+  if (total) body.append(total);
   const msg = n("p", "offer-msg");
   msg.setAttribute("role", "alert");
   msg.hidden = true;

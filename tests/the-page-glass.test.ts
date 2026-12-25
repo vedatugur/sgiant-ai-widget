@@ -174,9 +174,14 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // rooms a visitor adds to the page's own booking request (-br-more, -br-add,
   // -br-remove, -br-guests, -br-cell), and a refused field that holds them
   // outlines only the control that is wrong; none matches another form.
+  // Moved for 3.41.0 (from f1608169…, 2026-12-25): rules were ADDED for the
+  // strip's filters and dates (-offers-tools, -offers-pill, -offers-days,
+  // -offers-found, -offers-clear), a tile's total and its request button
+  // (-offer-total, -offer-ask, -offers-asks); none matches a strip of few
+  // items with no form.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "f16081695f7e528001b5513b4b1eb4deadfc1537a1307f879b6e3bc865e7cf3a"
+    "4a6685205dda81fcfbc262ab1bc8c94913bd4846d49315d7343f5ea3251e3ae7"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

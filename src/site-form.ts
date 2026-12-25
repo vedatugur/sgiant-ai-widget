@@ -440,6 +440,39 @@ export function prefillFor(
   }
 }
 
+/**
+ * WHAT A FORM OPENED ABOUT AN ITEM ALREADY KNOWS (3.41.0): the choice that
+ * is the item (by its id, else its name word for word), and the dates chosen
+ * over the page's items. The dates go into the form's one date range, or
+ * into its two dates when it asks everyone for exactly two; any other form
+ * is left for the visitor, rather than guessed at.
+ */
+export function itemPrefill(
+  def: Pick<SiteFormDef, "fields">,
+  about: { offeringId: string; name?: string; dates?: { from: string; to: string } }
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of def.fields) {
+    if (f.type !== "select" && f.type !== "radio") continue;
+    const byId = f.optionOfferings?.findIndex((o) => o?.id === about.offeringId) ?? -1;
+    const at = byId >= 0 ? byId : about.name ? (f.options ?? []).indexOf(about.name) : -1;
+    if (at < 0) continue;
+    out[f.id] = f.options![at];
+    break;
+  }
+  if (about.dates) {
+    const always = def.fields.filter((f) => !f.showWhen?.length);
+    const ranges = always.filter((f) => f.type === "dateRange");
+    const days = always.filter((f) => f.type === "date");
+    if (ranges.length === 1) out[ranges[0]!.id] = { ...about.dates };
+    else if (!ranges.length && days.length === 2) {
+      out[days[0]!.id] = about.dates.from;
+      out[days[1]!.id] = about.dates.to;
+    }
+  }
+  return out;
+}
+
 /** An option as the visitor sees it, from either of its two spellings. */
 function shownOption(field: SiteFormField, raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;

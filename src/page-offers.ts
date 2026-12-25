@@ -66,6 +66,11 @@
  *      <span class="sgiant-aiw-offer-top">MARK<span class="sgiant-aiw-offer-name">…</span></span>
  *  - "plain", when neither: the markup above, byte for byte.
  *
+ * THE TOOLS AND THE REQUEST BUTTON (3.41.0, ./offer-filter): the string
+ * `offerToolsHtml` gives, between the head and the rail; after a tile's
+ * button `offerAskHtml` when `offerAsks` says so, its item then carrying
+ * `PAGE_OFFER_TOOLS_CLASS.asks`.
+ *
  * MARK is `offeringIconHtml(icon, { index })`:
  *   <span class="sgiant-aiw-offer-icon" data-draw="in" style="--i:0" aria-hidden="true"><svg …></span>
  * `data-draw="in"` draws its lines once as the page paints; without it the
@@ -75,6 +80,7 @@
  * Pure strings: no DOM, so the page app can call it on its server.
  */
 import { offerIconSvg, type OfferIcon } from "./offer-icons";
+import { offerToolsCss } from "./offer-filter";
 
 /** The numbers of the strip and its tiles. */
 export const PAGE_OFFERS = {
@@ -290,7 +296,9 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     `background:${t.raised};color:${t.text};font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
     `${s} .${C.priceSr}{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}` +
     pageCurrencyCss(s, t) +
-    pageOfferIconCss(s, t)
+    pageOfferIconCss(s, t) +
+    // 3.41.0: the filters, the dates and a tile's own request button.
+    offerToolsCss(s, t, { item: C.item, tile: C.tile, radius: O.radius })
   );
 }
 
