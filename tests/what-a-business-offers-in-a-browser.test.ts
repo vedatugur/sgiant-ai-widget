@@ -559,6 +559,10 @@ test(
       assert.ok(await until(page, `window.__db.calls.some((c) => c.url.includes("/site-forms/submit"))`));
       const sent = (await calls(page)).filter((c) => c.url.includes("/site-forms/submit"));
       assert.equal(sent[0]!.body.offeringId, TRANSFER);
+      // The page's own form was over the page (3.46.0): closed, its thanks
+      // goes to the conversation, before what is said next.
+      await page.evaluate(`document.querySelector(".${P}-form-window-x").click()`);
+      assert.ok(await until(page, `!document.querySelector(".${P}-form-window") && document.querySelector(".${P}-log .${P}-site-form")`));
       // A form the assistant opened is about nothing in particular.
       await ask(page, "Bir talep daha");
       assert.ok(await until(page, `document.querySelectorAll(".${P}-site-form form").length === 1 && document.querySelectorAll(".${P}-site-form").length === 2`));

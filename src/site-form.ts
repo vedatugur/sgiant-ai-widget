@@ -715,6 +715,8 @@ export interface SiteFormExtras {
   /** After the form drew a field its own way: add to it (a list of
    *  suggestions, say). */
   decorate?: (f: SiteFormField, control: HTMLElement, box: HTMLElement) => void;
+  /** 3.46.0: what is asked so far, in a line, for the steps after it. */
+  asked?: (answers: Record<string, SiteFormValue>) => string | null;
   /** Under the thanks, once it is sent: what was asked, what happens next. */
   afterSent?: (answers: Record<string, SiteFormValue>) => HTMLElement | null;
   /** What of the answers a kept conversation may hold, to draw the thanks
@@ -1646,6 +1648,21 @@ export function buildSiteForm(input: {
       }
     }
   };
+  // Side by side where there is room for it (the page's window, 3.46.0).
+  for (const [i, a] of items.entries()) {
+    const b = items[i + 1];
+    if (!b || a.step !== b.step) continue;
+    const names = a.field.role === "first_name" && b.field.role === "last_name";
+    const reach =
+      [a.field.type, b.field.type].sort().join() === "email,phone" &&
+      Math.max(a.field.label.length, b.field.label.length) <= SHORT_LABEL;
+    if (!names && !reach) continue;
+    for (const x of [a, b]) x.node.classList.add(`${PREFIX}-sf-half`, ...(reach ? [`${PREFIX}-sf-half-wide`] : []));
+  }
+  // What is asked so far: drawn only in the page's window.
+  const askedLine = el("p", `${PREFIX}-sf-asked`);
+  askedLine.hidden = true;
+  if (stepped) form.prepend(askedLine);
   const steps = [...stepNodes.entries()].map(([k, node]) => ({
     k,
     node,
@@ -1704,6 +1721,9 @@ export function buildSiteForm(input: {
       if (again) again.hidden = true;
     }
     if (back) back.hidden = nextOpen(at, -1) < 0;
+    const asked = nextOpen(at, -1) < 0 ? null : (extras?.asked?.(answersNow()) ?? null);
+    askedLine.textContent = asked ?? "";
+    askedLine.hidden = !asked;
     if (!sending) label(last ? w.send : feel.next);
     recount();
   };
@@ -1719,6 +1739,8 @@ export function buildSiteForm(input: {
     const s = steps[at]!;
     s.node.setAttribute("data-aiw-dir", dir > 0 ? "next" : "back");
     enterOnce(s.node, 240);
+    // Where the form scrolls itself (the page's window): from its start.
+    form.scrollTop = 0;
     const { k, of } = whereNow();
     tell(politeLine, feel.step(k, of));
     if (!focusHead) return;
@@ -2109,6 +2131,9 @@ function askedOf(
 }
 
 /** The nearest box around `node` that scrolls up and down (the log). */
+/** Two fields share a line only when their captions fit half of it. */
+const SHORT_LABEL = 16;
+
 function scrollerOf(node: HTMLElement): HTMLElement | null {
   for (let e = node.parentElement; e; e = e.parentElement) {
     const y = getComputedStyle(e).overflowY;

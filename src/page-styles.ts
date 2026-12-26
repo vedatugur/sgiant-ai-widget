@@ -1,3 +1,4 @@
+import { formWindowStyles } from "./form-window-styles";
 import { PREFIX } from "./prefix";
 import { PAGE_HERO } from "./page-hero";
 import { PAGE_OFFERS, PAGE_OFFERS_CLASS, pageOffersCss, type PageOffersTokens } from "./page-offers";
@@ -129,10 +130,6 @@ ${chat} .${P}-log{padding-block:16px 20px;padding-inline:max(16px,calc((100% - v
    scrolling (11px between steps with a classic scrollbar). Not in the
    opening view: there the window lies exactly over the server's page. */
 ${pg}:not(.${P}-page-blank) .${P}-panel.${P}-pagechat .${P}-log{scrollbar-gutter:stable both-edges}
-/* 3.27.1: and in the opening view while a form opened there is on screen,
-   so its steps hold their place too. Never at takeover: no form is open
-   then, and the window still lies exactly over the server's page. */
-${pg}.${P}-page-blank .${P}-panel.${P}-pagechat .${P}-log:has(.${P}-page-form-slot .${P}-site-form form){scrollbar-gutter:stable both-edges}
 /* 3.6.5: WHAT IS SCROLLED TO STOPS SHORT OF THE BOX. A focused field, a
    form's button or an error brought into view by the browser or by the
    window stops this far from the conversation's edges, never flush against
@@ -948,6 +945,6 @@ export function injectPageStyles(): void {
   injected = true;
   const style = document.createElement("style");
   style.setAttribute("data-sgiant-aiw-page", "");
-  style.textContent = pageCss();
+  style.textContent = pageCss() + formWindowStyles(PAGE_OFFERS.phoneMax);
   document.head.appendChild(style);
 }

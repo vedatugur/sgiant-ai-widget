@@ -58,6 +58,7 @@ import { PAGE_OFFERS_CLASS } from "./page-offers";
 import { createPriceBook, type PriceBook } from "./page-price";
 import { pricedByDay } from "./offer-filter";
 import { bookingExtras, drawSentFacts, readSentFacts } from "./booking-fields";
+import { createFormWindow, type FormWindow } from "./form-window";
 import { buildItems, drawSentItems, readSentItems } from "./item-list";
 import { sentSiteForm, type SiteFormDef } from "./site-form";
 import { PAGE_COVER_SIZES, pageSchemeKey } from "./page-hero";
@@ -1385,12 +1386,37 @@ function build(
      *  forms could not be read) is it asked for as a message, as before. */
     const askForm = (f: { id: string; name: string }, chipIndex: number) => (e: Event): void =>
       openFormFrom(f, chipIndex, e.currentTarget instanceof HTMLButtonElement ? e.currentTarget : null);
+    /** The page-opened forms' window (3.46.0), and what had the press. */
+    let formWindow: FormWindow | null = null;
+    let formOpener: HTMLElement | null = null;
+    const keepForm = (el: HTMLElement): boolean => {
+      if (!controls || controls.hasUserMessage() || after.parentNode !== controls.log) return false;
+      // The box is put in only when there is a form for it.
+      if (formSlot.parentNode !== after) {
+        if (lead.parentNode === after) lead.after(formSlot);
+        else after.prepend(formSlot);
+      }
+      formSlot.append(el);
+      return true;
+    };
+    const formWindowOf = (c: PageControls): FormWindow =>
+      (formWindow ??= createFormWindow({
+        root,
+        panel: c.panel,
+        closeLabel: ow.close,
+        keep: (el) => {
+          if (!keepForm(el)) c.log.append(el);
+        },
+        focusElse: () => (fine() ? c.input : skip).focus({ preventScroll: true }),
+      }));
+    cleanups.push(() => formWindow?.clear());
     const openFormFrom = (f: { id: string; name: string }, chipIndex: number, b: HTMLButtonElement | null): void => {
       if (o.preview || !controls) return;
       const c = controls;
       emit({ type: "suggestion_click", chipKind: "request", chipIndex });
       if (b?.disabled) return;
       if (b) b.disabled = true;
+      formOpener = b;
       void c.openForm(f.id, {}, undefined, undefined, "opening").then((out) => {
         if (b) b.disabled = false;
         if (out !== "opened") c.send(fill(w.leaveRequest, { form: f.name }));
@@ -1409,11 +1435,10 @@ function build(
     // by a word of the window's: the first filled, a second beside it. With
     // more than two forms the first leads and the next two are chips where
     // they always were. Its name is the form's name, as seen.
-    // WHERE THE BUTTON'S FORM OPENS (3.22.0): right under the row, so the
-    // visitor sees it where they pressed. Its box goes with the opening
-    // view while nothing is asked; with the first question, when that view
-    // is put away, the box moves into the conversation just after it, so a
-    // form half filled, or its thanks, is not lost.
+    // WHERE A SENT FORM'S THANKS STAYS (3.22.0, the form itself until
+    // 3.46.0): right under the row. Its box goes with the opening view while
+    // nothing is asked; with the first question, when that view is put away,
+    // the box moves into the conversation just after it, so it is not lost.
     const formSlot = node("div", "page-form-slot");
     const lead = node("div", "page-lead");
     const leading = page.forms.length > 2 ? page.forms.slice(0, 1) : page.forms.slice(0, 2);
@@ -1638,6 +1663,7 @@ function build(
         greeting && greeting.classList.contains(`${PREFIX}-assistant`) ? greeting : hero;
       anchor.after(after);
       formSlot.replaceChildren();
+      formWindow?.clear();
       // An opening with request buttons of its own (3.24.0) already shows
       // the main action on the first screen: the page does not say it again
       // under it. Its buttons open the forms (`onHostRequest`).
@@ -1921,6 +1947,7 @@ function build(
       }
       from.button.disabled = true;
       from.msg.hidden = true;
+      formOpener = from.closeDetail ? (from.returnTo ?? null) : from.button;
       void c
         .openForm(
           action.formId,
@@ -1951,7 +1978,7 @@ function build(
           // The detail held the focus while the form opened: the form's
           // title takes it once the detail is gone.
           from.closeDetail();
-          const formEl = [...c.log.querySelectorAll<HTMLElement>(`.${PREFIX}-site-form[data-offering]`)]
+          const formEl = [...root.querySelectorAll<HTMLElement>(`.${PREFIX}-site-form[data-offering]`)]
             .filter((f) => f.getAttribute("data-offering") === item.id)
             .pop() ??
             // A form for several items is about no one of them (3.35.0).
@@ -2155,16 +2182,9 @@ function build(
       turnExtras: () => ({ ...hostExtras(o.turnExtras, TURN_KEYS), ...priceFacts() }),
       prices: () => prices,
       onVisitorMessage: () => emit({ type: "chat_message", index: ++messages }),
-      placeForm(el) {
-        if (!controls || controls.hasUserMessage() || after.parentNode !== controls.log) return false;
-        // The box is put in only when there is a form for it.
-        if (formSlot.parentNode !== after) {
-          if (lead.parentNode === after) lead.after(formSlot);
-          else after.prepend(formSlot);
-        }
-        formSlot.append(el);
-        return true;
-      },
+      placeForm: (el) => keepForm(el),
+      overForm: (el) => !!controls && formWindowOf(controls).open(el, formOpener),
+      releaseForm: (el) => formWindow?.release(el) ?? false,
       alreadySentText: pack.booking.alreadySent,
       // A sent form from a kept conversation (3.6.3): its thanks and, for a
       // booking request, what was asked, read field by field.
@@ -2599,8 +2619,13 @@ function build(
           typing instanceof HTMLElement &&
           typing !== (controls as PageControls | null)?.input &&
           !!typing.closest(`.${PREFIX}-log`);
+        // A form over the page (3.46.0): its field is brought into what is
+        // left, and the page under it stays where it was.
+        const over = root.querySelector<HTMLElement>(`.${PREFIX}-form-scrim:not([hidden])`);
         if (kb !== was) {
-          if (kb && inForm) typing.scrollIntoView({ block: "nearest" });
+          if (over) {
+            if (kb && typing instanceof HTMLElement && over.contains(typing)) typing.scrollIntoView({ block: "nearest" });
+          } else if (kb && inForm) typing.scrollIntoView({ block: "nearest" });
           else controls?.scrollDown();
         }
         was = kb;

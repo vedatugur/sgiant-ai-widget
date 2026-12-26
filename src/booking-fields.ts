@@ -445,6 +445,21 @@ export function bookingExtras(
   };
   const afterSent: NonNullable<SiteFormExtras["afterSent"]> = (answers) =>
     drawSentFacts(facts(answers), w, lang, ctx.demo?.() === true);
+  // 3.46.0: the stay and the guests, over the steps after them.
+  const askedSoFar: NonNullable<SiteFormExtras["asked"]> = (answers) => {
+    const f = facts(answers);
+    if (!f.stay) return null;
+    // Several rooms: everyone who comes, together.
+    const adults = f.rooms ? f.rooms.reduce((sum, r) => sum + r.adults, 0) : f.adults;
+    const ages = f.rooms ? f.rooms.flatMap((r) => r.childrenAges) : (f.childrenAges ?? []);
+    const nights = plural(w.nights, daysBetween(f.stay.from, f.stay.to), lang);
+    return [
+      formatStay(f.stay.from, f.stay.to, lang),
+      // A number stays with its word where the line breaks.
+      nights.replace(/ /g, "\u00a0"),
+      ...(adults ? [guestsText(adults, ages, w, lang).replace(/(\d) /g, "$1\u00a0")] : []),
+    ].join(" · ");
+  };
   // What a kept conversation holds of it (3.6.3): the facts, and whether
   // the page was a demo when it was sent.
   const keep: NonNullable<SiteFormExtras["keep"]> = (answers) => ({
@@ -455,6 +470,7 @@ export function bookingExtras(
   return {
     drawField,
     decorate,
+    asked: askedSoFar,
     afterSent,
     keep,
     ...(onRefused ? { onRefused } : {}),

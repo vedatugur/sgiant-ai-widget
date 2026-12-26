@@ -5602,7 +5602,14 @@ export function createAiChatWidget(
       (openNow.getAttribute("data-offering") ?? "") === (about?.offeringId ?? "") &&
       (several || prefillSiteForm(openNow, prefill))
     ) {
-      openNow.scrollIntoView?.({ block: "nearest" });
+      // Waiting in the page's window: shown there again, or, when it is the
+      // assistant that opens it now, drawn in the conversation.
+      if (!(pageOpened && page.overForm?.(openNow))) {
+        if (!pageOpened && page.releaseForm?.(openNow)) {
+          log.appendChild(openNow);
+          showFromItsStart(openNow);
+        } else openNow.scrollIntoView?.({ block: "nearest" });
+      }
       if (listed?.length) itemLists.get(openNow)?.add(listed);
       openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
       page.onForm({ kind: "open", def, refilled: true, ...aboutId, ...placed });
@@ -5847,11 +5854,12 @@ export function createAiChatWidget(
     openSiteForms.set(def.id, node);
     if (extras?.rooms) roomsForms.set(node, extras.rooms);
     if (extras?.items) itemLists.set(node, extras.items);
-    // A form the page's own button opened is drawn under that button
-    // (3.22.0): on a page with sections it used to open after all of them,
-    // some 5300px below the button on a live hotel's page.
-    if (!(pageOpened && page?.placeForm?.(node))) log.appendChild(node);
-    showFromItsStart(node);
+    // A form the page's own button opened lies over the page (3.46.0),
+    // which stays where the visitor was reading (./form-window).
+    if (!(pageOpened && page?.overForm?.(node))) {
+      log.appendChild(node);
+      showFromItsStart(node);
+    }
     if (page) {
       page.onForm({ kind: "open", def, refilled: false, ...aboutId, ...placed });
       // On a page the form takes the visitor's attention: its first field

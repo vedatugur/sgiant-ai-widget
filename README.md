@@ -720,7 +720,8 @@ const page = createSitePage({
   two are chips where they were. A press is `suggestion_click` (`chipKind`
   `request`). A server page that draws the opening view draws it in this
   order too.
-- **Where the button's form opens** (3.22.0): under the request buttons, in
+- **Where the button's form opens** (3.22.0; over the page since 3.46.0,
+  where only its thanks stays here): under the request buttons, in
   the opening view, not at the conversation's end (on a page with sections
   that was thousands of pixels below the button). With the first question the
   opening view is put away and the form, or its thanks, moves into the
@@ -802,6 +803,16 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A form the page opens stands over the page** (3.46.0, page mode): one
+  opened by a request button, the bar's, the host's own or an item's, is a
+  dialog over the page, which stays where the visitor was reading. Title and
+  step at the top, buttons at the bottom, the fields scroll between them; from
+  the lower edge on a phone. The close button, Escape or a press outside puts
+  it away with what was typed, and the next press brings it back; "Not now" is
+  not drawn there. Sent, the thanks is said in it and then stays in the page.
+  The later steps of a booking request begin with the dates and the guests. A
+  form the assistant opens stays in the conversation, as before. No new words
+  and no new option.
 - **A stay chosen in the host's own date bar** (3.45.0, page mode):
   `handle.setStay({ from, to, adults, childrenAges, free })`. The host asks for
   the dates on its first screen and reads which items are free from its own
@@ -949,7 +960,8 @@ const page = createSitePage({
   `booking.seeTheseDates` and `places.*` in all six languages.
   Also in 3.27.1: a form opened from the opening view (before any question)
   keeps the log's stable scrollbar gutter while it is on screen, so its
-  steps no longer move 11px; the takeover is unchanged.
+  steps no longer move 11px; the takeover is unchanged. Since 3.46.0 such a
+  form is over the page and no room is kept for it.
 - **Wider system faces** (3.26.1; 3.26.0 was tagged but never published,
   its release run on Linux caught these): on a phone the bar's request
   button takes all the room the brand gives up, and a third line before

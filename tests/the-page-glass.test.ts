@@ -184,9 +184,12 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // (-suggestions-nav, -prev, -next) were ADDED.
   // Moved for 3.45.0 (from a1925d99…, 2026-12-26): rules were ADDED for an
   // item's "free" and "full" word, which only a host's stay draws.
+  // Moved for 3.46.0 (from f4720911…, 2026-12-26): the scrollbar's room kept
+  // for a form in the opening view is gone, the form being over the page.
+  // Its window's rules are a sheet of their own (./form-window-styles).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "f4720911f6d8d2e1e814cfe11816e97514dd860a64c8970d91c04ee7f9ce5886"
+    "d317bab4a3e97cc609bc2ac085ff6c9036d777654a8c31ea4b01979d4335c1e7"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

@@ -191,10 +191,15 @@ export interface PageHooks {
   /** A sent form's thanks from a kept conversation (3.6.3), or null when
    *  the record is not one the page can draw. */
   drawSent?(sent: SentRecord): HTMLElement | null;
-  /** WHERE A PAGE-OPENED FORM GOES (3.22.0): under the button that opened
-   *  it, in the opening view, while nothing has been asked yet. True when
-   *  the page took the node; otherwise it goes to the conversation's end. */
+  /** WHERE A SENT FORM'S THANKS GOES (3.22.0): under the page's
+   *  buttons, in the opening view, while nothing has been asked yet. True
+   *  when the page took the node; otherwise it goes to the conversation's end. */
   placeForm?(node: HTMLElement): boolean;
+  /** A PAGE-OPENED FORM LIES OVER THE PAGE (3.46.0, ./form-window). True
+   *  when the page shows it so; false for one the conversation has drawn. */
+  overForm?(node: HTMLElement): boolean;
+  /** Takes such a form out of its window, for the conversation to draw. */
+  releaseForm?(node: HTMLElement): boolean;
   /** A button that opens again a form a kept conversation ended on
    *  (3.19.0), or null when the page cannot name that form. `open` draws
    *  it as the assistant's own did. */

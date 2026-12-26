@@ -14,7 +14,7 @@ import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-
  * with no model turn: the only request is the forms read. It is sent from
  * the page's visit, with no conversation id (sgiant-platform site-page.yaml
  * `form_without_a_conversation`), and thanked in its own place. The opening
- * view stays above it; a reload keeps the thanks under the greeting, and
+ * view stays under it (over the page since 3.46.0); a reload keeps the thanks under the greeting, and
  * nothing half-open. An item's "leave a request" does the same. A form with
  * a file field, whose uploads need a conversation, is still asked for as a
  * message.
@@ -138,33 +138,17 @@ test(
       );
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-error").length`), 0);
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-msg.${P}-user").length`), 0, "no message said for the visitor");
-      // The form is gone to (3.20.1): on a phone the page's foot sits in the
-      // conversation, and the log used to stay at the opening view's top.
-      assert.ok(
-        await until(page, `(() => { const log = document.querySelector(".${P}-log").getBoundingClientRect();
-          const t = document.querySelector(".${P}-site-form").getBoundingClientRect().top;
-          return t >= log.top && t < log.bottom - 100; })()`, 2500),
-        "the form's start is on screen"
-      );
-      // The opening view stays above the form, to scroll back to.
-      const view = await page.evaluate<{ hero: boolean; lead: boolean; formAfter: boolean; scrollsBack: boolean }>(`(() => {
+      // Over the page since 3.46.0: the opening view stays as it was under it.
+      const view = await page.evaluate<{ hero: boolean; lead: boolean; over: boolean; top: number }>(`(() => {
         const log = document.querySelector(".${P}-log");
-        const after = log.querySelector(".${P}-page-after");
-        const form = log.querySelector(".${P}-site-form");
-        log.scrollTop = 0;
         return {
           hero: !!log.querySelector(".${P}-page-hero"),
-          lead: !!after && after.contains(document.querySelector(".${P}-page-lead")),
-          // Under the button that opened it (3.22.0); the questions are above
-          // the box (3.30.0), after it.
-          formAfter:
-            !!after && after.contains(form) &&
-            !!(document.querySelector(".${P}-page-lead").compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-            !!(form.compareDocumentPosition(document.querySelector(".${P}-suggestions")) & Node.DOCUMENT_POSITION_FOLLOWING),
-          scrollsBack: log.scrollTop === 0 && log.scrollHeight > log.clientHeight,
+          lead: !!log.querySelector(".${P}-page-after")?.contains(document.querySelector(".${P}-page-lead")),
+          over: !!document.querySelector(".${P}-form-window .${P}-site-form") && !log.querySelector(".${P}-site-form"),
+          top: log.scrollTop,
         };
       })()`);
-      assert.deepEqual(view, { hero: true, lead: true, formAfter: true, scrollsBack: true });
+      assert.deepEqual(view, { hero: true, lead: true, over: true, top: 0 });
 
       await fillAndSend(page);
       assert.ok(await until(page, `![...document.querySelectorAll(".${P}-site-form")].some((x) => x.querySelector("form"))`), "thanked");
@@ -309,7 +293,7 @@ test(
 );
 
 test(
-  "in a browser: a form opened under its button stays, with what was typed, when a question is asked",
+  "in a browser: a form put away keeps what was typed when a question is asked, and is not in the conversation",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -319,7 +303,8 @@ test(
       assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "the form is drawn");
       await page.evaluate(`(() => { const e = document.querySelector(".${P}-site-form input[id$='-first-name']");
         e.value = "Deniz"; e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-      // A question: the opening view is put away; the form is not.
+      await page.evaluate(`document.querySelector(".${P}-form-window-x").click()`);
+      // A question: the opening view is put away; the form waits.
       await page.evaluate(`(() => { const t = document.querySelector(".${P}-input");
         t.value = "Merhaba";
         t.closest("form").requestSubmit(); })()`);
@@ -328,16 +313,12 @@ test(
         await until(page, `getComputedStyle(document.querySelector(".${P}-page-after")).display === "none"`),
         "the opening view is put away"
       );
-      const kept = await page.evaluate<{ shown: boolean; typed: string; before: boolean }>(`(() => {
-        const f = document.querySelector(".${P}-site-form");
-        const user = document.querySelector(".${P}-msg.${P}-user");
-        return {
-          shown: !!f && f.getClientRects().length > 0,
-          typed: f ? f.querySelector("input[id$='-first-name']").value : "",
-          before: !!f && !!(f.compareDocumentPosition(user) & Node.DOCUMENT_POSITION_FOLLOWING),
-        };
-      })()`);
-      assert.deepEqual(kept, { shown: true, typed: "Deniz", before: true });
+      const inLog = await page.evaluate<boolean>(`!!document.querySelector(".${P}-log .${P}-site-form")`);
+      // Pressed again, by whichever button shows it: the same one comes back.
+      await page.evaluate(`document.querySelector(".${P}-page-chip-main").click()`);
+      const shown = await until(page, `document.querySelector(".${P}-form-window .${P}-site-form form")?.getClientRects().length > 0`);
+      const typed = await page.evaluate<string>(`document.querySelector(".${P}-form-window input[id$='-first-name']").value`);
+      assert.deepEqual({ inLog, shown, typed }, { inLog: false, shown: true, typed: "Deniz" });
     }, BROWSER);
   }
 );
