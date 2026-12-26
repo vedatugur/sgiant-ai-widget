@@ -189,9 +189,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Its window's rules are a sheet of their own (./form-window-styles).
   // Moved for 3.47.0: rules were ADDED for the first room's own block and the rooms' total
   // (`br-room-first`, `br-rooms-total`); nothing else of a plain page changed.
+  // Moved for 3.48.0: rules were ADDED for the stay written over the items and in an item's
+  // detail (`offer-stay`), which only a host's stay draws.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "2cf3ed205099d35cd6530181a92d5f3215b0f06b74466c221e5a447e0abf0c1a"
+    "21a8aa92ffc5761f110c518791618a5aff9004016bd95142042138e262ab5e8d"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

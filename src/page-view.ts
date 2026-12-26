@@ -483,6 +483,14 @@ const CONTACT_METHODS: ReadonlySet<string> = new Set<ContactMethod>([
   "website",
   "telegram",
   "wechat",
+  "instagram",
+  "facebook",
+  "tiktok",
+  "youtube",
+  "linkedin",
+  "xProfile",
+  "googleProfile",
+  "tripadvisor",
 ]);
 
 /** The host's sections a page takes (`adopt.slots`): elements with a known

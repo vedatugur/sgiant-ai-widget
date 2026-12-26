@@ -97,6 +97,8 @@ const fillIn = (page: Page) =>
     const f = document.querySelector(".${P}-site-form");
     f.querySelector(".${P}-dr button").click();
     await new Promise((r) => setTimeout(r, 60));
+    // The month after: at a month's end this one has too few days left.
+    f.querySelector(".${P}-dr-next").click(); await new Promise((r) => setTimeout(r, 60));
     const free = [...f.querySelectorAll(".${P}-dr-day")].filter((d) => d.getAttribute("aria-disabled") !== "true");
     free[free.length - 6].click(); await new Promise((r) => setTimeout(r, 60));
     const next = [...f.querySelectorAll(".${P}-dr-day")].filter((d) => d.getAttribute("aria-disabled") !== "true");
@@ -229,6 +231,8 @@ const toRooms = async (page: Page, adults: number) => {
     const f = document.querySelector(".${P}-site-form");
     f.querySelector(".${P}-dr button").click();
     await new Promise((r) => setTimeout(r, 60));
+    // The month after, as above.
+    f.querySelector(".${P}-dr-next").click(); await new Promise((r) => setTimeout(r, 60));
     const free = () => [...f.querySelectorAll(".${P}-dr-day")].filter((d) => d.getAttribute("aria-disabled") !== "true");
     free().at(-6).click(); await new Promise((r) => setTimeout(r, 60));
     free().at(-3).click(); await new Promise((r) => setTimeout(r, 60));
@@ -306,5 +310,22 @@ test("beside the others, the first room's child is asked its age before going on
       { adults: 2, childrenAges: [6], room: null },
       { adults: 1, childrenAges: [], room: null },
     ]);
+  }, BROWSER);
+});
+
+test("the chosen room stands in the form's line on every step", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([375, 812], { mobile: true });
+    await open(page, { steps: true });
+    await toRooms(page, 2);
+    assert.doesNotMatch((await steps(page)).line, /Oda/, "nothing is said of a room not chosen");
+    await page.evaluate(`(() => { const s = document.querySelector(".${P}-site-form select[id$='-room']"); s.selectedIndex = [...s.options].findIndex((o) => o.textContent === "Aile Odası"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    assert.match((await steps(page)).line, / · 2 yetişkin · Aile Odası$/, "said at once");
+    await next(page);
+    assert.ok(await until(page, `document.querySelector("[id$='-first']").offsetParent`), "the last step");
+    assert.match((await steps(page)).line, / · Aile Odası$/);
+    await page.evaluate(`document.querySelector(".${P}-sf-back").click()`);
+    await page.evaluate(`document.querySelector(".${P}-sf-back").click()`);
+    assert.equal((await steps(page)).line, "Aile Odası", "the first step says the room alone");
   }, BROWSER);
 });

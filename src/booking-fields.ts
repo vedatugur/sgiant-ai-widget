@@ -557,16 +557,19 @@ export function bookingExtras(
   };
   const afterSent: NonNullable<SiteFormExtras["afterSent"]> = (answers) =>
     drawSentFacts(facts(answers), w, lang, ctx.demo?.() === true);
-  // 3.46.0: the stay and the guests, over the steps after them.
-  const askedSoFar: NonNullable<SiteFormExtras["asked"]> = (answers) => {
+  // 3.46.0: the stay and the guests, over the steps after them; 3.48.0: and
+  // the room, which the first step says alone (its own fields say the rest).
+  const askedSoFar: NonNullable<SiteFormExtras["asked"]> = (answers, first) => {
     const f = facts(answers);
-    if (!f.stay) return null;
+    if (first) return f.room ?? null;
+    if (!f.stay) return f.room ?? null;
     const nights = plural(w.nights, daysBetween(f.stay.from, f.stay.to), lang);
     return [
       formatStay(f.stay.from, f.stay.to, lang),
       // A number stays with its word where the line breaks.
       nights.replace(/ /g, "\u00a0"),
       ...whoComes(f),
+      ...(f.room ? [f.room] : []),
     ].join(" · ");
   };
   // What a kept conversation holds of it (3.6.3): the facts, and whether

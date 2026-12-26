@@ -870,6 +870,14 @@ const page = createSitePage({
   and the rooms and guests are totalled under the rooms and in the form's top
   line. Where the guests are asked on an earlier step than the room, the first
   room stands beside the others with its own guests.
+  Since 3.48.0 an item whose action is `availability` opens the page's booking
+  request with that item chosen, and with the stay and guests `setStay` gave,
+  instead of writing a message; every step of the form says the room. The stay
+  is written over the row of items and in an item's detail, with "Change" when
+  the host passes `setStay(stay, { onChange })`.
+  A press on a link marked `data-contact` with a network's key (`instagram`,
+  `facebook`, `tiktok`, `youtube`, `linkedin`, `xProfile`, `googleProfile`,
+  `tripadvisor`) in a host's section is told as `contact_click`.
 - **One request for several items** (3.35.0, page mode): a form whose
   `severalItems` says so opens with a list of what the business offers; each
   item's button puts it on that list, and one request is sent. New words in

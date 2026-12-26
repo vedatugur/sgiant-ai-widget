@@ -718,8 +718,9 @@ export interface SiteFormExtras {
   /** After the form drew a field its own way: add to it (a list of
    *  suggestions, say). */
   decorate?: (f: SiteFormField, control: HTMLElement, box: HTMLElement) => void;
-  /** 3.46.0: what is asked so far, in a line, for the steps after it. */
-  asked?: (answers: Record<string, SiteFormValue>) => string | null;
+  /** 3.46.0: what is asked so far, in a line, for the steps after it; on
+   *  the first step (3.48.0) only what the form was opened for. */
+  asked?: (answers: Record<string, SiteFormValue>, first: boolean) => string | null;
   /** Under the thanks, once it is sent: what was asked, what happens next. */
   afterSent?: (answers: Record<string, SiteFormValue>) => HTMLElement | null;
   /** What of the answers a kept conversation may hold, to draw the thanks
@@ -1698,7 +1699,7 @@ export function buildSiteForm(input: {
     return h;
   };
   const sayAsked = () => {
-    const asked = nextOpen(at, -1) < 0 ? null : (extras?.asked?.(answersNow()) ?? null);
+    const asked = extras?.asked?.(answersNow(), nextOpen(at, -1) < 0) ?? null;
     askedLine.textContent = asked ?? "";
     askedLine.hidden = !asked;
   };
@@ -1775,7 +1776,7 @@ export function buildSiteForm(input: {
 
   // A number of a page's own control moved, with no event of the browser's:
   // only what is asked so far is said again; nothing is judged.
-  if (stepped) form.addEventListener(ASKED_CHANGED, () => sayAsked());
+  if (stepped) for (const t of [ASKED_CHANGED, "change"]) form.addEventListener(t, () => sayAsked());
 
   // A choice changes what is shown (after the field's own judging).
   if (anyRules || stepped) form.addEventListener("change", () => refresh());
