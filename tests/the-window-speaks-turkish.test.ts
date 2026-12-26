@@ -236,7 +236,8 @@ test(
                   listThreads: async () => [{ id: "t", title: "T" }],
                   loadThread: async () => [
                     { role: "user", content: "S", id: "q" },
-                    { role: "assistant", content: "C", id: "a", parentId: "q", inputTokens: 1200, outputTokens: 3 },
+                    { role: "assistant", content: "C", id: "a", parentId: "q" },
+                    { kind: "searches", queries: ["s"], credits: 1200 },
                   ],
                   ...${JSON.stringify(options)},
                 });

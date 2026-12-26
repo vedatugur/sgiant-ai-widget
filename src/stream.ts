@@ -144,7 +144,6 @@ export interface TurnStreamContext {
   panel: HTMLElement;
   input: HTMLTextAreaElement;
   suggestionsEl: HTMLElement;
-  metaChip: HTMLElement;
   launcher: Required<LauncherState>;
   picker: ModelPicker | null;
   uploads: Uploads;
@@ -177,7 +176,6 @@ export interface TurnStreamContext {
     label: string,
     status: string,
     agent?: string,
-    model?: string,
   ) => void;
   renderMeter: () => void;
   showSignupCta: () => void;
@@ -208,7 +206,6 @@ export interface TurnStreamContext {
   /** The turn on screen ended by itself, not by Stop: its last card and
    *  words are drawn. */
   onTurnEnded: (failed: boolean) => void;
-  usageBadge: (inTok: number, outTok: number) => HTMLElement;
   searchLine: (
     queries: readonly string[],
     credits: number | null,
@@ -281,7 +278,6 @@ export function createTurnStream(ctx: TurnStreamContext) {
     panel,
     input,
     suggestionsEl,
-    metaChip,
     launcher,
     picker,
     uploads,
@@ -314,7 +310,6 @@ export function createTurnStream(ctx: TurnStreamContext) {
     maybeDing,
     onTurnStatus,
     onTurnEnded,
-    usageBadge,
     searchLine,
     loadThreadItems,
     renderThreadItems,
@@ -626,8 +621,6 @@ export function createTurnStream(ctx: TurnStreamContext) {
         });
       }
     };
-    let turnIn = 0;
-    let turnOut = 0;
     // The web searches this reply ran, from the `searches` frame (#661).
     let turnSearches: { queries: string[]; credits: number | null } | null =
       null;
@@ -1156,8 +1149,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
                   frame.callId ?? frame.label,
                   frame.label,
                   frame.status,
-                  (frame as { agent?: string }).agent,
-                  (frame as { model?: string }).model
+                  (frame as { agent?: string }).agent
                 );
                 producedAny = true;
               }
@@ -1244,8 +1236,6 @@ export function createTurnStream(ctx: TurnStreamContext) {
                 if (frame.exhausted) showSignupCta();
               }
               if (frame.type === "usage") {
-                turnIn += frame.inputTokens ?? 0;
-                turnOut += frame.outputTokens ?? 0;
                 const turn = (frame.inputTokens ?? 0) + (frame.outputTokens ?? 0);
                 st.sessionUsed += turn;
                 if (st.quotaRemaining !== null)
@@ -1264,10 +1254,6 @@ export function createTurnStream(ctx: TurnStreamContext) {
               // The turn's name, for Stop (sgiant-platform, 2026-11-23).
               if (frame.type === "turn" && typeof frame.turnId === "string")
                 turnId = frame.turnId;
-              if (frame.type === "meta" && frame.isStaff && frame.modelLabel) {
-                metaChip.textContent = frame.modelLabel;
-                metaChip.hidden = false;
-              }
               // The turn's own message id + model (#299). This is what lets the
               // LIVE turn be rated on a surface that has no id-bearing replay to
               // fall back on — the visitor lane, whose transcript read carried no
@@ -1484,12 +1470,6 @@ export function createTurnStream(ctx: TurnStreamContext) {
     } else {
       // A reply did stream; surface a late error inline (partial + error).
       if (failure) showError(failure, failureIs, failedTurn());
-      // Per-message token badge under the reply (UI-friendly tokens caption).
-      if (turnIn + turnOut > 0) {
-        const cap = usageBadge(turnIn, turnOut);
-        if (lastBubble) lastBubble.insertAdjacentElement("afterend", cap);
-        else log.appendChild(cap);
-      }
       // What the reply searched on the web, and what it cost (#661).
       // Read through a cast: it is written inside the reading closure, which
       // the compiler's narrowing does not follow.
@@ -1499,10 +1479,7 @@ export function createTurnStream(ctx: TurnStreamContext) {
       } | null;
       const searched = ran ? searchLine(ran.queries, ran.credits) : null;
       if (searched) {
-        const next = lastBubble?.nextElementSibling;
-        const after =
-          next && next.classList.contains(`${PREFIX}-usage`) ? next : lastBubble;
-        if (after) after.insertAdjacentElement("afterend", searched);
+        if (lastBubble) lastBubble.insertAdjacentElement("afterend", searched);
         else log.appendChild(searched);
       }
       maybeDing();

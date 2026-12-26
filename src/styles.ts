@@ -215,7 +215,6 @@ export function injectStyles(): void {
 .${PREFIX}-activity-done{opacity:.72}
 .${PREFIX}-act-label{color:var(--aiw-text-2)}
 .${PREFIX}-act-agent{flex:0 0 auto;font-size:var(--aiw-font-3xs);font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--aiw-accent-ink);background:color-mix(in srgb,var(--aiw-accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--aiw-accent) 24%,transparent);border-radius:var(--aiw-radius-sm);padding:1px 6px}
-.${PREFIX}-act-model{flex:0 0 auto;font-size:var(--aiw-font-3xs);font-weight:600;letter-spacing:.2px;color:var(--aiw-muted);background:#9aa0a614;border:1px solid #9aa0a630;border-radius:var(--aiw-radius-sm);padding:1px 5px;font-variant-numeric:tabular-nums}
 .${PREFIX}-act-spin{width:11px;height:11px;flex:0 0 auto;border-radius:50%;border:2px solid color-mix(in srgb,var(--aiw-accent) 27%,transparent);border-top-color:var(--aiw-accent);animation:${PREFIX}-spin .7s linear infinite}
 .${PREFIX}-act-ok{color:var(--aiw-ok-text);font-weight:700}
 .${PREFIX}-act-x{color:var(--aiw-danger-text);font-weight:700}
@@ -246,9 +245,6 @@ export function injectStyles(): void {
 .${PREFIX}-replay-note{align-self:flex-start;display:inline-flex;align-items:center;border:1px dashed var(--aiw-border-strong);border-radius:var(--aiw-radius-md);padding:4px 10px;font-size:var(--aiw-font-xs);color:var(--aiw-muted);background:var(--aiw-bg)}
 .${PREFIX}-flag-note{align-self:center;border-style:solid;border-color:var(--aiw-danger-border);color:var(--aiw-danger-text);background:var(--aiw-danger-bg);font-weight:600}
 .${PREFIX}-flag-ok{border-color:var(--aiw-ok-border);color:var(--aiw-ok-text);background:var(--aiw-ok-bg)}
-.${PREFIX}-usage{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:-4px;padding:0 2px;font-size:var(--aiw-font-3xs);color:var(--aiw-muted);font-variant-numeric:tabular-nums}
-.${PREFIX}-usage-pill{display:inline-flex;align-items:center;border:1px solid var(--aiw-border);border-radius:var(--aiw-radius-sm);padding:0 5px;line-height:16px}
-.${PREFIX}-usage-sep{opacity:.5}
 .${PREFIX}-searches{align-self:flex-start;margin-top:-4px;padding:0 2px;font-size:var(--aiw-font-3xs);color:var(--aiw-muted);overflow-wrap:anywhere}
 .${PREFIX}-top-notice{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-bottom:1px solid var(--aiw-border-soft);background:color-mix(in srgb,var(--aiw-accent) 8%,var(--aiw-surface));font-size:var(--aiw-font-2xs);color:var(--aiw-text-2)}
 .${PREFIX}-top-notice[hidden]{display:none}
@@ -455,7 +451,6 @@ export function injectStyles(): void {
    a letter, with nothing to say there was more. */
 .${PREFIX}-title{font-weight:700;font-size:var(--aiw-font-lg);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .${PREFIX}-sub{font-size:var(--aiw-font-2xs);opacity:.85}
-.${PREFIX}-metachip{align-self:flex-start;margin-top:3px;font-size:var(--aiw-font-3xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:var(--aiw-radius-sm);background:rgba(255,255,255,.22);color:var(--aiw-accent-contrast);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .${PREFIX}-close{background:color-mix(in srgb,var(--aiw-header-fg) 15%,transparent);border:none;color:var(--aiw-header-fg);font-size:var(--aiw-font-2xl);line-height:1;width:26px;height:26px;border-radius:var(--aiw-radius-md);cursor:pointer;flex:0 0 auto}
 .${PREFIX}-log{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--aiw-bg);scrollbar-width:thin}
 .${PREFIX}-log:focus-visible{outline:none}

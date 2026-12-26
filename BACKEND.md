@@ -117,7 +117,7 @@ The widget understands more frames, and each one is inert if you never send it:
 allowance), `activity` (live "running → ok" steps for a long turn), `question`
 (the assistant asking the human to choose), `tool_proposal` (a confirm-gated
 write), **`widget`** (a chart: `spec` + `rows`, plus optional `comparisonRows` for a prior-period overlay — note the type is `widget`, not `chart`), and `meta` (which model wrote the
-turn), and `searches` (the web searches a reply ran, sent once the turn is
+turn; accepted and drawn nowhere since 3.44.0), and `searches` (the web searches a reply ran, sent once the turn is
 charged: `queries`, `count` and `credits`, drawn under the reply; `credits: null`
 draws no credits part), and **`part`** (a card, a button, a preview or one of the
 host app's own screens: `part` names it and `spec` holds its fields, checked
@@ -128,7 +128,7 @@ does, is drawn the same way. Their exact fields are the `StreamFrame` interface 
 `src/dom.ts`, which is the only place they are defined.
 
 **Optional in the type does not mean optional in practice.** `StreamFrame` marks
-every field `?`, because one interface describes a dozen frame shapes. Three of
+every field `?`, because one interface describes a dozen frame shapes. Some of
 them have fields the widget *requires* before it will render anything, and this
 is the list:
 
@@ -137,7 +137,6 @@ is the list:
 | `question` | `questionId` **and** `prompt` |
 | `activity` | `label` **and** `status` |
 | `tool_proposal` | `name`, plus a host that passes `onApplyProposal` |
-| `meta` | `isStaff` **and** `modelLabel` |
 | `searches` | `queries` (a list; terms with no text draw nothing) |
 | `turn` | `turnId` (a string; see "Stop that stops the turn") |
 | `status` | `status` (a string; on an assistant page only, 3.6.2: `checking_availability` puts "Checking availability…" on the status line until the answer's first words; any other status, and every status in another window, is ignored) |

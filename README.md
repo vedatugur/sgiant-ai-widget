@@ -801,6 +801,11 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A conversation names no model and counts no tokens** (3.44.0): a step says
+  who did it and what it was, a reply is only the reply. The model's badge on a
+  step, the "↑ ↓ tokens" line under a reply and the `meta` frame's chip are
+  gone, live and read back. A server may go on sending the figures: `usage`
+  still feeds the visitor meter, and a vote still carries the model.
 - **A reply hands the visitor to the business** (3.43.0, page mode): a reply
   that carries `[[handoff:{"text":"…"}]]` is drawn with a card under it: the
   visitor's own message, and a button for each direct way the page's contact

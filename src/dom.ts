@@ -85,7 +85,8 @@ export interface StreamFrame {
   used?: number;
   remaining?: number;
   exhausted?: boolean;
-  /** meta frame — staff-only "model" chip: which model/agent runs the turn. */
+  /** meta frame — which model runs the turn. Read by nothing since 3.44.0:
+   *  a conversation names no model. */
   isStaff?: boolean;
   modelLabel?: string;
   /** done frame — the persisted id of the turn's final assistant message, and

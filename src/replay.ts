@@ -31,10 +31,7 @@ export type LoadedThreadItem =
       /** The files a question was sent with (3.39.0), drawn above it as they
        *  were when it was sent. */
       attachments?: ReplayAttachment[];
-      /** Persisted per-turn token spend (assistant messages) — replays the
-       *  ↑/↓ tokens caption that the live stream draws, so it survives the
-       *  end-of-turn thread reload and thread reopen. Shown even on the free
-       *  staff lane: not billed there, still worth seeing. */
+      /** What the turn used, as the host stored it. Never drawn (3.44.0). */
       inputTokens?: number;
       outputTokens?: number;
       /** ‹n/m› sibling switcher data — present when this turn has siblings. */
@@ -51,6 +48,7 @@ export type LoadedThreadItem =
       label: string;
       status: string;
       agent?: string;
+      /** Never drawn (3.44.0). */
       model?: string;
       /** The REPORT this step produced, if any.
        *

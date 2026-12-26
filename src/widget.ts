@@ -2194,9 +2194,7 @@ export function createAiChatWidget(
   // Staff-only "model" chip — set from the server `meta` frame (which model/agent
   // runs the turn). Hidden until a staff turn reports it, so customers never see
   // a model id (isStaff is server-authoritative).
-  const metaChip = el("span", `${PREFIX}-metachip`);
-  metaChip.hidden = true;
-  hName.append(titleEl, subEl, metaChip);
+  hName.append(titleEl, subEl);
   const hActions = el("div", `${PREFIX}-hactions`);
   // New chat — start a fresh conversation (keeps the prior one in history).
   const newChatBtn = el("button", `${PREFIX}-icon`);
@@ -2760,12 +2758,6 @@ export function createAiChatWidget(
   // One process-step chip (spinner while running → check / cross when done).
   // `agent` is the AI role that ran the step (AYCA) — shown as a small
   // badge so the user sees WHICH agent did WHAT.
-  // A model id → a compact label for the flow chip ("claude-sonnet-4-6" →
-  // "sonnet-4-6"; "managed" stays). Keeps the badge short.
-  function shortModel(model?: string): string {
-    if (!model) return "";
-    return model.replace(/^claude-/, "").replace(/-\d{8}$/, "");
-  }
   /** Chips draw their own ✓/✕ glyph, but many host apply messages (and a few
    *  labels) historically END in a textual "✓" too — rendered together they
    *  read as a double checkmark ("✓ Brand updated … ✓"). The glyph wins; the
@@ -2777,8 +2769,7 @@ export function createAiChatWidget(
     chip: HTMLElement,
     label: string,
     status: string,
-    agent?: string,
-    model?: string
+    agent?: string
   ): void {
     label = stripTick(label);
     const icon =
@@ -2790,15 +2781,10 @@ export function createAiChatWidget(
     const badge = agent
       ? `<span class="${PREFIX}-act-agent">${escapeHtml(agent)}</span>`
       : "";
-    // The MODEL acting on this step — shown so the user sees model selection live.
-    const m = shortModel(model);
-    const modelBadge = m
-      ? `<span class="${PREFIX}-act-model">${escapeHtml(m)}</span>`
-      : "";
     chip.className =
       `${PREFIX}-activity` +
       (status !== "running" ? ` ${PREFIX}-activity-done` : "");
-    chip.innerHTML = `${icon}${badge}${modelBadge}<span class="${PREFIX}-act-label">${escapeHtml(label)}</span>`;
+    chip.innerHTML = `${icon}${badge}<span class="${PREFIX}-act-label">${escapeHtml(label)}</span>`;
   }
   /** The path a report step's button navigates to: the host's page-list
    *  path when it gives one (`reportPath`), else its link (`reportHref`).
@@ -2812,11 +2798,10 @@ export function createAiChatWidget(
     label: string,
     status: string,
     agent?: string,
-    model?: string,
     href?: string
   ): HTMLElement {
     const chip = el("div", `${PREFIX}-activity`);
-    paintActivity(chip, label, status, agent, model);
+    paintActivity(chip, label, status, agent);
     // A produced REPORT gets a way in. Through the same dispatchAction +
     // isSafeRelPath guard the job card uses — the path came from a host
     // callback, but it still crosses into a navigation, and there is exactly
@@ -2850,15 +2835,14 @@ export function createAiChatWidget(
     callId: string,
     label: string,
     status: string,
-    agent?: string,
-    model?: string
+    agent?: string
   ): void {
     const existing = liveActivity.get(callId);
     if (existing) {
-      paintActivity(existing, label, status, agent, model);
+      paintActivity(existing, label, status, agent);
       return;
     }
-    const chip = addActivityChip(label, status, agent, model);
+    const chip = addActivityChip(label, status, agent);
     liveActivity.set(callId, chip);
     scrollDown();
   }
@@ -3035,18 +3019,6 @@ export function createAiChatWidget(
   // reopening from history renders first and adopts the thread after. The live
   // job cards belong to a THREAD, so they have to be re-attached for the one on
   // screen, not the one that was open a moment ago.
-  /** The ↑in / ↓out tokens caption under an assistant reply — one builder for
-   *  the live stream and the transcript replay so the two can never drift. */
-  function usageBadge(inTok: number, outTok: number): HTMLElement {
-    const cap = el("div", `${PREFIX}-usage`);
-    cap.innerHTML =
-      `<span class="${PREFIX}-usage-pill">↑ ${num(inTok)}</span>` +
-      `<span class="${PREFIX}-usage-pill">↓ ${num(outTok)}</span>` +
-      `<span class="${PREFIX}-usage-sep">·</span>` +
-      `<span>${num(inTok + outTok)} tokens</span>`;
-    return cap;
-  }
-
   /**
    * The line under a reply that searched the web (sgiant-platform#661): its
    * terms, each in quotes, and the credits they cost; no credits part when
@@ -3149,7 +3121,6 @@ export function createAiChatWidget(
           it.label,
           it.status,
           it.agent,
-          it.model,
           it.reportId ? reportOpenPath(it.reportId) : undefined
         );
       } else if ("role" in it) {
@@ -3159,15 +3130,6 @@ export function createAiChatWidget(
         if (it.role === "assistant") addAssistantMessage(it.content);
         else
           addMsg(log, it.role, it.content, it.attachments, opts.resolveMediaUrls);
-        // Persisted per-turn token caption — the live stream draws this under
-        // the reply, but this reload runs right after the turn and used to
-        // wipe it. Rendered from the stored counts so it also survives reopen
-        // (and shows on the free staff lane, where it's insight, not billing).
-        if (it.role === "assistant" && (it.inputTokens || it.outputTokens)) {
-          log.appendChild(
-            usageBadge(it.inputTokens ?? 0, it.outputTokens ?? 0)
-          );
-        }
         history.push({
           role: it.role,
           content: it.content,
@@ -5484,7 +5446,6 @@ export function createAiChatWidget(
     panel,
     input,
     suggestionsEl,
-    metaChip,
     launcher,
     picker,
     uploads,
@@ -5523,7 +5484,6 @@ export function createAiChatWidget(
       else turnStatus.delete(key);
       paintTurnLine();
     },
-    usageBadge,
     searchLine,
     loadThreadItems,
     renderThreadItems,
