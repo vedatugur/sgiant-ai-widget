@@ -813,6 +813,8 @@ const page = createSitePage({
   The later steps of a booking request begin with the dates and the guests. A
   form the assistant opens stays in the conversation, as before. No new words
   and no new option.
+  Since 3.46.1 a form a page's button opens, filled from the date bar, says it
+  was filled in from the visitor's choices, not from their chat.
 - **A stay chosen in the host's own date bar** (3.45.0, page mode):
   `handle.setStay({ from, to, adults, childrenAges, free })`. The host asks for
   the dates on its first screen and reads which items are free from its own
