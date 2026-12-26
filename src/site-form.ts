@@ -66,6 +66,9 @@ export interface SiteFormCondition {
 
 /** The fields whose chosen options a condition may read. */
 const CHOICE_TYPES: readonly string[] = ["select", "radio", "multi"];
+/** 3.47.0: what a page's own controls dispatch when a number in them moved. */
+export const ASKED_CHANGED = `${PREFIX}-asked-changed`;
+
 /** The most steps a form may have. */
 const MAX_STEP = 8;
 
@@ -1694,6 +1697,11 @@ export function buildSiteForm(input: {
     if (!h.id) h.id = `${PREFIX}-sf${n}-${it.field.id}-q`;
     return h;
   };
+  const sayAsked = () => {
+    const asked = nextOpen(at, -1) < 0 ? null : (extras?.asked?.(answersNow()) ?? null);
+    askedLine.textContent = asked ?? "";
+    askedLine.hidden = !asked;
+  };
   /** Draw the step on screen and what goes with it. */
   const layout = () => {
     if (!stepped) return;
@@ -1721,9 +1729,7 @@ export function buildSiteForm(input: {
       if (again) again.hidden = true;
     }
     if (back) back.hidden = nextOpen(at, -1) < 0;
-    const asked = nextOpen(at, -1) < 0 ? null : (extras?.asked?.(answersNow()) ?? null);
-    askedLine.textContent = asked ?? "";
-    askedLine.hidden = !asked;
+    sayAsked();
     if (!sending) label(last ? w.send : feel.next);
     recount();
   };
@@ -1766,6 +1772,10 @@ export function buildSiteForm(input: {
     layout();
     recount();
   };
+
+  // A number of a page's own control moved, with no event of the browser's:
+  // only what is asked so far is said again; nothing is judged.
+  if (stepped) form.addEventListener(ASKED_CHANGED, () => sayAsked());
 
   // A choice changes what is shown (after the field's own judging).
   if (anyRules || stepped) form.addEventListener("change", () => refresh());

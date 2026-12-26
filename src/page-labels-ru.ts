@@ -181,6 +181,7 @@ export const PAGE_PACK_RU: PageLanguagePack = {
     addRoom: "Добавить номер",
     removeRoom: "Убрать",
     roomRemoved: "{room}: убран.",
+    roomsCount: { one: "{n} номер", few: "{n} номера", many: "{n} номеров", other: "{n} номера" },
     roomsMost: "В одном запросе может быть не больше {n} номеров.",
     cannotCheckTitle: "Сейчас мы не можем проверить наличие мест.",
     cannotCheckBody: "Вы всё равно можете отправить заявку. Мы сообщим вам о наличии мест и цене.",

@@ -25,10 +25,11 @@
  */
 import { PREFIX } from "./prefix";
 import { buildDateRange } from "./date-range";
-import { buildAges, buildStepper, type AgesControl } from "./booking-guests";
+import { buildAges, buildStepper, type AgesControl, type Stepper } from "./booking-guests";
 import { anyRoomAt, buildMoreRooms, type MoreRooms, type TypedRoom } from "./booking-more-rooms";
 import {
   daysBetween,
+  formatList,
   formatStay,
   guestsText,
   formatMoney,
@@ -39,8 +40,10 @@ import {
 import { buildRooms, type AskedRoom, type RoomsAsked, type RoomsControl } from "./booking-rooms";
 import { fill, intlLang, plural, type BookingWords } from "./page-words";
 import {
+  ASKED_CHANGED,
   prefillFor,
   selectHint,
+  stepsOf,
   type CustomField,
   type SiteFormDef,
   type SiteFormExtras,
@@ -120,6 +123,10 @@ export function bookingExtras(
    *  rooms, and then only what is the ages' own goes. */
   const hideAges = (none: boolean) => {
     if (!agesBox) return;
+    if (moved) {
+      agesBox.hidden = true;
+      return;
+    }
     if (!more || lastRoomField?.role !== "children_ages") agesBox.hidden = none;
     else
       for (const x of agesBox.children)
@@ -136,6 +143,15 @@ export function bookingExtras(
       isRoomField(f)
   );
   const adultsField = roomFields.find((f) => f.role === "adults");
+  // 3.47.0: THE GUESTS ON AN EARLIER STEP THAN THE ROOM. There the number
+  // said is everyone's, so a room added shares it (four guests in two rooms
+  // are still four), and the first room's guests stand beside the others',
+  // under its own name; they go back to their step with the last room.
+  const stepOf = stepsOf(def.fields);
+  const place = (f?: SiteFormField) => (f && stepOf ? stepOf[def.fields.indexOf(f)]! : 0);
+  const apart = Boolean(
+    stepOf && isRoomField(roomFields[roomFields.length - 1] ?? def.fields[0]!) && place(adultsField) < place(roomFields[roomFields.length - 1])
+  );
   const more: MoreRooms | null =
     addsRooms && !several && adultsField && def.fields.some((f) => f.role === "stay" && f.type === "dateRange")
       ? buildMoreRooms({
@@ -144,22 +160,83 @@ export function bookingExtras(
           adults: adultsField,
           children: roomFields.find((f) => f.role === "children") ?? null,
           room: roomFields.find(isRoomField) ?? null,
-          onChange: () => {
-            if (firstName) firstName.hidden = !more?.count();
-          },
+          onChange: () => roomsMoved(),
+          ...(apart ? { start: () => shareFirst(), giveBack: (a: number) => giveFirst(a) } : {}),
         })
       : null;
   const lastRoomField = roomFields[roomFields.length - 1];
   let firstName: HTMLElement | null = null;
+  /** The first room's guests: each control, where it lives, and its box. */
+  const guests: { st: Stepper; label: string; home: HTMLElement; box: HTMLElement | null }[] = [];
+  let agesHome: HTMLElement | null = null;
+  let moved = false;
+  const firstRoom = n("div", "br-room-first");
+  firstRoom.hidden = true;
+  const firstAdults = () => guests[0]?.st;
+  const shareFirst = () => {
+    const st = firstAdults();
+    const have = st?.value() || 1;
+    const taken = Math.floor(have / 2);
+    if (taken) st!.set(have - taken);
+    return { adults: taken || 1, taken };
+  };
+  const giveFirst = (a: number) => {
+    const st = firstAdults();
+    if (st && a > 0) st.set((st.value() || 1) + a);
+  };
+  const moveFirst = (on: boolean) => {
+    if (!apart || on === moved) return;
+    moved = on;
+    firstRoom.hidden = !on;
+    if (on) {
+      const name = n("div", "br-room-name");
+      name.textContent = fill(w.partyRoom, { n: "1" });
+      const row = n("div", "br-guests");
+      for (const g of guests) {
+        const cell = n("div", "br-cell");
+        const l = n("label", "br-cell-l");
+        l.textContent = g.label;
+        l.htmlFor = g.st.input.id;
+        cell.append(l, g.st.node);
+        row.append(cell);
+      }
+      firstRoom.replaceChildren(name, row);
+      if (ages) firstRoom.append(ages.node);
+    } else {
+      for (const g of guests) g.home.append(g.st.node);
+      if (ages && agesHome) agesHome.append(ages.node);
+      firstRoom.replaceChildren();
+    }
+    for (const g of guests) if (g.box) g.box.hidden = on;
+    hideAges(!(ages?.count() ?? 0));
+  };
+  /** A room or a guest more or fewer: the names, the total, the line. */
+  const roomsMoved = () => {
+    if (!more) return;
+    const several = more.count() > 0;
+    if (firstName) firstName.hidden = !several;
+    moveFirst(several);
+    sayTotal();
+    more.node.dispatchEvent(new Event(ASKED_CHANGED, { bubbles: true }));
+  };
+  const sayTotal = () => {
+    const all = more && typed(firstAnswers());
+    more?.total(all ? whoComes({ rooms: all }).join(" · ") : "");
+  };
+  /** Every child's age still to choose, where the rooms are asked. */
+  const agesLeft = () => [...(moved ? (ages?.empty() ?? []) : []), ...(more?.missing() ?? [])];
   /** The rooms' block at the end of the first room's last field, and that
    *  field held back while an added room misses a child's age. */
   const withMore = (f: SiteFormField, c: CustomField): CustomField => {
     if (!more || f !== lastRoomField) return c;
-    const missing = () => more.missing().length;
+    const missing = () => agesLeft().length;
     return {
       ...c,
       mount: (box) => {
+        if (apart) box.prepend(firstRoom);
         box.insertBefore(more.node, box.querySelector(`.${PREFIX}-form-err`));
+        // An age or a room chosen in it: the total says it.
+        box.addEventListener("change", sayTotal);
         c.mount?.(box);
       },
       check: (v) => c.check?.(v) ?? (missing() ? plural(w.agesMissing, missing(), lang) : null),
@@ -167,9 +244,9 @@ export function bookingExtras(
         // The first room's own problem marks its own controls, never an
         // added room's.
         (c.check?.(c.read()) ?? null) === null && missing()
-          ? more.missing()
+          ? agesLeft()
           : (c.invalid?.() ?? [...c.node.querySelectorAll<HTMLElement>("input,select")]),
-      focus: () => (missing() ? more.missing()[0]!.focus() : c.focus?.()),
+      focus: () => (missing() ? agesLeft()[0]!.focus() : c.focus?.()),
     };
   };
   /** Every room of the form now, the first as its own fields say it. */
@@ -296,7 +373,7 @@ export function bookingExtras(
     if ((role === "adults" || role === "children") && f.type === "number") {
       const wrap = n("div", "br-field");
       const id = `${ui.id}-n`;
-      if (more && role === "adults") {
+      if (more && !apart && role === "adults") {
         firstName = n("div", "br-room-name");
         firstName.textContent = fill(w.partyRoom, { n: "1" });
         firstName.hidden = true;
@@ -314,13 +391,23 @@ export function bookingExtras(
         max: hi,
         value: start,
         words: w,
-        ...(role === "children" ? { onChange: followChildren } : {}),
+        onChange: (c) => {
+          if (role === "children") followChildren(c);
+          if (more?.count()) roomsMoved();
+        },
       });
       wrap.append(st.node);
       if (role === "children") followChildren(st.value());
+      const guest = { st, label: f.label, home: wrap, box: null as HTMLElement | null };
+      if (role === "adults") guests.unshift(guest);
+      else guests.push(guest);
       return {
         node: wrap,
-        read: () => (Number.isNaN(st.value()) ? "" : String(st.value())),
+        mount: (box: HTMLElement) => {
+          guest.box = box;
+        },
+        // Beside the other rooms, a box left empty is one adult, as theirs.
+        read: () => (Number.isNaN(st.value()) ? (moved && role === "adults" ? "1" : "") : String(st.value())),
         set: (v) => {
           const x = Number(v);
           if (Number.isFinite(x)) st.set(x);
@@ -343,6 +430,7 @@ export function bookingExtras(
       });
       const control = ages;
       wrap.append(cap, control.node);
+      agesHome = wrap;
       return {
         node: wrap,
         read: () => {
@@ -350,7 +438,8 @@ export function bookingExtras(
           return list ? list.join(", ") : control.count() ? "?" : "";
         },
         check: () => {
-          const missing = control.count() > 0 ? control.empty().length : 0;
+          // Beside the other rooms they are judged with those.
+          const missing = !moved && control.count() > 0 ? control.empty().length : 0;
           return missing ? plural(w.agesMissing, missing, lang) : null;
         },
         invalid: () => control.empty(),
@@ -423,6 +512,29 @@ export function bookingExtras(
     box.append(list);
   };
 
+  /** The rooms' number when there are several, and everyone in them. */
+  const whoComes = (f: {
+    rooms?: readonly { adults: number; childrenAges: readonly number[] }[];
+    adults?: number;
+    childrenAges?: readonly number[];
+  }): string[] => {
+    const count = f.rooms?.length ?? 1;
+    const adults = f.rooms ? f.rooms.reduce((sum, r) => sum + r.adults, 0) : f.adults;
+    const kids = f.rooms ? f.rooms.flatMap((r) => r.childrenAges) : (f.childrenAges ?? []);
+    // A child whose age is still to choose is counted all the same.
+    const waits = count > 1 && more && !several && agesLeft().length + (ages?.empty().length ?? 0) > 0;
+    const everyone = !adults
+      ? ""
+      : waits
+        ? formatList([plural(w.adults, adults, lang), plural(w.children, (ages?.count() ?? 0) + more.children(), lang)], lang)
+        : guestsText(adults, kids, w, lang);
+    return [
+      ...(count > 1 ? [plural(w.roomsCount, count, lang)] : []),
+      ...(everyone ? [everyone] : []),
+      // A number stays with its word where the line breaks.
+    ].map((x) => x.replace(/(\d) /g, "$1\u00a0"));
+  };
+
   const facts = (answers: Record<string, SiteFormValue>): SentFacts => {
     const all = sentFacts(def, answers);
     const asRooms = typed(answers);
@@ -449,15 +561,12 @@ export function bookingExtras(
   const askedSoFar: NonNullable<SiteFormExtras["asked"]> = (answers) => {
     const f = facts(answers);
     if (!f.stay) return null;
-    // Several rooms: everyone who comes, together.
-    const adults = f.rooms ? f.rooms.reduce((sum, r) => sum + r.adults, 0) : f.adults;
-    const ages = f.rooms ? f.rooms.flatMap((r) => r.childrenAges) : (f.childrenAges ?? []);
     const nights = plural(w.nights, daysBetween(f.stay.from, f.stay.to), lang);
     return [
       formatStay(f.stay.from, f.stay.to, lang),
       // A number stays with its word where the line breaks.
       nights.replace(/ /g, "\u00a0"),
-      ...(adults ? [guestsText(adults, ages, w, lang).replace(/(\d) /g, "$1\u00a0")] : []),
+      ...whoComes(f),
     ].join(" · ");
   };
   // What a kept conversation holds of it (3.6.3): the facts, and whether

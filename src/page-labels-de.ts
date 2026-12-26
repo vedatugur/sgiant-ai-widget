@@ -180,6 +180,7 @@ export const PAGE_PACK_DE: PageLanguagePack = {
     addRoom: "Zimmer hinzufügen",
     removeRoom: "Entfernen",
     roomRemoved: "{room} entfernt.",
+    roomsCount: { other: "{n} Zimmer" },
     roomsMost: "Eine Anfrage kann bis zu {n} Zimmer enthalten.",
     cannotCheckTitle: "Wir können die Verfügbarkeit gerade nicht prüfen.",
     cannotCheckBody: "Sie können trotzdem eine Anfrage senden. Wir melden uns mit Verfügbarkeit und Preis bei Ihnen.",

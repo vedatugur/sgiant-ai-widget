@@ -19,7 +19,7 @@ import { PAGE_LANGUAGE_PACKS } from "../dist/page-labels.js";
 const V1 = readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8");
 const P = "sgiant-aiw";
 const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
-const form = (id: string, more: { noRooms?: boolean } = {}) => ({
+const form = (id: string, more: { noRooms?: boolean; steps?: boolean } = {}) => ({
   privacyUrl: "https://x.example/p",
   language: "tr",
   consent: { tr: "Genel onay.", en: "General consent." },
@@ -50,12 +50,12 @@ const form = (id: string, more: { noRooms?: boolean } = {}) => ({
             ]),
         { id: "first", type: "text", label: "Ad", required: true, role: "first_name" },
         { id: "email", type: "email", label: "E-posta", required: true, role: "email" },
-      ],
+      ].map((f) => (more.steps ? { ...f, step: f.id === "room" ? 2 : f.id === "first" || f.id === "email" ? 3 : 1 } : f)),
     },
   ],
 });
 
-const open = async (page: Page, more: { noRooms?: boolean } = {}) => {
+const open = async (page: Page, more: { noRooms?: boolean; steps?: boolean } = {}) => {
   const v1 = JSON.parse(V1);
   await page.evaluate(`(${async (v1: any, make: unknown) => {
     const w = window as any;
@@ -111,7 +111,8 @@ const sent = (page: Page) => page.evaluate<any[]>("window.__sent");
 test("every language has the words of an added room", () => {
   for (const [lang, pack] of Object.entries(PAGE_LANGUAGE_PACKS)) {
     const b = (pack as any).booking;
-    for (const k of ["addRoom", "removeRoom", "roomRemoved", "roomsMost"]) assert.ok(b[k], `${lang}.${k}`);
+    for (const k of ["addRoom", "removeRoom", "roomRemoved", "roomsMost", "roomsCount"]) assert.ok(b[k], `${lang}.${k}`);
+    for (const x of Object.values(b.roomsCount)) assert.ok(String(x).includes("{n}"), lang);
     assert.ok(b.roomRemoved.includes("{room}") && b.roomsMost.includes("{n}"), lang);
   }
 });
@@ -198,6 +199,112 @@ test("a form with no room field takes rooms too, though its last field is the hi
     assert.deepEqual((await sent(page))[0].party.rooms, [
       { adults: 2, childrenAges: [], room: null },
       { adults: 2, childrenAges: [], room: null },
+    ]);
+  }, BROWSER);
+});
+
+/**
+ * THE GUESTS ON ONE STEP, THE ROOMS ON THE NEXT (3.47.0; the owner,
+ * 2026-12-26). The number said on the first step is everyone's: four guests
+ * who add a room are still four, the first room's guests stand beside the
+ * second's, and what is asked so far says so at once.
+ */
+const steps = (page: Page) =>
+  page.evaluate<{ first: string | null; added: string[]; line: string; total: string }>(`(() => {
+    const seen = (e) => e && e.offsetParent !== null;
+    const f = document.querySelector(".${P}-site-form");
+    const one = f.querySelector(".${P}-br-room-first");
+    const nums = (e) => [...e.querySelectorAll("input[type=number]")].map((x) => x.value).join("+");
+    const total = f.querySelector(".${P}-br-rooms-total");
+    return {
+      first: seen(one) ? nums(one) : null,
+      added: [...f.querySelectorAll(".${P}-br-room")].map(nums),
+      line: f.querySelector(".${P}-sf-asked").textContent.replace(/\u00a0/g, " "),
+      total: seen(total) ? total.textContent.replace(/\u00a0/g, " ") : "",
+    };
+  })()`);
+const next = (page: Page) => page.evaluate(`document.querySelector(".${P}-site-form button[type=submit]").click()`);
+const toRooms = async (page: Page, adults: number) => {
+  await page.evaluate(`(async () => {
+    const f = document.querySelector(".${P}-site-form");
+    f.querySelector(".${P}-dr button").click();
+    await new Promise((r) => setTimeout(r, 60));
+    const free = () => [...f.querySelectorAll(".${P}-dr-day")].filter((d) => d.getAttribute("aria-disabled") !== "true");
+    free().at(-6).click(); await new Promise((r) => setTimeout(r, 60));
+    free().at(-3).click(); await new Promise((r) => setTimeout(r, 60));
+    for (let i = 2; i < ${adults}; i++) f.querySelectorAll(".${P}-step-btn")[1].click();
+  })()`);
+  await next(page);
+  assert.ok(await until(page, `document.querySelector(".${P}-br-add").offsetParent`), "the rooms' step");
+};
+
+test("a room added on the next step shares the guests already said", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([375, 812], { mobile: true });
+    await open(page, { steps: true });
+    await toRooms(page, 4);
+    let s = await steps(page);
+    assert.equal(s.first, null, "one room: nothing new to read");
+    assert.match(s.line, / · 4 yetişkin$/);
+    await add(page);
+    s = await steps(page);
+    assert.deepEqual([s.first, s.added, s.total], ["2+0", ["2+0"], "2 oda · 4 yetişkin"]);
+    assert.match(s.line, / · 2 oda · 4 yetişkin$/);
+    assert.deepEqual(await names(page), ["Oda 1", "Oda 2"]);
+    await add(page);
+    s = await steps(page);
+    assert.deepEqual([s.first, s.added, s.total], ["1+0", ["2+0", "1+0"], "3 oda · 4 yetişkin"]);
+    // One more in the second room: both lines follow at once.
+    await page.evaluate(`document.querySelectorAll(".${P}-br-room")[0].querySelectorAll(".${P}-step-btn")[1].click()`);
+    s = await steps(page);
+    assert.equal(s.total, "3 oda · 5 yetişkin");
+    assert.match(s.line, / · 3 oda · 5 yetişkin$/);
+    // Taken off again, each gives back what it took; the guests go home.
+    await page.evaluate(`document.querySelectorAll(".${P}-br-remove")[1].click()`);
+    await page.evaluate(`document.querySelectorAll(".${P}-br-remove")[0].click()`);
+    s = await steps(page);
+    assert.deepEqual([s.first, s.total], [null, ""]);
+    assert.match(s.line, / · 4 yetişkin$/);
+    await page.evaluate(`document.querySelector(".${P}-sf-back").click()`);
+    assert.equal(
+      await page.evaluate(`(() => { const x = document.querySelector(".${P}-site-form input[type=number]"); return x.offsetParent ? x.value : null; })()`),
+      "4",
+      "on their own step, as they were"
+    );
+    assert.equal(await page.evaluate(`document.documentElement.scrollWidth > innerWidth`), false);
+  }, BROWSER);
+});
+
+test("beside the others, the first room's child is asked its age before going on, and every room is sent", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([1100, 800]);
+    await open(page, { steps: true });
+    await toRooms(page, 3);
+    await add(page);
+    await page.evaluate(`document.querySelectorAll(".${P}-br-room-first .${P}-step-btn")[3].click()`);
+    assert.equal((await steps(page)).total, "2 oda · 3 yetişkin ve 1 çocuk", "counted before its age is chosen");
+    await next(page);
+    assert.ok(await until(page, `document.querySelector(".${P}-br-room-first .${P}-age-s[aria-invalid=true]")`), "the age is asked");
+    assert.equal(await page.evaluate(`document.querySelector(".${P}-br-add").offsetParent !== null`), true, "still on the rooms");
+    await page.evaluate(`(() => { const s = document.querySelector(".${P}-br-room-first .${P}-age-s"); s.value = "6"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    assert.match((await steps(page)).total, /^2 oda · 3 yetişkin ve 1 çocuk/);
+    // Back and on again: nothing hidden holds the visitor.
+    await page.evaluate(`document.querySelector(".${P}-sf-back").click()`);
+    await next(page);
+    await next(page);
+    assert.ok(await until(page, `document.querySelector("[id$='-first']").offsetParent`), "the last step");
+    await page.evaluate(`(() => {
+      const f = document.querySelector(".${P}-site-form");
+      for (const [id, v] of [["first", "Deniz"], ["email", "deniz@example.invalid"]]) {
+        const x = f.querySelector("[id$='-" + id + "']"); x.value = v; x.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      f.querySelector(".${P}-site-form-consent input").checked = true;
+    })()`);
+    await send(page);
+    assert.ok(await until(page, "window.__sent.length === 1"));
+    assert.deepEqual((await sent(page))[0].party.rooms, [
+      { adults: 2, childrenAges: [6], room: null },
+      { adults: 1, childrenAges: [], room: null },
     ]);
   }, BROWSER);
 });

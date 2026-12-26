@@ -106,6 +106,7 @@ export const PAGE_PACK_EN: PageLanguagePack = {
     addRoom: "Add a room",
     removeRoom: "Remove",
     roomRemoved: "{room} removed.",
+    roomsCount: { one: "{n} room", other: "{n} rooms" },
     roomsMost: "One request can hold up to {n} rooms.",
     cannotCheckTitle: "We can't check availability right now.",
     cannotCheckBody: "You can still send a request. We will get back to you with availability and price.",

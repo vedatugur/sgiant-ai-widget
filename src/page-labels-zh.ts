@@ -173,6 +173,7 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     addRoom: "添加房间",
     removeRoom: "移除",
     roomRemoved: "已移除{room}。",
+    roomsCount: { other: "{n} 间客房" },
     roomsMost: "每次最多可申请 {n} 间客房。",
     cannotCheckTitle: "目前无法查询空房情况。",
     cannotCheckBody: "您仍可以发送请求，我们会回复您空房情况和价格。",

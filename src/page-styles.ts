@@ -626,6 +626,9 @@ ${pg} .${P}-br-remove{min-height:var(--pg-hit);margin-block:-8px;margin-inline-e
   ${pg} .${P}-br-add:hover{border-color:var(--pg-ink)}
   ${pg} .${P}-br-remove:hover{color:var(--pg-text)}
 }
+${pg} .${P}-br-rooms-total{margin:0;font-size:15px;font-weight:600}
+${pg} .${P}-br-room-first{display:flex;flex-direction:column;gap:12px;min-width:0;margin-block-end:12px}
+${pg} .${P}-br-room-first[hidden]{display:none}
 ${pg} .${P}-br-rooms-note{margin:0;font-size:13px;color:var(--pg-muted)}
 /* One request for several items (./item-list): the list inside the form. */
 ${pg} .${P}-il{display:flex;flex-direction:column;gap:8px;min-width:0}

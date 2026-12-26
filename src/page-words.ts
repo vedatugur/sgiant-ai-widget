@@ -197,6 +197,8 @@ export interface BookingWords {
   removeRoom: string;
   /** Said to a screen reader once it is off; `{room}` is `partyRoom`. */
   roomRemoved: string;
+  /** 3.47.0: how many rooms are asked for, `{n}` of them ("3 rooms"). */
+  roomsCount: Plural;
   /** In the button's place once there are `{n}` rooms. */
   roomsMost: string;
   cannotCheckTitle: string;

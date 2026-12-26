@@ -34,6 +34,10 @@ export interface MoreRooms {
   /** How many rooms were added to the first. */
   count(): number;
   rooms(): TypedRoom[];
+  /** The children in the added rooms, an age chosen or not. */
+  children(): number;
+  /** The line under the rooms: how many, and who comes. */
+  total(text: string): void;
   /** The children's ages still to choose, in every added room. */
   missing(): HTMLSelectElement[];
 }
@@ -60,6 +64,8 @@ interface Added {
   adults: Stepper;
   ages: AgesControl | null;
   select: HTMLSelectElement | null;
+  /** Adults it took from the first room. */
+  taken: number;
 }
 
 let seq = 0;
@@ -71,8 +77,12 @@ export function buildMoreRooms(o: {
   adults: SiteFormField;
   children: SiteFormField | null;
   room: SiteFormField | null;
-  /** A room was added or taken off. */
+  /** A room was added or taken off, or an added room's guests changed. */
   onChange(): void;
+  /** 3.47.0: how many adults a new room starts with, and how many of them
+   *  come from the first room (those go back when it is taken off). */
+  start?: () => { adults: number; taken: number };
+  giveBack?: (adults: number) => void;
 }): MoreRooms {
   const { words: w, lang, room: field } = o;
   const id = `${PREFIX}-brm${++seq}`;
@@ -82,10 +92,12 @@ export function buildMoreRooms(o: {
   add.type = "button";
   add.innerHTML = PLUS;
   add.append(n("span", undefined, w.addRoom));
+  const sum = n("p", "br-rooms-total");
+  sum.hidden = true;
   const most = n("p", "br-rooms-note", fill(w.roomsMost, { n: String(ROOMS_MAX) }));
   const live = n("div", "page-sr");
   live.setAttribute("role", "status");
-  node.append(list, add, most, live);
+  node.append(list, add, most, sum, live);
 
   const added: Added[] = [];
   let made = 0;
@@ -128,13 +140,15 @@ export function buildMoreRooms(o: {
     const guests = n("div", "br-guests");
     const lo = o.adults.min ?? 1;
     const hi = o.adults.max ?? 10;
+    const start = o.start?.() ?? { adults: 2, taken: 0 };
     const adults = buildStepper({
       id: `${rid}-a`,
       label: o.adults.label,
       min: Math.max(1, lo),
       max: Math.min(10, hi),
-      value: 2,
+      value: start.adults,
       words: w,
+      onChange: () => o.onChange(),
     });
     guests.append(cell(o.adults.label, adults.node, `${rid}-a`));
     li.append(head, guests);
@@ -149,7 +163,10 @@ export function buildMoreRooms(o: {
         max: Math.min(6, o.children.max ?? 6),
         value: 0,
         words: w,
-        onChange: (c) => mine.setCount(c),
+        onChange: (c) => {
+          mine.setCount(c);
+          o.onChange();
+        },
       });
       guests.append(cell(o.children.label, kids.node, `${rid}-c`));
       li.append(mine.node);
@@ -165,13 +182,14 @@ export function buildMoreRooms(o: {
       sel.value = any < 0 ? "" : String(any);
       li.append(cell(field.label, sel, sel.id));
     }
-    const one: Added = { li, name, remove, adults, ages, select };
+    const one: Added = { li, name, remove, adults, ages, select, taken: start.taken };
     remove.addEventListener("click", () => {
       const at = added.indexOf(one);
       if (at < 0) return;
       live.textContent = fill(w.roomRemoved, { room: nameOf(at) });
       added.splice(at, 1);
       li.remove();
+      if (one.taken) o.giveBack?.(Math.min(one.taken, one.adults.value() || 0));
       sync();
       add.focus();
       // What was missing in it no longer is: the form judges again.
@@ -192,6 +210,11 @@ export function buildMoreRooms(o: {
   return {
     node,
     count: () => added.length,
+    children: () => added.reduce((sum, r) => sum + (r.ages?.count() ?? 0), 0),
+    total(text) {
+      sum.textContent = text;
+      sum.hidden = !text;
+    },
     missing: () => added.flatMap((r) => r.ages?.empty() ?? []),
     rooms: () =>
       added.map((r) => {

@@ -112,6 +112,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     addRoom: "Oda ekle",
     removeRoom: "Kaldır",
     roomRemoved: "{room} kaldırıldı.",
+    roomsCount: { other: "{n} oda" },
     roomsMost: "Bir talepte en fazla {n} oda isteyebilirsiniz.",
     cannotCheckTitle: "Şu anda müsaitliğe bakamıyoruz.",
     cannotCheckBody: "Yine de talep gönderebilirsiniz; müsaitlik ve fiyatla size döneriz.",
