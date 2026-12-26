@@ -107,3 +107,23 @@ test("in a browser: the host's bar has the window's calendar, in the page's lang
     assert.equal(await page.evaluate(`window.__c.node.querySelectorAll('[data-iso="2027-05-31"]').length`), 0);
   }, { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" });
 });
+
+// 3.46.1: nobody had written a word, and the form said it was filled in from
+// the conversation.
+test("in a browser: a form the page's own button opens says it took the visitor's choice, not their chat", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([390, 844], { mobile: true });
+    const answer = { ...V1, offerings: [], forms: [{ id: FORM, name: "Oda talebi" }] };
+    const said = await page.evaluate<string>(`(async () => {
+      window.fetch = async (u) => String(u).includes("/site-forms") ? new Response(${JSON.stringify(JSON.stringify(FORMS))}, { headers: { "content-type": "application/json" } }) : new Response("{}", { status: 503 });
+      document.body.innerHTML = '<div id="page" style="height:100vh"></div>';
+      const h = SgiantAiWidgetPage.createSitePage({ container: document.getElementById("page"), apiBase: "https://api.example", page: ${JSON.stringify(answer)} });
+      await h.ready;
+      h.setStay(${JSON.stringify(STAY)});
+      document.querySelector(".${P}-page-chip-main").click();
+      for (let i = 0; i < 80; i++) { const n = document.querySelector(".${P}-site-form-prefilled"); if (n) return n.textContent; await new Promise((r) => setTimeout(r, 50)); }
+      return "";
+    })()`);
+    assert.equal(said, "Seçiminizden dolduruldu, değiştirebilirsiniz.");
+  }, { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" });
+});

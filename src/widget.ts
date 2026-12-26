@@ -5640,7 +5640,9 @@ export function createAiChatWidget(
       words: {
         optional: L("siteFormOptional"),
         // 3.41.0: from an item, what was chosen there; else the conversation.
-        prefilled: opener && placement === "offering" ? offerToolWords(consent.language).filled : L("siteFormPrefilled"),
+        // A page's own button (3.46.1) fills from the page's date bar: chosen
+        // there too, and maybe before any conversation.
+        prefilled: pageOpened || (opener && placement === "offering") ? offerToolWords(consent.language).filled : L("siteFormPrefilled"),
         send: L("siteFormSend"),
         notNow: L("siteFormNotNow"),
         privacy: L("siteFormPrivacy"),
