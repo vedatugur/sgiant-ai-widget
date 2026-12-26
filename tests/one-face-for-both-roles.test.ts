@@ -19,7 +19,8 @@ import {
  */
 
 test("plus-jakarta-sans is the fourteenth pair, after the thirteen", () => {
-  assert.equal(TYPEFACE_IDS.length, 14);
+  assert.equal(TYPEFACE_IDS.length, 15, "and jost after it (3.45.0)");
+  assert.equal(TYPEFACE_IDS[14], "jost");
   assert.equal(TYPEFACE_IDS[13], "plus-jakarta-sans");
   const pair = TYPEFACE_PAIRS["plus-jakarta-sans"];
   assert.equal(pair.heading, pair.body);

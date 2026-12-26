@@ -45,6 +45,7 @@ test("the answer's typeface: one of the fourteen (six before 3.28.0, thirteen be
     "unbounded-manrope",
     "alegreya-alegreya-sans",
     "plus-jakarta-sans",
+    "jost",
   ]);
   for (const id of TYPEFACE_IDS) assert.equal(readSitePage({ ...V1, typeface: id }, "https://api.example")!.typeface, id);
   for (const bad of [undefined, null, "", "Rufina-Urbanist", "inter", 3, { id: "lora-inter" }])
@@ -60,7 +61,7 @@ test("the catalogue names no address off the page's own site, and every rule swa
       const rules = css.match(/@font-face\{[^}]*\}/g) ?? [];
       // Two families, two subsets each, at the least; one family in both
       // roles (3.31.0) is ruled once per subset.
-      assert.ok(rules.length >= (id === "plus-jakarta-sans" ? 2 : 4), `${id} has its rules`);
+      assert.ok(rules.length >= (id === "plus-jakarta-sans" ? 2 : id === "jost" ? 3 : 4), `${id} has its rules`);
       assert.equal(urls.length, rules.length);
       for (const u of urls) {
         assert.match(u, /^\/(?!\/)/, `${id} ${base}: ${u}`);

@@ -26,6 +26,7 @@ import type { WidgetLabels } from "./labels";
 import { logoHref, readSitePage, type SitePage, type SitePageContact } from "./site-page";
 import { pagePack } from "./page-labels";
 import { fill, intlLang, type PageWords } from "./page-words";
+import { readHostStay, type HostStay } from "./host-stay";
 import { attachPage, type PageControls, type PageFormEvent, type PageHooks } from "./page-hooks";
 import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
 import { forgetSiteChats, siteChatKey } from "./site-chat";
@@ -38,6 +39,7 @@ import { keyboardUp } from "./keyboard";
 import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
 import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers, todayIn } from "./availability";
+import { buildDateRange, type DateRangeControl, type DateRangeValue } from "./date-range";
 import { ANSWER_TAG, answerPart, injectAnswerHelperStyles, watchAnswerHelpers } from "./answer-helper";
 import { askIntoHost, availabilityPart, checkIntoHost, type CardContext, type StayQuery } from "./availability-card";
 import { OFFERING_LIMITS, OFFERING_TAG, readOfferings, type Offering } from "./offering";
@@ -289,12 +291,21 @@ export interface SitePageHandle {
   /** The visitor's light/dark switch as the bar's button does it, kept for
    *  the site (2026-12-23). Nothing on a page whose business fixed it. */
   toggleScheme(): void;
+  /** 3.45.0: the stay chosen in the host's own date bar, and which items are
+   *  free for it (./host-stay); null: none. Anything else is read as none. */
+  setStay(stay: HostStay | null): void;
+  /** 3.45.0: the window's own calendar for that date bar, in the page's
+   *  language and styles. The host puts `node` where it draws its bar. */
+  stayDates(o?: { min?: string; onChange?: (v: DateRangeValue) => void }): DateRangeControl;
   destroy(): void;
 }
 
 /** The longest the hand-over waits for its picture, from the page's build
  *  (3.19.0): see the ceiling in `build`. */
 export const READY_CEILING_MS = 1500;
+
+/** Each date bar's own ids. */
+let stayBars = 0;
 
 /** The company's name, for the foot's signature: in Latin letters in every
  *  language (the owner's choice, 2026-12-01). */
@@ -998,6 +1009,7 @@ function build(
   // (`openFirstRequest`, set with that row). Glass only: the plain bar does
   // not lie over the page and keeps the look it had. Placed first, before
   // the language, so the controls keep their places at the bar's end.
+  let applyStay: (stay: HostStay | null) => void = () => {};
   let openFirstRequest: (b: HTMLButtonElement) => void = () => {};
   const firstForm = glass && page.state !== "off" ? page.forms[0] : undefined;
   if (firstForm) {
@@ -1509,6 +1521,7 @@ function build(
       words: ow,
       language: page.language,
       booking: pack.booking,
+      onStay: [],
       root: () => (root.isConnected ? root : null),
       emit,
       act: (item, from) => actOn(item, from),
@@ -1522,6 +1535,11 @@ function build(
           : item.action?.kind === "request"
             ? ow.leaveRequest
             : null,
+    };
+    applyStay = (s) => {
+      offerCtx.stay = s;
+      offerCtx.dates = s ? { from: s.from, to: s.to } : null;
+      for (const redraw of offerCtx.onStay ?? []) redraw();
     };
     // The opening view's strip: every item, after the questions and before
     // the requests and the contact links. The server's page draws the same
@@ -1913,7 +1931,7 @@ function build(
             line: fill(ow.about, { name: item.name }),
             name: item.name,
             // 3.41.0: only an item the dates give a total for.
-            ...(offerCtx.dates && pricedByDay(item) ? { dates: offerCtx.dates } : {}),
+            ...(offerCtx.dates && (offerCtx.stay || pricedByDay(item)) ? { dates: offerCtx.dates } : {}),
           },
           "offering"
         )
@@ -2085,6 +2103,7 @@ function build(
         }
         if (code && !NOT_BUSY.has(code)) busyAfter(card);
       },
+      stay: () => offerCtx.stay ?? null,
       formsQuery: `&lang=${encodeURIComponent(page.language)}`,
       consentFor(consent) {
         for (const lang of [page.language, page.defaultLanguage, "en"])
@@ -2841,6 +2860,23 @@ function build(
       },
       toggleScheme() {
         if (schemeBtn) flipScheme();
+      },
+      setStay(s) {
+        applyStay(readHostStay(s));
+      },
+      stayDates(o = {}) {
+        const c = buildDateRange({
+          id: `${PREFIX}-stay-${++stayBars}`,
+          lang: page.language,
+          min:
+            o.min ??
+            // The visitor's own today.
+            new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
+          words: { ...pack.booking, checkIn: pack.window.siteFormCheckIn, checkOut: pack.window.siteFormCheckOut },
+          ...(o.onChange ? { onChange: o.onChange } : {}),
+        });
+        cleanups.push(() => c.destroy());
+        return c;
       },
       setScheme(s) {
         scheme = s === "light" || s === "dark" ? s : "auto";

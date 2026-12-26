@@ -38,6 +38,7 @@ import { fill, type OfferWords } from "./page-words";
 import type { SitePageEvent } from "./page-events";
 import type { PriceBook } from "./page-price";
 import { buildDateRange, type DateRangeWords } from "./date-range";
+import { freeFirst, stayWords, type HostStay } from "./host-stay";
 import { daysBetween, formatDay } from "./availability";
 import {
   countWords,
@@ -113,6 +114,10 @@ export interface OfferContext {
   /** 3.41.0: the dates chosen over the strip, kept here for a detail's
    *  total and an item's form. */
   dates?: { from: string; to: string } | null;
+  /** 3.45.0: the stay chosen in the host's own date bar (./host-stay), and
+   *  who redraws when it changes. */
+  stay?: HostStay | null;
+  onStay?: (() => void)[];
 }
 
 /** The hints an item's figures are read with. */
@@ -392,10 +397,12 @@ export function buildRow(
     openOfferDetail(item, opener, ctx, o.placement);
   };
   items.forEach((item, i) => list.append(tile(item, ctx, kind, open, i)));
-  const tools = o.placement === "opening" && ctx.language ? buildTools(items, ctx, list, () => sync()) : null;
+  /** Each item's own place, however the stay puts them in order. */
+  const lis = [...list.children] as HTMLElement[];
+  const tools = o.placement === "opening" && ctx.language ? buildTools(items, ctx, list, lis, () => sync()) : null;
   if (o.placement === "opening" && ctx.language)
     items.forEach((item, i) => {
-      if (offerAsks(item, ctx.offeringImage)) addAsk(list.children[i] as HTMLElement, item, ctx);
+      if (offerAsks(item, ctx.offeringImage)) addAsk(lis[i]!, item, ctx);
     });
   const rail = n("div", C.rail);
   rail.append(list);
@@ -470,6 +477,26 @@ export function buildRow(
   if (tools) strip.append(...tools);
   strip.append(rail);
   if (o.draw ?? o.animate) drawOnSight(strip, ctx);
+  if (o.placement === "opening" && ctx.language)
+    ctx.onStay?.push(() => {
+      const free = ctx.stay?.free ?? null;
+      const said = stayWords(ctx.language!);
+      strip.toggleAttribute("data-stay", Boolean(ctx.stay));
+      items.forEach((item, i) => {
+        const li = lis[i]!;
+        const is = free?.[item.id];
+        li.querySelector(`.${PREFIX}-offer-free`)?.remove();
+        if (is === undefined) return li.removeAttribute("data-free");
+        li.setAttribute("data-free", is ? "yes" : "no");
+        const word = n("span", "offer-free", is ? said.free : said.full);
+        li.querySelector(`.${C.tile} .${C.name}`)?.after(word);
+      });
+      // The free ones first, in the page itself, so the eye, the keyboard
+      // and a screen reader meet them in one order.
+      list.append(...freeFirst(items, free).map((x) => lis[items.indexOf(x)]!));
+      list.scrollLeft = 0;
+      sync();
+    });
   return strip;
 }
 
@@ -498,7 +525,7 @@ function addAsk(li: HTMLElement, item: Offering, ctx: OfferContext): void {
  * their calendar, and a line that says what is left. Null when the items
  * need none.
  */
-function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLElement, moved: () => void): HTMLElement[] | null {
+function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLElement, lis: readonly HTMLElement[], moved: () => void): HTMLElement[] | null {
   const lang = ctx.language!;
   const html = offerToolsHtml(items, hintsOf(ctx));
   if (!html) return null;
@@ -519,7 +546,7 @@ function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLEle
     const kept = offersKept(items, facets, chosen);
     const some = Object.values(chosen).some(Boolean);
     items.forEach((item, i) => {
-      const li = list.children[i] as HTMLElement;
+      const li = lis[i]!;
       li.hidden = !kept.has(item.id);
       const tile = li.querySelector<HTMLElement>(`.${C.tile}`);
       tile?.querySelector(`.${T.total}`)?.remove();
@@ -527,10 +554,11 @@ function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLEle
       if (total) tile?.append(total);
     });
     for (const s of selects()) s.toggleAttribute("data-on", Boolean(s.value));
-    found.hidden = !some && !ctx.dates;
+    const totals = Boolean(ctx.dates) && items.some((i) => kept.has(i.id) && totalEl(i, ctx));
+    found.hidden = !some && !totals && (!ctx.dates || Boolean(ctx.stay));
     said.textContent = [
       some ? (kept.size ? `${countWords(w.found, kept.size, lang)}.` : w.none) : "",
-      ctx.dates && kept.size ? w.about : "",
+      ctx.dates && kept.size && (totals || !ctx.stay) ? w.about : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -600,7 +628,7 @@ function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLEle
     for (const s of selects()) s.value = "";
     for (const k of Object.keys(chosen)) delete chosen[k];
     list.scrollLeft = 0;
-    if (ctx.dates) resetDates();
+    if (ctx.dates && !ctx.stay) resetDates();
     draw();
     // The button is gone: the focus goes to the first of its row.
     bar.querySelector<HTMLElement>("button,select")?.focus({ preventScroll: true });
@@ -614,6 +642,12 @@ function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLEle
       old.innerHTML = next.innerHTML;
       delete chosen.price;
     }
+    draw();
+  });
+  // The host's date bar has the dates: one place to choose them.
+  ctx.onStay?.push(() => {
+    if (pill) pill.hidden = Boolean(ctx.stay);
+    if (ctx.stay) days.hidden = true;
     draw();
   });
   return [bar, days, found];

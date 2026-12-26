@@ -659,6 +659,7 @@ const page = createSitePage({
 - The handle: `state`, `ready` (3.6.1, a promise), `startOver(from)` and
   `toggleScheme()` (2026-12-23, the bar's own two buttons), `newConversation()`
   (clears without asking), `setScheme("light" | "dark" | "auto")`,
+  `setStay(stay)` (3.45.0, above),
   `destroy()`.
 - `onState` is told what the visitor sees: `ready`, `preparing` (a question
   waits for the visitor pass: "One moment…"), `sending`, `streaming`,
@@ -801,6 +802,16 @@ const page = createSitePage({
   view, which lies exactly over the host's page); the language button's
   accessible name holds the code it shows on a phone ("Dil: Türkçe (TR)");
   the notice's privacy link is a 24px target at least.
+- **A stay chosen in the host's own date bar** (3.45.0, page mode):
+  `handle.setStay({ from, to, adults, childrenAges, free })`. The host asks for
+  the dates on its first screen and reads which items are free from its own
+  api (`free`: item id to true or false; null when it could not be read). The
+  row then says "free" or "full" on each item it was told about, the free ones
+  first, and a form the page's own buttons open starts with the dates and the
+  guests. The row's own date button gives way. `setStay(null)` clears it. The
+  window asks no server for it. Words in six languages, four not reviewed.
+- **One more typeface** (3.45.0, page mode): `jost`, one face for headings and
+  body, with Cyrillic; its files are the page's own (`/fonts/jost@3.710/`).
 - **A conversation names no model and counts no tokens** (3.44.0): a step says
   who did it and what it was, a reply is only the reply. The model's badge on a
   step, the "↑ ↓ tokens" line under a reply and the `meta` frame's chip are
@@ -1788,7 +1799,7 @@ three points.
   3.28.0, `fraunces-manrope`, `dm-serif-dm-sans`, `space-grotesk-inter`,
   `bricolage-inter`, `eb-garamond-nunito-sans`, `unbounded-manrope`,
   `alegreya-alegreya-sans` (heading / body) and, since 3.31.0,
-  `plus-jakarta-sans` (one face for both); anything else, null or absent is the system faces. The page puts
+  `plus-jakarta-sans` and, since 3.45.0, `jost` (one face for both); anything else, null or absent is the system faces. The page puts
   the pair's `@font-face` rules in a style element of its own and the two
   stacks on its root (`--pg-font-heading` on the names and headings,
   `--pg-font-body` on the rest, the chat and its box included), each

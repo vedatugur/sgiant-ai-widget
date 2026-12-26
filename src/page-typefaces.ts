@@ -97,12 +97,16 @@ export const TYPEFACE_FAMILIES = {
   // Google Fonts v12) of upstream 2.071; its subsets are latin, latin-ext,
   // cyrillic-ext and vietnamese, so no Russian letters.
   plusJakarta: { name: "Plus Jakarta Sans", id: "plus-jakarta-sans", version: "2.071", variable: { min: 200, max: 800 }, weights: [], cyrillic: false, kind: "sans-serif" },
+  // 3.45.0, one face for both roles (the owner, 2026-12-26, with the
+  // platform's "gate" opening). SIL OFL 1.1, Fontsource's build of upstream
+  // 3.710; it draws Cyrillic.
+  jost: { name: "Jost", id: "jost", version: "3.710", variable: { min: 300, max: 700 }, weights: [], cyrillic: true, kind: "sans-serif" },
 } as const satisfies Record<string, TypefaceFamily>;
 
 type FamilyKey = keyof typeof TYPEFACE_FAMILIES;
 
 /** The pairs, heading and body: six since 3.11.0, thirteen since 3.28.0,
- *  fourteen since 3.31.0. */
+ *  fourteen since 3.31.0, fifteen since 3.45.0. */
 export const TYPEFACE_PAIRS = {
   "rufina-urbanist": { heading: "rufina", body: "urbanist" },
   "playfair-source": { heading: "playfair", body: "sourceSans" },
@@ -120,6 +124,8 @@ export const TYPEFACE_PAIRS = {
   "alegreya-alegreya-sans": { heading: "alegreya", body: "alegreyaSans" },
   // 3.31.0: one family in both roles (its files are listed once).
   "plus-jakarta-sans": { heading: "plusJakarta", body: "plusJakarta" },
+  // 3.45.0: the same.
+  jost: { heading: "jost", body: "jost" },
 } as const satisfies Record<string, { heading: FamilyKey; body: FamilyKey }>;
 
 export type TypefaceId = keyof typeof TYPEFACE_PAIRS;

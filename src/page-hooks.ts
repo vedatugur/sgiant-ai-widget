@@ -14,6 +14,7 @@
  * and its public options are exactly what they were, and every other window
  * finds no hooks and runs exactly as before.
  */
+import type { HostStay } from "./host-stay";
 import type { RoomsAsked, RoomsControl } from "./booking-rooms";
 import type { AskedItem } from "./item-list";
 import type { SiteFormDef, SiteFormExtras, SiteFormPrices } from "./site-form";
@@ -208,6 +209,9 @@ export interface PageHooks {
     /** 3.35.0: what the list of a form for several items starts with. */
     items?: readonly AskedItem[]
   ): SiteFormExtras | null;
+  /** 3.45.0: the stay chosen in the host's own date bar (./host-stay): a
+   *  form the page's buttons open starts with it. */
+  stay?(): HostStay | null;
   /** The core's nodes, once. */
   mount(controls: PageControls): void;
   /** The log was emptied and the greeting drawn again. */

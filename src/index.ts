@@ -151,3 +151,6 @@ export {
   type SitePageLogo,
 } from "./site-page";
 export type { Offering, OfferingAction } from "./offering";
+
+export type { HostStay } from "./host-stay";
+export type { DateRangeControl, DateRangeValue } from "./date-range";

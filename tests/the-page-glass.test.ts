@@ -182,9 +182,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.42.0 (from 4a668520…, 2026-12-25): the row of questions no
   // longer snaps for a mouse, its scroll bar there is gone, and its arrows
   // (-suggestions-nav, -prev, -next) were ADDED.
+  // Moved for 3.45.0 (from a1925d99…, 2026-12-26): rules were ADDED for an
+  // item's "free" and "full" word, which only a host's stay draws.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "a1925d9979adc110a6a70d861b5dc0657e6ee63c45cdee15599d7ad24cd097e9"
+    "f4720911f6d8d2e1e814cfe11816e97514dd860a64c8970d91c04ee7f9ce5886"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

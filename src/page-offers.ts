@@ -290,6 +290,9 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     // 3.27.0: a price line holds one line's room, so a price that changes
     // currency after the page loads (the browser's region) moves nothing.
     `${s} .${C.price}{display:block;min-height:1.4em;margin-top:auto;padding-block:4px 0;padding-inline:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text};font-variant-numeric:tabular-nums}` +
+    // 3.45.0: free or full for the stay chosen in the host's date bar.
+    `${s} .sgiant-aiw-offer-free{display:block;padding:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text}}` +
+    `${s} [data-free=no] .sgiant-aiw-offer-free{color:${t.muted};font-weight:400}` +
     // 3.28.0: the stock badge, a word in a pill (text on raised: 4.5:1 in
     // both themes; never a colour alone).
     `${s} .${C.stock}{display:inline-block;align-self:flex-start;max-width:100%;box-sizing:border-box;margin:2px 0 0;padding:1px 8px;border:1px solid ${t.border};border-radius:999px;` +

@@ -78,7 +78,7 @@ test("the seven new pairs and their files, as the page app must ship them", () =
   assert.equal(typefacePreloads("eb-garamond-nunito-sans", undefined, "ru").length, 2);
   // What the page app's fonts/ folder must hold beside the 34 it has (the
   // family 3.31.0 added has its own test).
-  const added = allTypefaceFiles().filter((f) => !/^(rufina|urbanist|playfair-display|source-sans-3|lora|inter|cormorant-garamond|montserrat|pt-serif|pt-sans|plus-jakarta-sans)@/.test(f));
+  const added = allTypefaceFiles().filter((f) => !/^(rufina|urbanist|playfair-display|source-sans-3|lora|inter|cormorant-garamond|montserrat|pt-serif|pt-sans|plus-jakarta-sans|jost)@/.test(f));
   assert.deepEqual(added, [
     "alegreya-sans@2.008/alegreya-sans-cyrillic-400-normal.woff2",
     "alegreya-sans@2.008/alegreya-sans-cyrillic-700-normal.woff2",
@@ -112,6 +112,7 @@ test("the seven new pairs and their files, as the page app must ship them", () =
     "unbounded@1.701/unbounded-latin-ext-wght-normal.woff2",
     "unbounded@1.701/unbounded-latin-wght-normal.woff2",
   ]);
-  // And the two of 3.31.0's one family (one-face-for-both-roles.test.ts).
-  assert.equal(allTypefaceFiles().length, 34 + added.length + 2);
+  // And the two of 3.31.0's one family (one-face-for-both-roles.test.ts),
+  // and the three of 3.45.0's (jost, with Cyrillic).
+  assert.equal(allTypefaceFiles().length, 34 + added.length + 2 + 3);
 });

@@ -131,6 +131,7 @@ import {
   type SiteChatOptions,
 } from "./site-chat";
 import { readSiteSettings, type SiteSettings } from "./site-chat";
+import { stayPrefill } from "./host-stay";
 import { pageOf, type FormAbout, type SentRecord } from "./page-hooks";
 import {
   refusalOfCode,
@@ -5569,6 +5570,8 @@ export function createAiChatWidget(
     const viaVisit = pageOpened && !hasFiles;
     const placed = { placement };
     let prefill = opener ? { ...itemPrefill(def, opener), ...spec.prefill } : spec.prefill;
+    const chosenStay = pageOpened ? page?.stay?.() : null;
+    if (chosenStay) prefill = { ...stayPrefill(def, chosenStay), ...prefill };
     if (room) {
       const field = def.fields.find((f) => f.role === "room_type");
       const shown = field ? roomOptionFor(field, room.ref) : undefined;
