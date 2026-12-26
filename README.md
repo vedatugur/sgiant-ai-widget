@@ -865,6 +865,11 @@ const page = createSitePage({
   is asked from 0 to 17. The page's fixed words speak as the business ("we",
   never "the hotel"). New words in the six languages (de, ru, zh, fr
   machine-drafted, not reviewed).
+  Since 3.47.0 an added room takes half of the first room's adults and gives
+  them back when it is removed, so the party stays the size the visitor said,
+  and the rooms and guests are totalled under the rooms and in the form's top
+  line. Where the guests are asked on an earlier step than the room, the first
+  room stands beside the others with its own guests.
 - **One request for several items** (3.35.0, page mode): a form whose
   `severalItems` says so opens with a list of what the business offers; each
   item's button puts it on that list, and one request is sent. New words in
