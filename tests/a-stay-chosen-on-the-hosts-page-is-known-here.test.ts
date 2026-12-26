@@ -127,3 +127,70 @@ test("in a browser: a form the page's own button opens says it took the visitor'
     assert.equal(said, "Seçiminizden dolduruldu, değiştirebilirsiniz.");
   }, { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" });
 });
+
+// 3.48.0: a room's "Check availability" became a chat message that lost the
+// dates, and the row never said which dates "these dates" are.
+const HOTEL = {
+  ...FORMS,
+  forms: [
+    { id: "0b1f3e7c-2b84-4d6a-8e05-6c7b9d2a1f41", name: "Soru", kind: "general", thanks: "Teşekkürler!", fields: [{ id: "q", type: "text", label: "Soru", required: true }] },
+    {
+      id: FORM, name: "Rezervasyon talebi", kind: "booking_request", thanks: "Teşekkürler!",
+      fields: [
+        { id: "s", type: "dateRange", label: "Tarihler", required: true, role: "stay" },
+        { id: "ad", type: "number", label: "Yetişkin", required: true, role: "adults", min: 1, max: 6 },
+        { id: "ch", type: "number", label: "Çocuk", required: false, role: "children", min: 0, max: 4 },
+        { id: "ag", type: "text", label: "Yaşlar", required: false, role: "children_ages" },
+        // The form's own room ids are not the listed items' ids.
+        { id: "r", type: "select", label: "Oda", required: false, role: "room_type", options: ["Room 1", "Room 2", "Room 3"], optionRefs: [id(91), id(92), id(93)] },
+        { id: "fn", type: "text", label: "Ad", required: true, role: "first_name" },
+        { id: "ln", type: "text", label: "Soyad", required: true, role: "last_name" },
+        { id: "em", type: "email", label: "E-posta", required: true, role: "email" },
+      ],
+    },
+  ],
+};
+
+test("in a browser: a room's own button opens the booking form with the room and the stay, and writes no message", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    for (const size of [[390, 844], [1280, 900]] as const)
+      for (const stay of [STAY, null]) {
+        await page.open(size, { mobile: size[0] < 640 });
+        const answer = {
+          ...V1,
+          offerings: [1, 2, 3].map((n) => ({ ...room(n), action: { kind: "availability" } })),
+          forms: HOTEL.forms.map((f) => ({ id: f.id, name: f.name })),
+        };
+        await page.evaluate(`(() => {
+          window.__posts = []; window.__changed = 0;
+          window.fetch = async (u, o) => { if (o?.method === "POST") window.__posts.push(String(u)); return String(u).includes("/site-forms") ? new Response(${JSON.stringify(JSON.stringify(HOTEL))}, { headers: { "content-type": "application/json" } }) : new Response("{}", { status: 503 }); };
+          document.body.innerHTML = '<div id="page" style="height:100vh"></div>';
+          window.__page = SgiantAiWidgetPage.createSitePage({ container: document.getElementById("page"), apiBase: "https://api.example", page: ${JSON.stringify(answer)} });
+        })()`);
+        const wait = (expr: string) =>
+          page.evaluate<boolean>(`(async () => { for (let i = 0; i < 80; i++) { if (${expr}) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+        assert.ok(await wait(`document.querySelectorAll(".${P}-offers-item").length === 3`));
+        const line = (inside: string) => page.evaluate<string>(`document.querySelector("${inside} .${P}-offer-stay")?.textContent ?? ""`);
+        const open = (n: number) => page.evaluate(`document.querySelector('.${P}-offers-item [data-offering="${id(n)}"], [data-offering="${id(n)}"]').click()`);
+        if (stay) {
+          await page.evaluate(`window.__page.setStay(${JSON.stringify(stay)}, { onChange: () => window.__changed++ })`);
+          assert.equal(await line(`.${P}-offers`), "10 Haz – 14 Haz 2027 · 4 gece · 3 yetişkin ve 2 çocuk (4 ve 9 yaş)Değiştir");
+          await open(1);
+          assert.ok(await wait(`document.querySelector(".${P}-offer-sheet")`));
+          assert.match(await line(`.${P}-offer-sheet`), /^Bu tarihlerde dolu10 Haz – 14 Haz 2027/);
+          await page.evaluate(`document.querySelector(".${P}-offer-sheet .${P}-offer-stay-change").click()`);
+          assert.deepEqual(await page.evaluate(`[window.__changed, document.querySelectorAll(".${P}-offer-sheet").length]`), [1, 0]);
+        } else assert.equal(await line(`.${P}-offers`), "");
+        await open(3);
+        assert.ok(await wait(`document.querySelector(".${P}-offer-sheet .${P}-offer-actions button")`));
+        assert.equal(await page.evaluate(`document.querySelector(".${P}-offer-sheet .${P}-offer-actions button").textContent`), stay ? "Talep bırak" : "Müsaitliğe bak");
+        await page.evaluate(`document.querySelector(".${P}-offer-sheet .${P}-offer-actions button").click()`);
+        assert.ok(await wait(`document.querySelector(".${P}-site-form select") && !document.querySelector(".${P}-offer-sheet")`), "the form is open and the detail is gone");
+        const form = await page.evaluate<string>(`document.querySelector(".${P}-site-form").textContent + [...document.querySelectorAll(".${P}-site-form select")].map((e) => e.selectedOptions[0]?.textContent).join("|")`);
+        assert.match(form, /Room 3/);
+        assert.equal(await page.evaluate(`[...document.querySelectorAll(".${P}-site-form select")].some((e) => e.selectedOptions[0]?.textContent === "Room 3")`), true);
+        if (stay) assert.match(form, /10 Haz.*14 Haz/s);
+        assert.deepEqual(await page.evaluate(`window.__posts.filter((u) => /chat|message|thread/.test(u))`), []);
+      }
+  }, { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" });
+});

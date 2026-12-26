@@ -128,7 +128,9 @@ export interface PageControls {
   openForm(
     formId: string,
     prefill: Record<string, unknown>,
-    roomId?: string,
+    /** 3.48.0: or a listed room, `{ ref, name }`: its name is matched when
+     *  its id is not the form's own. */
+    roomId?: string | { ref: string; name?: string },
     /** The item the request is about (3.8.0, an item's card). */
     about?: FormAbout,
     /** What opened it (3.20.0). The page's own buttons ("opening",

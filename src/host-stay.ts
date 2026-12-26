@@ -10,7 +10,9 @@ import { itemPrefill } from "./site-form";
  *  - the strip's items say "free" or "full" for those dates, the free ones
  *    first; one the api left out says nothing;
  *  - a form opened by the page's own button, or by an item's, starts with the
- *    dates and the guests.
+ *    dates and the guests;
+ *  - 3.48.0: the stay itself is written over the row and in an item's detail,
+ *    with the way back to the host's bar (`onChange`).
  *
  * The window asks nothing of a server for it, and says no price it was not
  * given.
@@ -24,6 +26,9 @@ export interface HostStay {
   /** Item id: free on every night of the stay. Null: it could not be read. */
   free?: Readonly<Record<string, boolean>> | null;
 }
+
+/** Asked for in place of a form's id: the business's own booking form. */
+export const BOOKING_FORM = "booking_request";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -49,7 +54,7 @@ export function stayPrefill(def: Pick<SiteFormDef, "fields">, stay: HostStay): R
   const ages = stay.childrenAges ?? [];
   for (const f of def.fields) {
     if (f.role === "adults" && f.type === "number" && stay.adults) out[f.id] = stay.adults;
-    if (f.role === "children" && f.type === "number") out[f.id] = ages.length;
+    if (f.role === "children" && f.type === "number" && stay.childrenAges) out[f.id] = ages.length;
     if (f.role === "children_ages" && ages.length) out[f.id] = ages.join(", ");
   }
   return out;
@@ -57,16 +62,16 @@ export function stayPrefill(def: Pick<SiteFormDef, "fields">, stay: HostStay): R
 
 /** "Free" and "full" for the chosen dates, on an item. Turkish and English
  *  are the panel's; the other four have NOT BEEN REVIEWED BY A PERSON. */
-const WORDS: Record<string, { free: string; full: string }> = {
-  tr: { free: "Bu tarihlerde boş", full: "Bu tarihlerde dolu" },
-  en: { free: "Free on these dates", full: "Full on these dates" },
-  de: { free: "An diesen Tagen frei", full: "An diesen Tagen belegt" },
-  fr: { free: "Libre à ces dates", full: "Complet à ces dates" },
-  ru: { free: "Свободно на эти даты", full: "Занято на эти даты" },
-  zh: { free: "这些日期可订", full: "这些日期已满" },
+const WORDS: Record<string, { free: string; full: string; change: string }> = {
+  tr: { free: "Bu tarihlerde boş", full: "Bu tarihlerde dolu", change: "Değiştir" },
+  en: { free: "Free on these dates", full: "Full on these dates", change: "Change" },
+  de: { free: "An diesen Tagen frei", full: "An diesen Tagen belegt", change: "Ändern" },
+  fr: { free: "Libre à ces dates", full: "Complet à ces dates", change: "Modifier" },
+  ru: { free: "Свободно на эти даты", full: "Занято на эти даты", change: "Изменить" },
+  zh: { free: "这些日期可订", full: "这些日期已满", change: "更改" },
 };
 
-export function stayWords(language: string): { free: string; full: string } {
+export function stayWords(language: string): { free: string; full: string; change: string } {
   return WORDS[language.toLowerCase().split("-")[0]!] ?? WORDS.en!;
 }
 

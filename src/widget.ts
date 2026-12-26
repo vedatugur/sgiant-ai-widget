@@ -131,7 +131,7 @@ import {
   type SiteChatOptions,
 } from "./site-chat";
 import { readSiteSettings, type SiteSettings } from "./site-chat";
-import { stayPrefill } from "./host-stay";
+import { BOOKING_FORM, stayPrefill } from "./host-stay";
 import { pageOf, type FormAbout, type SentRecord } from "./page-hooks";
 import {
   refusalOfCode,
@@ -5525,7 +5525,7 @@ export function createAiChatWidget(
   async function openSiteForm(
     spec: SiteFormDirective,
     /** From a page's card: the room the guest chose (a room type id). */
-    room?: { ref: string },
+    room?: { ref: string; name?: string },
     /** From an item's card (3.8.0): the item the request is about. */
     opener?: FormAbout,
     /** What opened it (3.20.0); the assistant's own reply when unset. */
@@ -5559,7 +5559,7 @@ export function createAiChatWidget(
     } catch {
       list = null;
     }
-    const def = list?.forms.find((f) => f.id === spec.id);
+    const def = list?.forms.find((f) => (spec.id === BOOKING_FORM ? f.kind === "booking_request" : f.id === spec.id));
     if (!list || !def) return "failed";
     // A file field's uploads belong to a conversation: such a form is sent
     // from one. An item's, in a conversation, still is (its card is there);
@@ -5574,7 +5574,9 @@ export function createAiChatWidget(
     if (chosenStay) prefill = { ...stayPrefill(def, chosenStay), ...prefill };
     if (room) {
       const field = def.fields.find((f) => f.role === "room_type");
-      const shown = field ? roomOptionFor(field, room.ref) : undefined;
+      const shown = field
+        ? (roomOptionFor(field, room.ref) ?? (room.name && field.options?.includes(room.name) ? room.name : undefined))
+        : undefined;
       if (field && shown !== undefined) prefill = { ...prefill, [field.id]: shown };
     }
     // The same form already open and not sent (a second "Request this
@@ -6590,7 +6592,7 @@ export function createAiChatWidget(
       openForm: (formId, prefill, roomId, about, placement, several) =>
         openSiteForm(
           { id: formId, prefill: { ...prefill } },
-          roomId !== undefined ? { ref: roomId } : undefined,
+          typeof roomId === "string" ? { ref: roomId } : roomId,
           about,
           placement,
           several

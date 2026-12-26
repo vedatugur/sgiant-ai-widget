@@ -26,7 +26,7 @@ import type { WidgetLabels } from "./labels";
 import { logoHref, readSitePage, type SitePage, type SitePageContact } from "./site-page";
 import { pagePack } from "./page-labels";
 import { fill, intlLang, type PageWords } from "./page-words";
-import { readHostStay, type HostStay } from "./host-stay";
+import { BOOKING_FORM, readHostStay, type HostStay } from "./host-stay";
 import { attachPage, type PageControls, type PageFormEvent, type PageHooks } from "./page-hooks";
 import { createVisitorPass, type PassTiming, type VisitorPass } from "./visitor-pass";
 import { forgetSiteChats, siteChatKey } from "./site-chat";
@@ -38,7 +38,7 @@ import { PREFIX } from "./prefix";
 import { keyboardUp } from "./keyboard";
 import { readItem, tabKey, writeItem } from "./storage";
 import { accentInk, resolveAccentContrast } from "./contrast";
-import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, roomRefOfAnswer, stayOfAnswers, todayIn } from "./availability";
+import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, guestsText, roomRefOfAnswer, stayOfAnswers, todayIn } from "./availability";
 import { buildDateRange, type DateRangeControl, type DateRangeValue } from "./date-range";
 import { ANSWER_TAG, answerPart, injectAnswerHelperStyles, watchAnswerHelpers } from "./answer-helper";
 import { askIntoHost, availabilityPart, checkIntoHost, type CardContext, type StayQuery } from "./availability-card";
@@ -294,7 +294,10 @@ export interface SitePageHandle {
   toggleScheme(): void;
   /** 3.45.0: the stay chosen in the host's own date bar, and which items are
    *  free for it (./host-stay); null: none. Anything else is read as none. */
-  setStay(stay: HostStay | null): void;
+  setStay(stay: HostStay | null, o?: {
+    /** 3.48.0: "Change" was pressed beside the stay: the host shows its bar. */
+    onChange?: () => void;
+  }): void;
   /** 3.45.0: the window's own calendar for that date bar, in the page's
    *  language and styles. The host puts `node` where it draws its bar. */
   stayDates(o?: { min?: string; onChange?: (v: DateRangeValue) => void }): DateRangeControl;
@@ -1010,7 +1013,7 @@ function build(
   // (`openFirstRequest`, set with that row). Glass only: the plain bar does
   // not lie over the page and keeps the look it had. Placed first, before
   // the language, so the controls keep their places at the bar's end.
-  let applyStay: (stay: HostStay | null) => void = () => {};
+  let applyStay: (stay: HostStay | null, change?: (() => void) | null) => void = () => {};
   let openFirstRequest: (b: HTMLButtonElement) => void = () => {};
   const firstForm = glass && page.state !== "off" ? page.forms[0] : undefined;
   if (firstForm) {
@@ -1549,6 +1552,7 @@ function build(
       onStay: [],
       root: () => (root.isConnected ? root : null),
       emit,
+      guests: (adults, ages) => guestsText(adults, [...ages], pack.booking, page.language),
       act: (item, from) => actOn(item, from),
       ask: (item) => {
         if (o.preview || !controls) return;
@@ -1556,13 +1560,17 @@ function build(
       },
       actionLabel: (item) =>
         item.action?.kind === "availability"
-          ? ow.checkAvailability
+          ? // The dates are known: what is left is the request.
+            offerCtx.stay
+            ? ow.leaveRequest
+            : ow.checkAvailability
           : item.action?.kind === "request"
             ? ow.leaveRequest
             : null,
     };
-    applyStay = (s) => {
+    applyStay = (s, change) => {
       offerCtx.stay = s;
+      offerCtx.changeStay = s && typeof change === "function" ? change : null;
       offerCtx.dates = s ? { from: s.from, to: s.to } : null;
       for (const redraw of offerCtx.onStay ?? []) redraw();
     };
@@ -1919,12 +1927,25 @@ function build(
       const c = controls;
       const action = item.action;
       emit({ type: "item_action", itemId: item.id, itemName: item.name, action: action.kind });
-      if (action.kind === "availability" && !c.threadId()) {
-        from.closeDetail?.();
-        c.send(fill(ow.askAvailability, { name: item.name }));
+      const back = from.returnTo ?? from.button;
+      // 3.48.0: with the stay chosen, or before a conversation, the booking
+      // form itself, the room (and the stay) in it: until then the press
+      // became a chat message that lost the dates (the owner, 2026-12-26).
+      // A page with no such form asks the assistant, as before.
+      if (action.kind === "availability" && (offerCtx.stay || !c.threadId())) {
+        from.button.disabled = true;
+        formOpener = back;
+        void c.openForm(BOOKING_FORM, {}, { ref: item.id, name: item.name }, undefined, "offering").then((out) => {
+          from.button.disabled = false;
+          from.closeDetail?.();
+          if (out !== "opened") c.send(fill(ow.askAvailability, { name: item.name }));
+          else
+            [...root.querySelectorAll<HTMLElement>(`.${PREFIX}-site-form:not([data-replay]) .${PREFIX}-form-title`)]
+              .pop()
+              ?.focus({ preventScroll: true });
+        });
         return;
       }
-      const back = from.returnTo ?? from.button;
       if (action.kind === "availability") {
         from.closeDetail?.();
         const host = node("div", "widget custom");
@@ -2130,7 +2151,8 @@ function build(
         }
         if (code && !NOT_BUSY.has(code)) busyAfter(card);
       },
-      stay: () => offerCtx.stay ?? null,
+      // Dates chosen over the row count too (3.48.0).
+      stay: () => offerCtx.stay ?? (offerCtx.dates ? { ...offerCtx.dates } : null),
       formsQuery: `&lang=${encodeURIComponent(page.language)}`,
       consentFor(consent) {
         for (const lang of [page.language, page.defaultLanguage, "en"])
@@ -2886,8 +2908,8 @@ function build(
       toggleScheme() {
         if (schemeBtn) flipScheme();
       },
-      setStay(s) {
-        applyStay(readHostStay(s));
+      setStay(s, how) {
+        applyStay(readHostStay(s), how?.onChange);
       },
       stayDates(o = {}) {
         const c = buildDateRange({

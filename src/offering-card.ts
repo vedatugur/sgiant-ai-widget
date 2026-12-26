@@ -118,11 +118,43 @@ export interface OfferContext {
    *  who redraws when it changes. */
   stay?: HostStay | null;
   onStay?: (() => void)[];
+  /** 3.48.0: back to the host's date bar, when it offers the way. */
+  changeStay?: (() => void) | null;
+  /** A stay's guests in words, as the forms say them. */
+  guests?(adults: number, childrenAges: readonly number[]): string;
 }
 
 /** The hints an item's figures are read with. */
 const hintsOf = (ctx: OfferContext): OfferHints =>
   ctx.prices?.hints() ?? { language: ctx.language ?? "en" };
+
+/**
+ * THE STAY, IN WORDS (3.48.0): "14 May – 18 May 2027 · 4 nights · 2 adults",
+ * and "Change". A row that says "free on these dates" says which dates, and
+ * so does an item's detail: a visitor never has to remember them.
+ */
+function stayLine(ctx: OfferContext, back?: () => void): HTMLElement | null {
+  const s = ctx.stay;
+  if (!s || !ctx.language) return null;
+  const lang = ctx.language;
+  const line = n("p", "offer-stay");
+  const said = [
+    `${formatDay(s.from, lang, { day: "numeric", month: "short" })} – ${formatDay(s.to, lang, { day: "numeric", month: "short", year: "numeric" })}`,
+    countWords(offerToolWords(lang).nights, daysBetween(s.from, s.to), lang),
+    ...(s.adults && ctx.guests ? [ctx.guests(s.adults, s.childrenAges ?? [])] : []),
+  ];
+  line.append(n("span", "offer-stay-said", said.join(" · ")));
+  if (ctx.changeStay) {
+    const b = n("button", "offer-stay-change", stayWords(lang).change);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      back?.();
+      ctx.changeStay?.();
+    });
+    line.append(b);
+  }
+  return line;
+}
 
 /** An item's total for the dates chosen, or null. */
 function totalEl(item: Offering, ctx: OfferContext): HTMLElement | null {
@@ -482,6 +514,9 @@ export function buildRow(
       const free = ctx.stay?.free ?? null;
       const said = stayWords(ctx.language!);
       strip.toggleAttribute("data-stay", Boolean(ctx.stay));
+      strip.querySelector(`.${PREFIX}-offer-stay`)?.remove();
+      const line = stayLine(ctx);
+      if (line) rail.before(line);
       items.forEach((item, i) => {
         const li = lis[i]!;
         const is = free?.[item.id];
@@ -819,6 +854,17 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
   if (price) body.append(price);
   const total = totalEl(item, ctx);
   if (total) body.append(total);
+  const isFree = ctx.stay?.free?.[item.id];
+  const stay = stayLine(ctx, () => close(false));
+  if (stay) {
+    if (isFree !== undefined) {
+      const said = stayWords(ctx.language!);
+      const word = n("span", "offer-free", isFree ? said.free : said.full);
+      stay.prepend(word);
+      stay.setAttribute("data-free", isFree ? "yes" : "no");
+    }
+    body.append(stay);
+  }
   const msg = n("p", "offer-msg");
   msg.setAttribute("role", "alert");
   msg.hidden = true;

@@ -843,6 +843,14 @@ ${pg} .${P}-offer-detail-name:focus{outline:none}
 ${pg}[data-nav="keys"] .${P}-offer-detail-name:focus-visible{outline:2px solid var(--pg-ink)}
 ${pg} .${P}-offer-sheet .${P}-offer-detail-summary{font-size:16px;line-height:1.55}
 ${pg} .${P}-offer-sheet .${P}-offer-msg{font-size:14px;color:var(--pg-err)}
+/* 3.48.0: the stay chosen in the host's bar, over the row and in a detail. */
+${pg} .${P}-offer-stay{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin:0;font-size:15px;line-height:1.45;color:var(--pg-text)}
+${pg} .${P}-offers .${P}-offer-stay{margin-block:4px 12px}
+${pg} .${P}-offer-sheet .${P}-offer-stay{padding-block-start:12px;border-top:1px solid var(--pg-border)}
+${pg} .${P}-offer-stay .${P}-offer-free{flex:0 0 100%;font-weight:650}
+${pg} .${P}-offer-stay[data-free=no] .${P}-offer-free{color:var(--pg-muted)}
+${pg} .${P}-offer-stay-change{min-height:44px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+${pg} .${P}-offer-stay-change:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 ${pg} .${P}-offer-detail .${P}-offer-facts{font-size:15px}
 
 /* THE GUIDE'S PLACE CARD (3.27.1): one bordered block like the others; the
