@@ -441,7 +441,7 @@ test(
 );
 
 test(
-  "in a browser, glass: the box types and sends, the questions stay, the log keeps its last line in sight, nothing fixed is trapped",
+  "in a browser, glass: the box types and sends, the questions stay, the log is at its end or at the question, nothing fixed is trapped",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -477,6 +477,7 @@ test(
           // 3.49.0: at its end, or where the question is at the top.
           pinned: log.scrollHeight - log.scrollTop - log.clientHeight < 4 ||
             Math.abs([...log.querySelectorAll(".${P}-user")].at(-1).getBoundingClientRect().top - lr.top - parseFloat(getComputedStyle(log).scrollPaddingTop)) < 4,
+          atEnd: log.scrollHeight - log.scrollTop - log.clientHeight < 4,
           clear: lr.bottom - last.bottom,
           dock: !!dock && dock.querySelectorAll(".${P}-suggestion").length,
           pressed: dock && dock.querySelectorAll('[aria-pressed="true"]').length,
@@ -484,7 +485,8 @@ test(
         };
       })()`);
       assert.ok(s.pinned, "the log is at its last line, or at the question");
-      assert.ok(s.clear >= 22, `the last line is above the fade (${s.clear}px)`);
+      // An answer longer than the view (a wider typeface) runs on under it.
+      if (s.atEnd) assert.ok(s.clear >= 22, `the last line is above the fade (${s.clear}px)`);
       assert.equal(s.dock, 4, "the questions stayed, above the box");
       assert.equal(s.pressed, 1);
       assert.equal(s.overflow, 0);

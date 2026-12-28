@@ -878,7 +878,7 @@ const page = createSitePage({
   A press on a link marked `data-contact` with a network's key (`instagram`,
   `facebook`, `tiktok`, `youtube`, `linkedin`, `xProfile`, `googleProfile`,
   `tripadvisor`) in a host's section is told as `contact_click`.
-- **A page's conversation keeps still** (3.49.0, page mode): a question goes
+- **A page's conversation keeps still** (3.49.1, page mode): a question goes
   to the top of the view as it is sent, with room under it for its answer, so
   nothing moves when the answer comes; the line that says it is coming stands
   right under the question, and the page's foot is out of sight until then. A
