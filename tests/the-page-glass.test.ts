@@ -196,9 +196,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.50.0 (from 7ce14bce…, 2026-12-28): rules were ADDED for rooms chosen one after
   // another (`avail-pick-*`) and the form's line of a chosen room (`br-room-line`, `-pic`,
   // `-words`, `-type`, `-change`); the button under a room type's total is gone.
+  // Moved for 3.51.0 (from 55dfc9ec…, 2026-12-28): rules were ADDED for a room's named prices
+  // (`rates`, `rate-*`) and the form's word of the chosen one (`br-rate*`, `br-room-cond`).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "55dfc9ecf32ae62e2415b896d32c9a71c9314ce255d5416e75dae4fd160d8ea1"
+    "0d29ac6869e2686592317abc8b5bc5d1377771b2b7addee8d8b2ab824aa31dd2"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
