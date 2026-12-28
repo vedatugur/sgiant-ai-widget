@@ -100,10 +100,12 @@ type Rect = { top: number; bottom: number; left: number };
 /** Send, the box (the composer), the conversation and the first field in
  *  error, as the screen has them. */
 const rects = (page: Page) =>
-  page.evaluate<{ send: Rect | null; box: Rect; log: Rect; bad: Rect | null; cardBtn: Rect | null }>(`(() => {
+  page.evaluate<{ over: boolean; view: number; send: Rect | null; box: Rect; log: Rect; bad: Rect | null; cardBtn: Rect | null }>(`(() => {
     const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left }; };
     const err = document.querySelector(".${P}-site-form .${P}-form-err:not([hidden])");
     return {
+      over: !!document.querySelector(".${P}-form-window .${P}-site-form"),
+      view: innerHeight,
       send: r(document.querySelector(".${P}-site-form button[type=submit]")),
       box: r(document.querySelector("form.${P}-form")),
       log: r(document.querySelector(".${P}-log")),
@@ -126,9 +128,11 @@ const fill = (page: Page) =>
     set("input[id$='-first-name']", "Deneme"); set("input[id$='-last-name']", "Misafir"); set("input[id$='-email']", "misafir@example.com"); })()`);
 const press = (page: Page) => page.evaluate(`document.querySelector(".${P}-site-form button[type=submit]").click()`);
 
-const clear = (what: string, r: { send: Rect | null; box: Rect }) => {
+const clear = (what: string, r: { send: Rect | null; over: boolean; view: number }) => {
   assert.ok(r.send, `${what}: Send is there`);
-  assert.ok(r.send.bottom <= r.box.top, `${what}: Send's bottom ${r.send.bottom} is above the box's top ${r.box.top}`);
+  // 3.49.0: a form asked for in the conversation lies over the page, box and all.
+  assert.ok(r.over, `${what}: in its window`);
+  assert.ok(r.send.bottom <= r.view, `${what}: Send's bottom ${r.send.bottom} is on the screen (${r.view})`);
 };
 
 const VIEWS = [[1280, 800], [375, 812]] as const;

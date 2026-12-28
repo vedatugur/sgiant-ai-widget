@@ -1497,6 +1497,15 @@ export function createAiChatWidget(
     turnLine.hidden = !text;
     const label = turnLine.lastElementChild;
     if (label) label.textContent = text ?? "";
+    // On a page it stands where the answer will start (3.49.0): in the
+    // conversation, after what is there, and only while there is something
+    // to say.
+    if (page) {
+      if (!text) turnLine.remove();
+      // Before the room, which is drawn after it.
+      else if (turnLine.parentNode !== log)
+        log.insertBefore(turnLine, turnRoom?.parentNode === log ? turnRoom : null);
+    }
     placeCompanion();
     companion?.sync();
   }
@@ -2599,16 +2608,57 @@ export function createAiChatWidget(
   /** Where the log was last put by `scrollDown`: not the visitor's move. */
   let putAt = -1;
   const FORM_START_GAP = 12;
+  /**
+   * A QUESTION GOES TO THE TOP AS IT IS SENT (3.49.0). It used to stand at
+   * the foot of the conversation until its answer had grown long enough to
+   * carry it up, so the view moved while the answer was being read. Now there
+   * is room under a question asked in this page load, just enough for it to
+   * stand at the top; the answer fills it, and the room gives way by as much.
+   * Drawn after the answer and before the page's foot (page-styles.ts).
+   */
+  const turnRoom = page ? el("div", `${PREFIX}-turn-room`) : null;
+  turnRoom?.setAttribute("aria-hidden", "true");
+  let asked = false;
+  const fitTurnRoom = (): void => {
+    if (!turnRoom || !asked) return;
+    const mine = log.querySelectorAll<HTMLElement>(`.${PREFIX}-msg.${PREFIX}-user`);
+    const last = mine[mine.length - 1];
+    if (!last) {
+      asked = false;
+      turnRoom.remove();
+      return;
+    }
+    // Put away with its conversation by the host: measured when it is back.
+    if (!last.getClientRects().length) return;
+    if (turnRoom.parentNode !== log) log.appendChild(turnRoom);
+    // More than enough first: a log shorter than its view does not say how
+    // tall its content is.
+    const needs = Math.ceil(questionStop() + log.clientHeight);
+    turnRoom.style.height = `${needs}px`;
+    turnRoom.style.height = `${Math.max(0, needs - (log.scrollHeight - needs))}px`;
+  };
   const scrollDown = (force?: boolean): void => {
     // A PAGE'S OPENING VIEW IS READ FROM THE TOP: its cover, its name, the
     // greeting, the questions to ask. The chips drawn under it used to pull
     // the log to its end and push all of that out of sight on a phone.
     if (page && !busy && !history.some((m) => m.role === "user")) return;
-    if (force) pinned = toTheEnd = true;
+    if (force) {
+      pinned = true;
+      // A card in the middle of an answer asks for the end too; on a page
+      // the answer is still read from its question (3.49.0).
+      if (page && busy) {
+        // Again once the page has settled round its first question (its
+        // opening view put away, its bar back).
+        if (!asked) setTimeout(() => scrollDown(), 300);
+        asked = true;
+      }
+      else toTheEnd = true;
+    }
     if (!pinned || scrollQueued) return;
     scrollQueued = true;
     requestAnimationFrame(() => {
       scrollQueued = false;
+      fitTurnRoom();
       const end = log.scrollHeight - log.clientHeight;
       const stop = toTheEnd || !page ? end : Math.min(end, questionStop());
       toTheEnd = false;
@@ -2634,11 +2684,11 @@ export function createAiChatWidget(
     const mine = log.querySelectorAll<HTMLElement>(`.${PREFIX}-msg.${PREFIX}-user`);
     const last = mine[mine.length - 1];
     if (!last) return Infinity;
-    const box = last.getBoundingClientRect();
-    const top = log.getBoundingClientRect().top;
+    // Where it is laid out, not where its entrance has it at this moment.
+    const top = last.offsetTop - (last.offsetParent === log ? 0 : log.offsetTop + log.clientTop);
     const over = parseFloat(getComputedStyle(log).scrollPaddingTop) || 0;
-    const from = Math.max(box.top, box.bottom - log.clientHeight / 3);
-    return log.scrollTop + from - top - Math.max(FORM_START_GAP, over);
+    const from = Math.max(top, top + last.offsetHeight - log.clientHeight / 3);
+    return from - Math.max(FORM_START_GAP, over);
   };
   /**
    * A FORM THAT OPENS IS READ FROM ITS START (3.12.1). Measured on the live
@@ -3695,6 +3745,7 @@ export function createAiChatWidget(
       ? new ResizeObserver(() => {
           const h = log.clientHeight;
           if (!h) return;
+          fitTurnRoom();
           if (logHeight && h < logHeight && history.some((m) => m.role === "user"))
             log.scrollTop += logHeight - h;
           // 3.11.0: unless a form's field in the conversation is being typed
@@ -3707,6 +3758,19 @@ export function createAiChatWidget(
         })
       : null;
   logSize?.observe(log);
+  // What is drawn with no scroll of its own (a card filled in later).
+  let roomFrame = 0;
+  const logGrows =
+    page && typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          if (!asked || roomFrame) return;
+          roomFrame = requestAnimationFrame(() => {
+            roomFrame = 0;
+            fitTurnRoom();
+          });
+        })
+      : null;
+  logGrows?.observe(log, { childList: true, subtree: true, characterData: true });
   // Defensive wheel scrolling. The widget lives in the host's light DOM, so a
   // host that installs a global wheel handler — scroll-lock from an open
   // drawer/dialog (react-remove-scroll/Radix), or a smooth-scroll library —
@@ -5549,6 +5613,25 @@ export function createAiChatWidget(
     // twice (409 ALREADY_SENT). Until 3.6.3 the window drew no second form
     // in a conversation, and forgot that on a reload: two rules at once.
     if (!sf || (!from && !pageOpened)) return "failed";
+    /** Shows a form over the page. One the assistant opened leaves its
+     *  button in the conversation, the way back once it is put away. */
+    const overPage = (form: HTMLElement): boolean => {
+      if (!page?.overForm) return false;
+      if (placement !== "assistant" && placement !== "reoffer") return page.overForm(form);
+      const row =
+        formButtons.get(form) ??
+        page.drawReoffer?.(form.getAttribute("data-site-form") ?? "", async () => {
+          if (!page.overForm?.(form, row?.querySelector("button") ?? null)) return "failed";
+          page.onForm({ kind: "open", def: def!, refilled: true, ...aboutId, ...placed });
+          return "opened";
+        }) ??
+        null;
+      if (!row || !page.overForm(form, row.querySelector("button"))) return false;
+      formButtons.set(form, row);
+      log.appendChild(row);
+      scrollDown();
+      return true;
+    };
     let list: ReturnType<typeof readSiteForms> = null;
     try {
       const res = await fetch(
@@ -5604,14 +5687,8 @@ export function createAiChatWidget(
       (openNow.getAttribute("data-offering") ?? "") === (about?.offeringId ?? "") &&
       (several || prefillSiteForm(openNow, prefill))
     ) {
-      // Waiting in the page's window: shown there again, or, when it is the
-      // assistant that opens it now, drawn in the conversation.
-      if (!(pageOpened && page.overForm?.(openNow))) {
-        if (!pageOpened && page.releaseForm?.(openNow)) {
-          log.appendChild(openNow);
-          showFromItsStart(openNow);
-        } else openNow.scrollIntoView?.({ block: "nearest" });
-      }
+      // Waiting in the page's window: shown there again.
+      if (!overPage(openNow)) openNow.scrollIntoView?.({ block: "nearest" });
       if (listed?.length) itemLists.get(openNow)?.add(listed);
       openNow.querySelector<HTMLElement>(`.${PREFIX}-form-title`)?.focus({ preventScroll: true });
       page.onForm({ kind: "open", def, refilled: true, ...aboutId, ...placed });
@@ -5768,11 +5845,13 @@ export function createAiChatWidget(
             : (page?.alreadySentText ?? null);
         if (said && body.code === "ALREADY_SENT") {
           openSiteForms.delete(def.id);
+          formButtons.get(node)?.remove();
           refused("already_sent");
           return { ok: true, thanks: said, plain: true };
         }
         if (res.ok || body.code === "ALREADY_SENT") {
           openSiteForms.delete(def.id);
+          formButtons.get(node)?.remove();
           // ON A PAGE THE THANKS OUTLIVES A RELOAD (3.6.3), as the rest of
           // the conversation does: kept in the history beside it, with what
           // the page chose to keep of the answers (a booking request's stay,
@@ -5858,9 +5937,10 @@ export function createAiChatWidget(
     openSiteForms.set(def.id, node);
     if (extras?.rooms) roomsForms.set(node, extras.rooms);
     if (extras?.items) itemLists.set(node, extras.items);
-    // A form the page's own button opened lies over the page (3.46.0),
-    // which stays where the visitor was reading (./form-window).
-    if (!(pageOpened && page?.overForm?.(node))) {
+    // On a page a form lies over the page (3.46.0), which stays where the
+    // visitor was reading (./form-window); since 3.49.0 one asked for in the
+    // conversation too, where it ran to several screens on a phone.
+    if (!overPage(node)) {
       log.appendChild(node);
       showFromItsStart(node);
     }
@@ -5892,6 +5972,8 @@ export function createAiChatWidget(
     // Kept from a page with no conversation: where its form was (3.22.0).
     if (node && !(!history.some((m) => m.role === "user") && page.placeForm?.(node))) log.appendChild(node);
   }
+  /** The button each form the assistant opened over the page left behind. */
+  const formButtons = new WeakMap<HTMLElement, HTMLElement>();
   /** The forms drawn and not sent, by form id (a page's card fills them). */
   const openSiteForms = new Map<string, HTMLElement>();
   /** Of the open booking requests, the ones for several rooms. */
@@ -6655,6 +6737,7 @@ export function createAiChatWidget(
           document.removeEventListener(ev, wake);
       unbindKeyboard();
       logSize?.disconnect();
+      logGrows?.disconnect();
       hostText?.disconnect();
       clearRich();
       shell?.destroy();

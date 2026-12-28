@@ -201,10 +201,11 @@ test(
         });
         await ask(page, "a form please");
         assert.ok(await until(page, `document.querySelectorAll(".${P}-lead-form input[type=checkbox]").length === 2`), "the form with two checkboxes");
+        await new Promise((r) => setTimeout(r, 450));
         const boxes = await page.evaluate<Array<{ w: number; h: number; row: number; rowW: number; hit: boolean }>>(`[...document.querySelectorAll(".${P}-lead-form input[type=checkbox]")].map((c) => {
           const r = c.getBoundingClientRect(); const row = c.closest("label").getBoundingClientRect();
           // A tap on the row beside the box (on its words) reaches the box.
-          const label = c.closest("label"); const words = label.querySelector(".${P}-field-check-label").getBoundingClientRect();
+          const label = c.closest("label"); label.scrollIntoView({ block: "center" }); const words = label.querySelector(".${P}-field-check-label").getBoundingClientRect();
           const at = document.elementFromPoint(words.left + 4, words.top + words.height / 2);
           return { w: r.width, h: r.height, row: row.height, rowW: row.width, hit: label.contains(at) };
         })`);
@@ -306,15 +307,15 @@ test(
         await ask(page, "rooms 12-16 June?");
         const line = `document.querySelector(".${P}-turnline")`;
         // Before the tool: the page's "thinking", through the thread frame.
-        assert.ok(await until(page, `!${line}.hidden`, 2000), "a status line while the answer is coming");
+        assert.ok(await until(page, `!!${line}`, 2000), "a status line while the answer is coming");
         await new Promise((r) => setTimeout(r, 450));
         const unknown = await page.evaluate<string>(`${line}.textContent`);
         assert.notEqual(unknown, "warming_up");
         assert.notEqual(unknown, words, "an unknown status is ignored");
-        assert.ok(await until(page, `${line}.textContent === ${JSON.stringify(words)} && !${line}.hidden`, 2000), `says ${words}`);
+        assert.ok(await until(page, `${line}?.textContent === ${JSON.stringify(words)}`, 2000), `says ${words}`);
         assert.equal(await page.evaluate(`${line}.getAttribute("role")`), "status", "heard by a screen reader");
         const formTop = await page.evaluate<number>(`document.querySelector(".${P}-form").getBoundingClientRect().top`);
-        assert.ok(await until(page, `${line}.hidden`, 3000), "the answer's words clear it");
+        assert.ok(await until(page, `!${line}`, 3000), "the answer's words clear it");
         assert.equal(await page.evaluate<number>(`document.querySelector(".${P}-form").getBoundingClientRect().top`), formTop, "the box does not move");
         assert.ok(await until(page, `window.__states.at(-1) === "ready"`));
         assert.match(await page.evaluate<string>(`[...document.querySelectorAll(".${P}-msg.${P}-assistant")].at(-1).textContent`), /I checked your dates\./);

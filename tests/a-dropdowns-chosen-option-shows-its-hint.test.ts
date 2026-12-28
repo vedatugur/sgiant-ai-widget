@@ -44,18 +44,29 @@ const seen = (page: Page, end: string) =>
 const choose = (page: Page, end: string, value: string) =>
   page.evaluate(`(() => { const s = ${control(end)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
 
+/** 3.46.0's window over a page gives an empty hint no room; the window a
+ *  website loads holds one line for it. A page's assistant opens its form in
+ *  that window too since 3.49.0. */
 async function walk(page: Page, end: string, options: string[], hints: string[]) {
+  const over = await page.evaluate<boolean>(`!!${control(end)}.closest(".${P}-form-window")`);
   const first = await seen(page, end);
   assert.ok(first, "a line under the field");
   assert.equal(first.live, "polite");
   assert.equal(first.described, true, "read with the field");
-  assert.equal(first.shown, true, "under the field, drawn");
-  assert.ok(first.h >= 16, `one line's room held before a choice (${first.h})`);
+  if (over) assert.equal(first.h, 0, "nothing said, no room");
+  else {
+    assert.equal(first.shown, true, "under the field, drawn");
+    assert.ok(first.h >= 16, `one line's room held before a choice (${first.h})`);
+  }
   for (const [k, o] of options.entries()) {
     await choose(page, end, o);
     const s = (await seen(page, end))!;
     assert.equal(s.text, hints[k], `${o}: its own hint, or none`);
-    assert.equal(s.h, first.h, `${o}: nothing moves`);
+    if (!over) assert.equal(s.h, first.h, `${o}: nothing moves`);
+    else {
+      assert.equal(s.shown, !!hints[k], `${o}: drawn under the field when there is one`);
+      assert.equal(s.h >= 16, !!hints[k], `${o}: a line of its own (${s.h})`);
+    }
   }
   // Back to the first: its hint again.
   await choose(page, end, options[0]!);
@@ -81,10 +92,9 @@ test("in a browser: a required dropdown's error and its hint stand together", { 
     await page.open([375, 812], { mobile: true });
     await mountPage(page, { forms: formWith([SERVICE, NAME]) });
     assert.ok(await openForm(page));
-    // Sent with nothing chosen: the error, and the empty line kept.
+    // Sent with nothing chosen: the error.
     await page.evaluate(`${FORM}.querySelector("form").requestSubmit()`);
     assert.ok(await until(page, `!${control("-hizmet")}.closest(".${P}-site-form-field").querySelector(".${P}-form-err").hidden`), "the error is shown");
-    const before = (await seen(page, "-hizmet"))!;
     // Chosen: the hint comes; the error goes as soon as it is fixed.
     await choose(page, "-hizmet", SERVICES[2]!);
     const after = await page.evaluate<{ err: boolean; text: string }>(`(() => {
@@ -92,7 +102,7 @@ test("in a browser: a required dropdown's error and its hint stand together", { 
       return { err: !s.closest(".${P}-site-form-field").querySelector(".${P}-form-err").hidden, text: document.getElementById(s.id + "-hint").textContent };
     })()`);
     assert.deepEqual(after, { err: false, text: HINTS[2] });
-    assert.equal((await seen(page, "-hizmet"))!.h, before.h, "the line held its room through the error");
+    assert.equal((await seen(page, "-hizmet"))!.shown, true, "the hint is drawn in the error's place");
   }, { bundle: PAGE_BUNDLE, ...PAGE_BROWSER });
 });
 

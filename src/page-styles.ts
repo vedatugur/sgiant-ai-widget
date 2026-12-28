@@ -140,7 +140,7 @@ ${chat} .${P}-msg.${P}-assistant{background:transparent;border:0;padding:0;max-w
 ${chat} .${P}-msg.${P}-user{max-width:min(85%,560px);border-radius:20px;padding:10px 16px}
 ${chat} .${P}-error-detail{display:none}
 ${chat} .${P}-typing{display:none}
-${chat} .${P}-turnline{display:flex;align-items:center;gap:8px;width:100%;max-width:calc(var(--pg-col) + 32px);margin-inline:auto;padding-block:0 6px;padding-inline:16px;font-size:14px;font-weight:500;color:var(--pg-muted)}
+${chat} .${P}-turnline{order:1;flex:0 0 auto;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--pg-muted)}
 ${chat} .${P}-turnline[hidden]{display:none}
 ${chat} .${P}-turnline-t{background:linear-gradient(90deg,var(--pg-muted) 30%,var(--pg-text) 50%,var(--pg-muted) 70%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:${P}-shim 2.4s linear infinite;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* The box and Send on one row: a page's composer should not take two. */
@@ -419,7 +419,12 @@ ${pg}.${P}-page-kb .${P}-page-foot{display:none}
    conversation, scrolled to like the rest (./page-view moves it there and
    back). Drawn last whatever is added after it; at the bottom while the
    conversation is short. */
-${chat} .${P}-log > .${P}-page-foot{order:1;margin-block-start:auto;padding-block:8px 0;padding-inline:0}
+${chat} .${P}-log > .${P}-page-foot{order:2;margin-block-start:auto;padding-block:8px 0;padding-inline:0}
+/* 3.49.0: the room a question just asked needs to stand at the top, after
+   the answer. The foot keeps its place under it, out of sight while the
+   answer has not started. */
+${chat} .${P}-log > .${P}-turn-room{order:1;flex:0 0 auto;margin-block-start:-14px;pointer-events:none}
+${chat} .${P}-log:has(> .${P}-turnline) > .${P}-page-foot{visibility:hidden}
 /* A finger's 44px round each foot link and button, their words and boxes
    the same size: 6px more above and below, and rows 12px apart so two
    rows' reaches do not meet. */

@@ -83,7 +83,8 @@ test(
       assert.deepEqual(shape, { under: true, raw: false });
       await page.evaluate(`document.querySelector(".${P}-page-reoffer button").click()`);
       assert.ok(await until(page, `document.querySelector(".${P}-site-form")`), "the form is drawn");
-      assert.deepEqual(await offered(page), [], "the button has done its work");
+      assert.equal(await page.evaluate(`!!document.querySelector(".${P}-form-window .${P}-site-form")`), true, "over the page");
+      assert.deepEqual(await offered(page), [FORM.name], "one button, the way back to it");
       assert.ok((await page.evaluate<any[]>("window.__events")).some((e) => e.type === "form_open" && e.formId === FORM.id));
     }, BROWSER);
   }

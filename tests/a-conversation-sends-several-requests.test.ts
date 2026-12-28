@@ -360,7 +360,7 @@ test(
       const submits = await page.evaluate<any[]>("window.__db.submits");
       assert.equal(submits[0].threadId, THREAD2);
       // No divider or note was added for the change of thread.
-      assert.ok(before.every((c) => /msg|avail-host|widget|page-hero|page-after|usage|msgactions/.test(c)), JSON.stringify(before));
+      assert.ok(before.every((c) => /msg|avail-host|widget|page-hero|page-after|usage|msgactions|turn-room/.test(c)), JSON.stringify(before));
     }, BROWSER);
   }
 );

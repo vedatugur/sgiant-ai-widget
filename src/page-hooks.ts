@@ -197,11 +197,10 @@ export interface PageHooks {
    *  buttons, in the opening view, while nothing has been asked yet. True
    *  when the page took the node; otherwise it goes to the conversation's end. */
   placeForm?(node: HTMLElement): boolean;
-  /** A PAGE-OPENED FORM LIES OVER THE PAGE (3.46.0, ./form-window). True
-   *  when the page shows it so; false for one the conversation has drawn. */
-  overForm?(node: HTMLElement): boolean;
-  /** Takes such a form out of its window, for the conversation to draw. */
-  releaseForm?(node: HTMLElement): boolean;
+  /** A FORM LIES OVER THE PAGE (3.46.0, ./form-window). True when the page
+   *  shows it so; false for one the conversation has drawn. `opener` has the
+   *  focus back; without it, the page's own button that was pressed. */
+  overForm?(node: HTMLElement, opener?: HTMLElement | null): boolean;
   /** A button that opens again a form a kept conversation ended on
    *  (3.19.0), or null when the page cannot name that form. `open` draws
    *  it as the assistant's own did. */

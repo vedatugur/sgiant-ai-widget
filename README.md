@@ -878,6 +878,13 @@ const page = createSitePage({
   A press on a link marked `data-contact` with a network's key (`instagram`,
   `facebook`, `tiktok`, `youtube`, `linkedin`, `xProfile`, `googleProfile`,
   `tripadvisor`) in a host's section is told as `contact_click`.
+- **A page's conversation keeps still** (3.49.0, page mode): a question goes
+  to the top of the view as it is sent, with room under it for its answer, so
+  nothing moves when the answer comes; the line that says it is coming stands
+  right under the question, and the page's foot is out of sight until then. A
+  card in an answer no longer takes the view to the end. A form the assistant
+  opens lies over the page, as one the page's own button opens, and leaves a
+  button in the conversation that brings it back with what was typed.
 - **One request for several items** (3.35.0, page mode): a form whose
   `severalItems` says so opens with a list of what the business offers; each
   item's button puts it on that list, and one request is sent. New words in

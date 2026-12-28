@@ -191,9 +191,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // (`br-room-first`, `br-rooms-total`); nothing else of a plain page changed.
   // Moved for 3.48.0: rules were ADDED for the stay written over the items and in an item's
   // detail (`offer-stay`), which only a host's stay draws.
+  // Moved for 3.49.0 (from 21a8aa92…, 2026-12-28): the waiting line is in the conversation, the
+  // room under a question just asked was ADDED (`turn-room`), and the foot is drawn after both.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "21a8aa92ffc5761f110c518791618a5aff9004016bd95142042138e262ab5e8d"
+    "7ce14bce5c6dae2f58b4b12e76c8a2c43660106d1bc0dd31fe5ef243fa4bfd41"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -462,6 +464,7 @@ test(
       assert.ok(await until(page, `window.__states.at(-1) === "ready" && document.querySelectorAll(".${P}-msg.${P}-assistant").length >= 2 && !document.querySelector(".${P}-streaming")`));
       // The window pins the log in an animation frame; a headless tab in
       // the background draws one only when asked to (a screenshot).
+      await new Promise((r) => setTimeout(r, 450));
       const frame = join(tmpdir(), `aiw-glass-${process.pid}.png`);
       await page.shot(frame);
       rmSync(frame, { force: true });
@@ -471,14 +474,16 @@ test(
         const lr = log.getBoundingClientRect();
         const dock = document.querySelector(".${P}-suggestions-dock");
         return {
-          pinned: log.scrollHeight - log.scrollTop - log.clientHeight < 4,
+          // 3.49.0: at its end, or where the question is at the top.
+          pinned: log.scrollHeight - log.scrollTop - log.clientHeight < 4 ||
+            Math.abs([...log.querySelectorAll(".${P}-user")].at(-1).getBoundingClientRect().top - lr.top - parseFloat(getComputedStyle(log).scrollPaddingTop)) < 4,
           clear: lr.bottom - last.bottom,
           dock: !!dock && dock.querySelectorAll(".${P}-suggestion").length,
           pressed: dock && dock.querySelectorAll('[aria-pressed="true"]').length,
           overflow: document.documentElement.scrollWidth - innerWidth,
         };
       })()`);
-      assert.ok(s.pinned, "the log is at its last line");
+      assert.ok(s.pinned, "the log is at its last line, or at the question");
       assert.ok(s.clear >= 22, `the last line is above the fade (${s.clear}px)`);
       assert.equal(s.dock, 4, "the questions stayed, above the box");
       assert.equal(s.pressed, 1);
@@ -1577,7 +1582,7 @@ test(
 );
 
 test(
-  "in a browser, glass: a form that opens starts below the bar, not behind it",
+  "in a browser, glass: a form that opens is over the bar, not behind it",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -1587,17 +1592,13 @@ test(
       await page.evaluate(`(() => { const b = document.querySelector(".${P}-input"); b.value = "Oda ayırmak istiyorum"; b.closest("form").requestSubmit(); })()`);
       assert.ok(await until(page, `window.__states.at(-1) === "form"`));
       await page.evaluate(`new Promise((r) => setTimeout(r, 1600))`);
-      const s = await page.evaluate<Record<string, number | boolean>>(`(() => {
-        const log = document.querySelector(".${P}-log");
-        const form = document.querySelector(".${P}-site-form");
-        const bar = document.querySelector(".${P}-page-top");
-        const shown = !bar.classList.contains("${P}-page-top-away");
-        const barBottom = shown ? bar.getBoundingClientRect().bottom : 0;
-        const first = (form.previousElementSibling ?? form).getBoundingClientRect();
-        return { scrolls: log.scrollHeight - log.clientHeight > 4, atEnd: log.scrollHeight - log.scrollTop - log.clientHeight < 4, formTop: form.getBoundingClientRect().top, firstTop: first.top, barBottom };
+      // 3.49.0: over the page, the bar included, and whole on a short screen.
+      const s = await page.evaluate<{ top: number; bottom: number; view: number; seen: boolean }>(`(() => {
+        const d = document.querySelector(".${P}-form-window"), r = d.getBoundingClientRect();
+        const t = d.querySelector(".${P}-form-title").getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, view: innerHeight, seen: d.contains(document.elementFromPoint(t.left + 8, t.top + 8)) };
       })()`);
-      assert.ok(s.scrolls && !s.atEnd, `the rig's block is taller than the view (${JSON.stringify(s)})`);
-      assert.ok((s.firstTop as number) >= (s.barBottom as number) - 1, `what is read first is below the bar (${JSON.stringify(s)})`);
+      assert.ok(s.top >= 0 && s.bottom <= s.view + 1 && s.seen, JSON.stringify(s));
     }, BROWSER);
   }
 );

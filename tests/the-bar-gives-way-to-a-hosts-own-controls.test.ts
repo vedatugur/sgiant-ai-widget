@@ -573,6 +573,8 @@ test(
       await settled(page);
       assert.equal(await away(), false, "at the top it is there");
       // A page a little longer than the screen: at its end the bar is back.
+      // The room under a question just asked (3.49.0) is not this rig's.
+      await page.evaluate(`document.head.insertAdjacentHTML("beforeend", "<style>.${P}-turn-room{display:none!important}</style>")`);
       await page.evaluate(`(() => { const l = document.querySelector(".${P}-log"); const d = document.getElementById("spacer");
         const range = l.scrollHeight - l.clientHeight; d.style.height = (1600 - (range - 90)) + "px"; })()`);
       const range = await page.evaluate<number>(`(() => { const l = document.querySelector(".${P}-log"); return l.scrollHeight - l.clientHeight; })()`);

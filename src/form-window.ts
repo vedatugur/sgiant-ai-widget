@@ -15,7 +15,8 @@ import { ICON_X } from "./icons";
  * goes to the page's own place for it once the window is closed, so it can
  * be read again.
  *
- * A form the assistant opens stays in the conversation, where it was asked.
+ * A form the assistant opens lies over the page as well (3.49.0) and leaves a
+ * button in the conversation, where it was asked.
  */
 export interface FormWindowHost {
   root: HTMLElement;
@@ -31,8 +32,6 @@ export interface FormWindowHost {
 export interface FormWindow {
   /** Shows a form. False: it is drawn elsewhere on the page already. */
   open(node: HTMLElement, opener: HTMLElement | null): boolean;
-  /** Takes a waiting form out, for the conversation to draw. */
-  release(node: HTMLElement): boolean;
   /** Every form goes: a new conversation, or the page is gone. */
   clear(): void;
 }
@@ -178,12 +177,6 @@ export function createFormWindow(host: FormWindowHost): FormWindow {
       const id = node.getAttribute("data-site-form");
       for (const p of [...panes]) if (p !== now && p.node.getAttribute("data-site-form") === id) drop(p);
       show(make(node), opener);
-      return true;
-    },
-    release(node) {
-      const p = paneOf(node);
-      if (!p) return false;
-      drop(p);
       return true;
     },
     clear() {

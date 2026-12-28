@@ -117,7 +117,7 @@ const measure = (page: Page) =>
     await new Promise((r) => setTimeout(r, 400));
     const r = f.getBoundingClientRect();
     return {
-      cardBg: getComputedStyle(f).backgroundColor,
+      cardBg: getComputedStyle(f.closest(".${P}-form-window") ?? f).backgroundColor,
       fill: getComputedStyle(box).backgroundColor,
       tick: getComputedStyle(box, "::after").borderRightColor,
       dates: [...f.querySelectorAll(".${P}-site-form-pair input")].map((i) => Math.round(i.getBoundingClientRect().width)),
@@ -132,7 +132,7 @@ const rgb = (s: string): string => {
 };
 
 test(
-  "in a browser, a dark page at 320px: the card is glass, a checked box's tick reads on its fill, the dates are whole and stacked, nothing overflows",
+  "in a browser, a dark page at 320px: a checked box's tick reads on its fill, the dates are whole and stacked, nothing overflows",
   { skip: SKIP_WITHOUT_CHROME },
   async () => {
     await withBrowser(async (page) => {
@@ -145,8 +145,8 @@ test(
         const m = await measure(page);
         const ratio = contrastRatio(rgb(m.tick), rgb(m.fill)) ?? 0;
         assert.ok(ratio >= 3, `${look}: the tick ${m.tick} on ${m.fill} is ${ratio.toFixed(2)}:1`);
-        if (look === "glass") assert.match(m.cardBg, /(, | \/ )0\.\d+\)$/, `glass: the card is see-through (${m.cardBg})`);
-        else assert.match(m.cardBg, /^rgb\(/, `plain: the card is solid (${m.cardBg})`);
+        // 3.49.0: in its window over the page, which is solid in either look.
+        assert.match(m.cardBg, /^rgb\(/, `${look}: the window is solid (${m.cardBg})`);
         // A date box needs ~169px at 16px: whole, one under the other.
         for (const w of m.dates) assert.ok(w >= 169, `${look}: a date ${w}px wide`);
         assert.ok(m.datesTop[1]! > m.datesTop[0]!, "stacked");

@@ -144,7 +144,7 @@ const settled = (page: Page) => until(page, `["ready", "form", "submitted"].incl
 
 /** The log, in order: what each child is, for an order and no-blank check. */
 const logShape = (page: Page) =>
-  page.evaluate<Array<{ kind: string; text: string; id?: string }>>(`[...document.querySelector(".${P}-log").children].map((e) => ({
+  page.evaluate<Array<{ kind: string; text: string; id?: string }>>(`[...document.querySelector(".${P}-log").children].filter((e) => !e.classList.contains("${P}-turn-room")).map((e) => ({
     kind: e.classList.contains("${P}-msg") ? (e.classList.contains("${P}-user") ? "user" : "assistant")
       : e.classList.contains("${P}-avail-host") ? "card"
       : e.classList.contains("${P}-site-form") ? "form" : e.className,
@@ -257,7 +257,9 @@ test(
         assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`), "the form opens");
         const shape = await logShape(page);
         const kinds = shape.map((s) => s.kind);
-        assert.deepEqual(kinds.slice(-5), ["user", "assistant", "card", "card", "form"], JSON.stringify(kinds));
+        // 3.49.0: the form is over the page; its button is in its place here.
+        const way = `${P}-page-chips ${P}-page-reoffer`;
+        assert.deepEqual(kinds.slice(-5), ["user", "assistant", "card", "card", way], JSON.stringify(kinds));
         assert.equal(shape.at(-4)!.text, WORDS);
         assert.ok(!shape.some((s) => s.kind === "assistant" && !s.text), "no empty paragraph");
         assert.ok(!shape.some((s) => /\[\[|\]\]|^\]$/.test(s.text) && s.kind !== "card"), "no directive text");
