@@ -190,6 +190,8 @@ test("every language speaks as the business and never says card", () => {
     assert.ok(said.length > 40, `${p.code}: the words were read`);
     for (const [k, v] of said) {
       assert.doesNotMatch(v, /\botel|the hotel|hotel'|das hotel|des hotels|l’hôtel|отел|酒店/iu, `${p.code}.${k}: ${v}`);
+      // A named price's condition says the visitor's own payment card.
+      if (["rateDepositOne", "rateNoRefund", "rateCashOne"].includes(k)) continue;
       assert.doesNotMatch(v, /\bkart|\bcards?\b|\bkarte|\bcarte|карточ|卡片/iu, `${p.code}.${k}: ${v}`);
     }
   }

@@ -195,7 +195,7 @@ test("a booking request's answers name the stay a check needs, by role", () => {
   assert.deepEqual(readAges("4, 7 ve 19"), [4, 7]);
   assert.equal(roomOptionFor(fields[3]!, "r1"), "Sea-view room");
   assert.equal(roomOptionFor(fields[3]!, "nope"), undefined);
-  assert.deepEqual([...BOOKING_REFUSALS].sort(), ["AVAILABILITY_NOT_SHOWN", "NOT_AVAILABLE_FOR_DATES", "NO_LONGER_AVAILABLE"]);
+  assert.deepEqual([...BOOKING_REFUSALS].sort(), ["AVAILABILITY_NOT_SHOWN", "NOT_AVAILABLE_FOR_DATES", "NO_LONGER_AVAILABLE", "RATE_NOT_SHOWN"]);
 });
 
 test("the forms read: a booking request's kind, roles, room ids and own consent", () => {

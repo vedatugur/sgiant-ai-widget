@@ -177,6 +177,27 @@ export interface BookingWords {
   requestAll: string;
   /** Opens a chosen room's types again. */
   roomChange: string;
+  /** 3.51.0, NAMED RATES (./rates): up to three prices of one room, each
+   *  with its condition. The names. */
+  rateFlexible: string;
+  rateNonRefundable: string;
+  ratePayCash: string;
+  /** The group's name for a screen reader, after the room's. */
+  rateChoose: string;
+  /** The chosen rate's block on the request screen, for a screen reader. */
+  rateChosen: string;
+  /** Free cancellation up to `{n}` days before arrival. */
+  rateFreeCancel: Plural;
+  /** One night's deposit on the card, and `{n}` nights'. */
+  rateDepositOne: string;
+  rateDeposit: Plural;
+  /** The non-refundable rate's whole condition. */
+  rateNoRefund: string;
+  /** Paid in cash on arrival: all of it; all but one night, which is
+   *  charged to the card; all but `{n}`. */
+  rateCashAll: string;
+  rateCashOne: string;
+  rateCash: Plural;
   /** Beside a room whose turn has not come. */
   roomNext: string;
   /** A room type another room of the request already holds. */

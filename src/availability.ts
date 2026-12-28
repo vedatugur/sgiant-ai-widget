@@ -43,12 +43,34 @@ export interface CardPrice {
   asOf: string;
 }
 
+/** The named rates a hotel may have, in the order they are shown. */
+export const RATE_KINDS = ["flexible", "non_refundable", "pay_cash"] as const;
+export type RateKind = (typeof RATE_KINDS)[number];
+
+/** What a rate is given under (3.51.0, ./rates says it in words). */
+export interface RateTerms {
+  kind: RateKind;
+  /** Free cancellation up to this many days before arrival. */
+  freeCancelDays?: number;
+  /** Nights charged to the card in advance. */
+  depositNights?: number;
+}
+
+/** One named price of a room: the whole stay's total, taxes included. */
+export interface CardRate extends RateTerms {
+  total: string;
+  currency: string;
+}
+
 export interface CardRoom {
   id: string;
   name: string;
   verdict: "available" | "not_available";
   reasons: CardReason[];
   price: CardPrice | null;
+  /** 3.51.0: two or three named prices of this room, the first being
+   *  `price`. Absent: the room has the one price. */
+  rates?: CardRate[];
   /** The business's item for this room (3.8.0), attached when the card is
    *  read: its id and first photo. Null: no item names this room. */
   offering: { id: string; photo: OfferingPhotoRef | null } | null;
@@ -73,6 +95,9 @@ export interface AvailabilityCard {
   rooms: CardRoom[];
   priceState: "shown" | "pending" | "none";
   retryAfterMs?: number;
+  /** 3.51.0: only while pending, for a hotel with named rates: the
+   *  conditions its rooms' rates may come under, to keep their place. */
+  ratesComing?: RateTerms[];
   bookingRequest: {
     formId: string;
     prefill: Record<string, string | number | { from: string; to: string }>;
@@ -124,6 +149,8 @@ export interface RequestRoom {
     id: string;
     name: string;
     price: { total: string; currency: string } | null;
+    /** 3.51.0: its named rates for this room's guests, as `CardRoom`'s. */
+    rates?: CardRate[];
     /** How many rooms of the request may be of this type, when fewer than
      *  all: a limit of the choice, never said as a count of rooms left. */
     atMost?: number;
@@ -213,18 +240,20 @@ export function readRequestRooms(v: unknown): RequestRoom[] | undefined {
       if (!isObj(x) || typeof x.roomTypeId !== "string" || !x.roomTypeId) continue;
       if (typeof x.name !== "string" || !x.name.trim()) continue;
       const p = x.price;
+      const price =
+        isObj(p) &&
+        typeof p.total === "string" &&
+        MONEY.test(p.total) &&
+        typeof p.currency === "string" &&
+        /^[A-Z]{3}$/.test(p.currency)
+          ? { total: p.total, currency: p.currency }
+          : null;
       const most = int(x.atMost, 0, PARTY_ROOMS_MAX);
       options.push({
         id: x.roomTypeId.slice(0, 80),
         name: x.name.trim().slice(0, 120),
-        price:
-          isObj(p) &&
-          typeof p.total === "string" &&
-          MONEY.test(p.total) &&
-          typeof p.currency === "string" &&
-          /^[A-Z]{3}$/.test(p.currency)
-            ? { total: p.total, currency: p.currency }
-            : null,
+        price,
+        ...withRates(x.rates, price),
         ...(most !== null ? { atMost: most } : {}),
       });
     }
@@ -253,6 +282,7 @@ export const BOOKING_REFUSALS: ReadonlySet<string> = new Set([
   "AVAILABILITY_NOT_SHOWN",
   "NOT_AVAILABLE_FOR_DATES",
   "NO_LONGER_AVAILABLE",
+  "RATE_NOT_SHOWN",
 ]);
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -310,6 +340,50 @@ function readPrice(p: unknown): CardPrice | null {
   };
 }
 
+/** A rate's condition, field by field; null when it is not one we can say. */
+function readTerms(v: unknown): RateTerms | null {
+  if (!isObj(v)) return null;
+  const kind = RATE_KINDS.find((k) => k === v.kind);
+  if (!kind) return null;
+  const days = int(v.freeCancelDays, 1, 365);
+  const nights = int(v.depositNights, 1, 30);
+  // A price whose condition cannot be read is not shown as one.
+  if (kind === "flexible" && days === null && nights === null) return null;
+  return {
+    kind,
+    ...(days !== null && kind !== "non_refundable" ? { freeCancelDays: days } : {}),
+    ...(nights !== null && kind !== "non_refundable" ? { depositNights: nights } : {}),
+  };
+}
+
+/** One named rate (a card's, or a kept conversation's); null otherwise. */
+export function readRate(v: unknown): CardRate | null {
+  const terms = readTerms(v);
+  const { total, currency } = (v ?? {}) as Record<string, unknown>;
+  return terms &&
+    typeof total === "string" &&
+    MONEY.test(total) &&
+    typeof currency === "string" &&
+    /^[A-Z]{3}$/.test(currency)
+    ? { ...terms, total, currency }
+    : null;
+}
+
+/** One of each kind, in the order they are shown; empty unless there are two
+ *  and the first is the standard one. */
+const inOrder = <T extends RateTerms>(list: readonly (T | null)[]): T[] => {
+  const out = RATE_KINDS.flatMap((k) => list.find((r) => r?.kind === k) ?? []);
+  return out.length > 1 && out[0]!.kind === "flexible" ? out : [];
+};
+
+/** A room's named rates beside its price: none unless the standard one is
+ *  that very price and all are in its currency. */
+function withRates(v: unknown, price: { total: string; currency: string } | null): { rates?: CardRate[] } {
+  if (!Array.isArray(v) || !price) return {};
+  const rates = inOrder(v.slice(0, 6).map(readRate).filter((r) => r?.currency === price.currency));
+  return rates[0]?.total === price.total ? { rates } : {};
+}
+
 /**
  * The api's card, read field by field. Null when it is not a card the page
  * can draw. Only the contract's fields are kept: a room count, or anything
@@ -338,6 +412,8 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
     if (!isObj(r) || typeof r.id !== "string" || typeof r.name !== "string" || !r.name.trim())
       continue;
     if (r.verdict !== "available" && r.verdict !== "not_available") continue;
+    // A price only beside a room that is available.
+    const price = r.verdict === "available" ? readPrice(r.price) : null;
     rooms.push({
       id: r.id,
       name: r.name.trim().slice(0, 120),
@@ -346,8 +422,8 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
         r.verdict === "not_available" && Array.isArray(r.reasons)
           ? r.reasons.map(readReason).filter((x): x is CardReason => x !== null).slice(0, 4)
           : [],
-      // A price only beside a room that is available.
-      price: r.verdict === "available" ? readPrice(r.price) : null,
+      price,
+      ...withRates(r.rates, price),
       offering: readCardOffering(r.offering),
     });
   }
@@ -373,6 +449,8 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
   const notice = readNotice(body.notice, body.status === "checked", anyAvailable);
   const nearest = body.status === "checked" ? readNearest(body.nearest, body.id, anyAvailable) : undefined;
   const party = body.status === "checked" ? readParty(body.party) : undefined;
+  const coming =
+    priceState === "pending" && Array.isArray(body.ratesComing) ? inOrder(body.ratesComing.slice(0, 6).map(readTerms)) : [];
   return {
     v: 1,
     id: body.id,
@@ -384,6 +462,7 @@ export function readAvailabilityCard(body: unknown): AvailabilityCard | null {
     rooms,
     priceState,
     ...(priceState === "pending" ? { retryAfterMs: retry ?? 8000 } : {}),
+    ...(coming.length ? { ratesComing: coming } : {}),
     bookingRequest,
     isDemo: body.isDemo === true,
     ...(notice ? { notice } : {}),
