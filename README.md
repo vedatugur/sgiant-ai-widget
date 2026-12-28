@@ -893,6 +893,15 @@ const page = createSitePage({
   lines, each with "Change". New words in `BookingWords`: `requestAll`,
   `roomChange`, `roomNext`, `roomTaken`; `requestRooms`, `chooseRooms` and
   `partyAskedTogether` are gone.
+- **A room may have up to three named prices** (3.51.0, page mode): the
+  standard one, a non-refundable one and one paid in cash, all under the room
+  with their conditions open, as one group of radio buttons. The standard one
+  is chosen to begin with. The request form says the chosen one over its
+  fields, with "Change". A card without `rates` is as it was. New words in
+  `BookingWords`: `rateFlexible`, `rateNonRefundable`, `ratePayCash`,
+  `rateChoose`, `rateChosen`, `rateFreeCancel`, `rateDepositOne`,
+  `rateDeposit`, `rateNoRefund`, `rateCashAll`, `rateCashOne`, `rateCash`
+  (de, ru, zh, fr machine-drafted, not reviewed). See "Named prices".
 - **One request for several items** (3.35.0, page mode): a form whose
   `severalItems` says so opens with a list of what the business offers; each
   item's button puts it on that list, and one request is sent. New words in
@@ -1671,6 +1680,22 @@ those from its own check. The thanks, a kept conversation and the
 say every room; "Check again" and "Try other dates" check the rooms together
 (`rooms` on `POST …/availability/check`). A server that sends no `rooms` gets
 the card and the one-room form it always had.
+
+**Named prices (3.51.0).** A card's room, and a room type of
+`bookingRequest.rooms`, may carry `rates: [{ kind, total, currency,
+freeCancelDays?, depositNights? }]` (channel-calendar `named_rates`): two or
+three of `flexible`, `non_refundable` and `pay_cash`, the first being `price`
+itself. The window says each one's name and condition from the kind and the
+numbers (`src/rates.ts`); a list whose first is not the price, or of one, is
+left out and the room has its one price. While a price is pending,
+`ratesComing` says which conditions may come, and their place is kept, so
+nothing moves when the totals do. Of several rooms, a type chosen opens its
+rates under it and the total follows them. The form says the rate as long as
+it asks for the stay, the guests and a room the card showed. Sent beside the
+answers: `rate: { checkId, roomTypeId, kind }`, or `party.rates: [kind | null,
+…]` beside `party.rooms`; never a total. `409 RATE_NOT_SHOWN` is said in the
+server's own sentence, with "Check again". `select_item` and `form_sent` tell
+the chosen rate's total as the price and the value.
 
 **One request for several items (3.35.0).** A form read with `severalItems`
 (site-page `several_items`: `"pick"`, or `"count"` with a quantity each; never
