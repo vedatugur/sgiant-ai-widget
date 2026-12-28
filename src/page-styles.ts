@@ -556,7 +556,7 @@ ${pg} .${P}-rate-in:focus{outline:none}
 ${pg} .${P}-rate-words{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
 ${pg} .${P}-rate-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;font-size:16px;font-weight:650;line-height:1.35}
 ${pg} .${P}-rate-name{overflow-wrap:anywhere}
-${pg} .${P}-rate-total{font-variant-numeric:tabular-nums;white-space:nowrap}
+${pg} .${P}-rate-total{min-width:8ch;margin-inline-start:auto;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 ${pg} .${P}-rate-cond{font-size:14px;line-height:1.4;color:var(--pg-muted)}
 ${pg} .${P}-rates-wait .${P}-rate{cursor:default}
 ${pg} .${P}-rates-wait .${P}-rate>*{visibility:hidden}

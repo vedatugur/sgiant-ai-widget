@@ -497,8 +497,10 @@ test("rates that come later take the place kept for them; a price in cash adds i
   await withBrowser(async (page) => {
     const LOFT = room("loft", "Çatı Odası", "600.00", three("600.00", "570.00", "0").slice(0, 2));
     const rooms = [GARDEN, SEA, LOFT];
-    for (const width of [320, 1280]) {
+    // Wide letters too: the place is kept in whatever face the visitor has.
+    for (const [width, face] of [[320, ""], [320, "Verdana, DejaVu Sans, sans-serif"], [390, "Verdana, DejaVu Sans, sans-serif"], [1280, ""]] as const) {
       await page.open([width, 800], { mobile: width < 500 });
+      if (face) await page.evaluate(`document.head.append(Object.assign(document.createElement("style"), { textContent: '.${P}-rate *{font-family:${face} !important}' }))`);
       const waits = card(rooms.map((r) => ({ ...r, price: null, rates: undefined })), { priceState: "pending", retryAfterMs: 500, ratesComing: [FLEX, SAVER, CASH] });
       assert.equal(await mount(page, { [LEAD]: waits }, { later: card(rooms) }), true);
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-avail [role=radiogroup]").length`), 0, "nothing to choose yet");
@@ -517,7 +519,7 @@ test("rates that come later take the place kept for them; a price in cash adds i
       assert.ok(await until(page, `document.querySelectorAll(".${P}-avail [role=radiogroup]").length === 3`));
       const after = await sizes();
       assert.deepEqual(after.boxes.map((b) => b.length), [3, 2, 2]);
-      assert.deepEqual(after.boxes.map((b) => b.slice(0, 2)), before.boxes, `each box as tall as it was, at ${width}`);
+      assert.deepEqual(after.boxes.map((b) => b.slice(0, 2)), before.boxes, `each box as tall as it was, at ${width} ${face}`);
       assert.deepEqual(after.rooms.slice(1), before.rooms.slice(1), "a room with no cash price stays as it was");
       assert.ok(Math.abs(after.rooms[0]! - before.rooms[0]! - after.boxes[0]![2]! - 8) < 1, "grown by the one box and its gap");
       assert.ok(Math.abs((await page.evaluate<number>(at)) - read) <= 1, `what is read has not moved, at ${width}`);

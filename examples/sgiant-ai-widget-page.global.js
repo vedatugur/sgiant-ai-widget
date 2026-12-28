@@ -1968,7 +1968,7 @@ ${t} .${e}-rate-in:focus{outline:none}
 ${t} .${e}-rate-words{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
 ${t} .${e}-rate-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;font-size:16px;font-weight:650;line-height:1.35}
 ${t} .${e}-rate-name{overflow-wrap:anywhere}
-${t} .${e}-rate-total{font-variant-numeric:tabular-nums;white-space:nowrap}
+${t} .${e}-rate-total{min-width:8ch;margin-inline-start:auto;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 ${t} .${e}-rate-cond{font-size:14px;line-height:1.4;color:var(--pg-muted)}
 ${t} .${e}-rates-wait .${e}-rate{cursor:default}
 ${t} .${e}-rates-wait .${e}-rate>*{visibility:hidden}
