@@ -135,7 +135,7 @@ test("an arrival nearer than the free cancellation says there is none, in every 
     tr: ["Girişe 1 günden az kaldığı için ücretsiz iptal yok.", "Girişe 7 günden az kaldığı için ücretsiz iptal yok.", "Girişe 21 günden az kaldığı için ücretsiz iptal yok."],
     en: ["No free cancellation: arrival is less than 1 day away.", "No free cancellation: arrival is less than 7 days away.", "No free cancellation: arrival is less than 21 days away."],
     de: ["Keine kostenlose Stornierung: Bis zur Anreise ist es weniger als 1 Tag.", "Keine kostenlose Stornierung: Bis zur Anreise sind es weniger als 7 Tage.", "Keine kostenlose Stornierung: Bis zur Anreise sind es weniger als 21 Tage."],
-    fr: ["Pas d’annulation gratuite : l’arrivée est dans moins de 1 jour.", "Pas d’annulation gratuite : l’arrivée est dans moins de 7 jours.", "Pas d’annulation gratuite : l’arrivée est dans moins de 21 jours."],
+    fr: ["Pas d’annulation gratuite\u202f: l’arrivée est dans moins de 1 jour.", "Pas d’annulation gratuite\u202f: l’arrivée est dans moins de 7 jours.", "Pas d’annulation gratuite\u202f: l’arrivée est dans moins de 21 jours."],
     ru: ["Бесплатной отмены нет: до заезда меньше 1 дня.", "Бесплатной отмены нет: до заезда меньше 7 дней.", "Бесплатной отмены нет: до заезда меньше 21 дня."],
     zh: ["距入住不足 1 天，不可免费取消。", "距入住不足 7 天，不可免费取消。", "距入住不足 21 天，不可免费取消。"],
   };
