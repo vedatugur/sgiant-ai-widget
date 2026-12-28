@@ -30,7 +30,7 @@ import {
   type RateKind,
   type RequestRoom,
 } from "./availability";
-import { buildRateGroup, kept, rateCondition, rateName, rateOf, type RateGroup } from "./rates";
+import { buildRateGroup, kept, rateCondition, rateFell, rateName, rateOf, type RateGroup } from "./rates";
 import { fill, plural, type BookingWords } from "./page-words";
 
 /** What the card hands the form: its check, the stay, and the rooms. */
@@ -183,6 +183,8 @@ export function buildRooms(o: {
             of: `${fill(w.partyRoom, { n: String(i + 1) })}, ${x.name}`,
             onChange: (r) => {
               kinds[i] = r.kind;
+              const said = node.querySelector(`#${id}-f${i}`);
+              if (said) said.textContent = "";
               paint();
             },
           })
@@ -284,12 +286,20 @@ export function buildRooms(o: {
       sel.setAttribute("aria-describedby", price.id);
       const cond = n("span", "br-room-cond");
       cond.id = `${id}-c${i}`;
+      const said = n("span", "br-room-cond");
+      said.id = `${id}-f${i}`;
+      const heard = n("span", "page-sr");
+      heard.setAttribute("role", "status");
       const rates = n("div", "br-room-rates");
       rates.id = `${id}-r${i}`;
       rates.hidden = true;
       sel.addEventListener("change", () => {
-        // Another type's rates are others: its standard one to begin with.
-        kinds[i] = null;
+        // Another type keeps the kind of rate chosen, at its own total; one
+        // without it has its standard price, and that is said.
+        const fell = rateFell(optionOf(i)?.rates, optionOf(i) ? kinds[i] : null, w);
+        if (fell) kinds[i] = null;
+        said.textContent = fell;
+        heard.textContent = fell;
         ratesOpen[i] = true;
         paintRates(i);
         paint();
@@ -318,7 +328,7 @@ export function buildRooms(o: {
         });
         line.append(change);
       }
-      li.append(line, cond, row, rates);
+      li.append(line, cond, row, said, rates, heard);
       list.append(li);
     });
     const sum = n("div", "br-rooms-sum");

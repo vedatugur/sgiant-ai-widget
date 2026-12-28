@@ -190,6 +190,8 @@ export interface BookingWords {
   rateFreeCancel: Plural;
   /** Arrival is less than `{n}` days away: there is none any more. */
   rateFreeCancelPassed: Plural;
+  /** The room chosen now has no such rate as `{rate}`: `{now}` instead. */
+  rateFell: string;
   /** One night's deposit on the card, and `{n}` nights'. */
   rateDepositOne: string;
   rateDeposit: Plural;

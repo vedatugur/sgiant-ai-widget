@@ -110,6 +110,8 @@ export const PAGE_PACK_EN: PageLanguagePack = {
       one: "No free cancellation: arrival is less than {n} day away.",
       other: "No free cancellation: arrival is less than {n} days away.",
     },
+    rateFell:
+      "This room has no “{rate}” price. The price is now “{now}”.",
     rateDepositOne: "A deposit of one night is charged to the card.",
     rateDeposit: {
       one: "A deposit of {n} night is charged to the card.",

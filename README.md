@@ -900,7 +900,8 @@ const page = createSitePage({
   fields, with "Change". A card without `rates` is as it was. New words in
   `BookingWords`: `rateFlexible`, `rateNonRefundable`, `ratePayCash`,
   `rateChoose`, `rateChosen`, `rateFreeCancel`, `rateDepositOne`,
-  `rateDeposit`, `rateNoRefund`, `rateCashAll`, `rateCashOne`, `rateCash`
+  `rateDeposit`, `rateNoRefund`, `rateCashAll`, `rateCashOne`, `rateCash`,
+  `rateFreeCancelPassed`, `rateFell`
   (de, ru, zh, fr machine-drafted, not reviewed). See "Named prices".
 - **One request for several items** (3.35.0, page mode): a form whose
   `severalItems` says so opens with a list of what the business offers; each
@@ -1683,7 +1684,7 @@ the card and the one-room form it always had.
 
 **Named prices (3.51.0).** A card's room, and a room type of
 `bookingRequest.rooms`, may carry `rates: [{ kind, total, currency,
-freeCancelDays?, depositNights? }]` (channel-calendar `named_rates`): two or
+freeCancelDays?, freeCancelPassed?, depositNights? }]` (channel-calendar `named_rates`): two or
 three of `flexible`, `non_refundable` and `pay_cash`, the first being `price`
 itself. The window says each one's name and condition from the kind and the
 numbers (`src/rates.ts`); a list whose first is not the price, or of one, is
@@ -1693,7 +1694,13 @@ kept. None is kept for a price in cash, which many stays do not have: when it
 comes, the room grows by its box, and what is being read stays where it is. Of
 several rooms, a type chosen opens its
 rates under it and the total follows them. The form says the rate as long as
-it asks for the stay, the guests and a room the card showed. Sent beside the
+it asks for the stay, the guests and a room the card showed: the page's own
+button and the assistant open it again as it is, and only a press on a card
+changes the rate. That press takes the place of a form that cannot carry a
+rate (the page's own, sent from the visit), with what the visitor typed in it.
+A room without the chosen rate has its standard price, and the form says so.
+`freeCancelPassed` is the server's word that the arrival is nearer than
+`freeCancelDays`: the condition then says there is no free cancellation. Sent beside the
 answers: `rate: { checkId, roomTypeId, kind }`, or `party.rates: [kind | null,
 …]` beside `party.rooms`; never a total. `409 RATE_NOT_SHOWN` is said in the
 server's own sentence, with "Check again". `select_item` and `form_sent` tell

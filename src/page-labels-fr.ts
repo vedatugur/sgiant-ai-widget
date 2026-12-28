@@ -186,6 +186,8 @@ export const PAGE_PACK_FR: PageLanguagePack = {
       one: "Pas d’annulation gratuite : l’arrivée est dans moins de {n} jour.",
       other: "Pas d’annulation gratuite : l’arrivée est dans moins de {n} jours.",
     },
+    rateFell:
+      "Cette chambre n’a pas de prix « {rate} ». Le prix est maintenant « {now} ».",
     rateDepositOne: "Un acompte d’une nuit est débité sur la carte.",
     rateDeposit: {
       one: "Un acompte de {n} nuit est débité sur la carte.",

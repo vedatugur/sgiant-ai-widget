@@ -22,7 +22,7 @@ import {
   type RateKind,
   type RateTerms,
 } from "./availability";
-import { plural, type BookingWords } from "./page-words";
+import { fill, plural, type BookingWords } from "./page-words";
 
 function n<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -62,6 +62,13 @@ export const rateText = (r: CardRate, w: BookingWords, lang: string): string =>
 /** The rate of a kind; the standard one when that kind is not there. */
 export const rateOf = (rates: readonly CardRate[] | undefined, kind: RateKind | null | undefined): CardRate | null =>
   rates?.find((r) => r.kind === kind) ?? rates?.[0] ?? null;
+
+/** What is said when another room has no rate of the kind chosen, and the
+ *  price is therefore the standard one; "" when it has. */
+export const rateFell = (rates: readonly CardRate[] | undefined, kind: RateKind | null | undefined, w: BookingWords): string =>
+  kind && kind !== "flexible" && !rates?.some((r) => r.kind === kind)
+    ? fill(w.rateFell, { rate: rateName(kind, w), now: rateName("flexible", w) })
+    : "";
 
 export interface RateGroup {
   node: HTMLElement;
@@ -178,8 +185,21 @@ export function buildRateSummary(o: { asked: RateAsked | null; words: BookingWor
   let roomId: string | null = asked?.roomId ?? null;
   let kind: RateKind | null = asked?.kind ?? null;
   let open = false;
+  /** The room was changed and has no such rate: said until one is chosen. */
+  let fell = "";
+  /** The last room said: only another one after it is a change. */
+  let last = roomId;
   const node = n("section", "br-rate");
   node.setAttribute("aria-label", w.rateChosen);
+  // It stays in its place while the lines before it are drawn again: only so
+  // does a screen reader hear a price that another room changed.
+  const heard = n("span", "page-sr");
+  heard.setAttribute("role", "status");
+  node.append(heard);
+  const lines = (...all: HTMLElement[]) => {
+    while (node.firstChild !== heard) node.firstChild!.remove();
+    heard.before(...all, ...(fell ? [n("p", "br-rate-cond br-rate-fell", fell)] : []));
+  };
 
   const now = (): ReturnType<RateSummary["now"]> => {
     const room = asked?.rooms.find((r) => r.id === roomId);
@@ -188,8 +208,8 @@ export function buildRateSummary(o: { asked: RateAsked | null; words: BookingWor
   };
   const draw = () => {
     const at = now();
-    node.hidden = !at;
-    if (!at || !asked) return node.replaceChildren();
+    node.hidden = !at && !fell;
+    if (!at || !asked) return lines();
     const stay = n(
       "p",
       "br-rate-stay",
@@ -211,9 +231,11 @@ export function buildRateSummary(o: { asked: RateAsked | null; words: BookingWor
         of: at.room,
         onChange: (r) => {
           kind = r.kind;
+          fell = "";
+          node.querySelector(`.${PREFIX}-br-rate-fell`)?.remove();
         },
       });
-      node.replaceChildren(stay, group.node);
+      lines(stay, group.node);
       return group;
     }
     const line = n("div", "br-rate-line");
@@ -228,7 +250,7 @@ export function buildRateSummary(o: { asked: RateAsked | null; words: BookingWor
       n("p", "br-rate-name", `${rateName(at.rate.kind, w)} · ${formatMoney(at.rate.total, at.rate.currency, lang)}`),
       change
     );
-    node.replaceChildren(stay, line, n("p", "br-rate-cond", kept(rateCondition(at.rate, w, lang))));
+    lines(stay, line, n("p", "br-rate-cond", kept(rateCondition(at.rate, w, lang))));
     return undefined;
   };
   draw();
@@ -239,13 +261,23 @@ export function buildRateSummary(o: { asked: RateAsked | null; words: BookingWor
     show(next) {
       if (next === roomId) return;
       roomId = next;
+      const room = asked?.rooms.find((r) => r.id === next);
+      fell = room ? rateFell(room.rates, kind, w) : "";
       draw();
+      if (!next || next === last) return;
+      last = next;
+      const at = now();
+      heard.textContent = [fell, at ? `${rateName(at.rate.kind, w)} · ${formatMoney(at.rate.total, at.rate.currency, lang)}` : ""]
+        .filter(Boolean)
+        .join(" ");
     },
     set(next) {
       asked = next;
-      roomId = next?.roomId ?? null;
+      last = roomId = next?.roomId ?? null;
       kind = next?.kind ?? null;
       open = false;
+      fell = "";
+      heard.textContent = "";
       draw();
     },
   };

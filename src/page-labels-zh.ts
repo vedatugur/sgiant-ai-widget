@@ -171,6 +171,8 @@ export const PAGE_PACK_ZH: PageLanguagePack = {
     rateChosen: "所选价格",
     rateFreeCancel: { other: "入住 {n} 天前可免费取消。" },
     rateFreeCancelPassed: { other: "距入住不足 {n} 天，不可免费取消。" },
+    rateFell:
+      "该房型没有“{rate}”价格。现在的价格是“{now}”。",
     rateDepositOne: "从银行卡收取一晚的预付款。",
     rateDeposit: { other: "从银行卡收取 {n} 晚的预付款。" },
     rateNoRefund: "预订时从银行卡收取全款。不可取消，不可退款。",

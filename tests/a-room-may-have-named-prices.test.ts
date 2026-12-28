@@ -8,7 +8,7 @@ import { readSentFacts } from "../dist/booking-fields.js";
 import { kindsToSend, totalOfChoice } from "../dist/booking-rooms.js";
 import { WIDGET_LABELS_TR, WIDGET_OPTION_WORDS_TR } from "../dist/labels-tr.js";
 import { PAGE_LANGUAGE_PACKS } from "../dist/page-labels.js";
-import { rateCondition, rateName } from "../dist/rates.js";
+import { rateCondition, rateFell, rateName } from "../dist/rates.js";
 
 /**
  * A ROOM MAY HAVE UP TO THREE NAMED PRICES (3.51.0; sgiant-platform
@@ -148,6 +148,11 @@ test("an arrival nearer than the free cancellation says there is none, in every 
         assert.ok(!s.includes(rateCondition({ kind: "flexible", freeCancelDays }, p.booking, p.code)), s);
       }
     });
+    const fell = rateFell([{ ...FLEX, ...eur("1.00") }], "pay_cash", p.booking);
+    assert.ok(fell.includes(p.booking.ratePayCash) && fell.includes(p.booking.rateFlexible), fell);
+    assert.doesNotMatch(fell, /[{};]/);
+    assert.equal(rateFell([{ ...CASH, ...eur("1.00") }], "pay_cash", p.booking), "");
+    assert.equal(rateFell(undefined, null, p.booking), "");
   }
 });
 
@@ -422,6 +427,37 @@ test("a card's press wins over the form the page's button opened, and what was t
   }, BROWSER);
 });
 
+test("a room without the chosen rate says that the price changed, to the eye and to a screen reader", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([320, 640], { mobile: true });
+    const PLAIN = room("loft", "Çatı Odası", "300.00");
+    const fields = FIELDS.map((f) => (f.id === "room" ? { ...f, options: ["Bahçe Odası", "Deniz Odası", "Çatı Odası", "Fark etmez"], optionRefs: ["garden", "sea", "loft", ""] } : f));
+    assert.equal(await mount(page, { [LEAD]: card([GARDEN, SEA, PLAIN]) }, { fields }), true);
+    await rate(page, `.${P}-avail-room`, "pay_cash");
+    await request(page, 0);
+    assert.ok(await until(page, `!!document.querySelector("${SUMMARY}")?.offsetParent`));
+    await page.evaluate(`window.__live = document.querySelector("${SUMMARY} [role=status]")`);
+    const heard = () => page.evaluate<string>(`window.__live.isConnected ? window.__live.textContent.replace(/\u00a0/g, " ") : "gone"`);
+    assert.equal(await heard(), "", "nothing has changed yet");
+    const SAID = "Bu odada “Nakit ödeme” fiyatı yok. Fiyat “Normal” olarak değişti.";
+    await set(page, "room", "Deniz Odası");
+    assert.ok(await until(page, `/Deniz/.test(document.querySelector("${SUMMARY} p").textContent)`));
+    assert.deepEqual((await summary(page)).slice(1), ["Normal · €484,00", "7 gün öncesine kadar ücretsiz iptal. Bir gecelik ön ödeme karttan alınır.", SAID]);
+    assert.equal(await heard(), `${SAID} Normal · €484,00`);
+    // A room with one price: only that the rate is gone.
+    await set(page, "room", "Çatı Odası");
+    assert.ok(await until(page, `document.querySelectorAll("${SUMMARY} p").length === 1`));
+    assert.deepEqual(await summary(page), [SAID]);
+    // Back to the room that has it.
+    await set(page, "room", "Bahçe Odası");
+    assert.ok(await until(page, `/Nakit ödeme · /.test(document.querySelector("${SUMMARY}").textContent)`));
+    assert.equal((await summary(page)).length, 3);
+    assert.equal(await heard(), "Nakit ödeme · €360,00");
+    assert.equal(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    assert.equal((await send(page)).rate.kind, "pay_cash");
+  }, BROWSER);
+});
+
 test("a form asked in steps, or that cannot name the room, says the rate all the same", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     await page.open([390, 844], { mobile: true });
@@ -543,6 +579,13 @@ test("rooms chosen one after another each have their rate, and the total and the
     assert.deepEqual(await texts(page, `.${P}-br-room-price`), ["İade edilemez · €459,80", "€300,00"]);
     // Changed in the form.
     await page.evaluate(`document.querySelector(".${P}-br-room-change").click()`);
+    await page.evaluate(`(() => { const s = document.querySelector(".${P}-br-room select"); s.value = "garden"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    assert.equal(await page.evaluate(`document.querySelector(".${P}-br-room input:checked").value`), "non_refundable", "another type keeps the rate it has too");
+    await rate(page, `.${P}-br-room`, "pay_cash");
+    await page.evaluate(`(() => { const s = document.querySelector(".${P}-br-room select"); s.value = "sea"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    const SAID = "Bu odada “Nakit ödeme” fiyatı yok. Fiyat “Normal” olarak değişti.";
+    assert.equal(await page.evaluate(`document.querySelector(".${P}-br-room input:checked").value`), "flexible");
+    assert.deepEqual(await page.evaluate(`[document.querySelector(".${P}-br-room [role=status]").textContent, [...document.querySelectorAll(".${P}-br-room-cond")].filter((e) => e.offsetParent).map((e) => e.textContent)]`), [SAID, [SAID]]);
     await page.evaluate(`(() => { const s = document.querySelector(".${P}-br-room select"); s.value = "garden"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
     await rate(page, `.${P}-br-room`, "pay_cash");
     assert.match((await texts(page, `.${P}-br-rooms-sum`))[0]!, /€660,00/);
