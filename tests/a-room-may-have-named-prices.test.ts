@@ -123,6 +123,34 @@ test("every language names each rate and says each number, with its own plural",
   assert.equal(said("zh", FLEX), "入住 7 天前可免费取消。从银行卡收取一晚的预付款。");
 });
 
+test("an arrival nearer than the free cancellation says there is none, in every language", () => {
+  const near = { ...FLEX, freeCancelPassed: true } as const;
+  const { stay: _s, ...asked } = { stay, ...near, ...eur("400.00") };
+  const read = readAvailabilityCard(card([room("garden", "B", "400.00", [asked, { ...SAVER, freeCancelPassed: true, ...eur("380.00") }])]))!.rooms[0]!.rates!;
+  assert.deepEqual(read, [{ ...near, ...eur("400.00") }, { ...SAVER, ...eur("380.00") }]);
+  const odd = readAvailabilityCard(card([room("garden", "B", "400.00", [{ ...asked, freeCancelPassed: "yes" }, { ...SAVER, ...eur("380.00") }])]))!.rooms[0]!.rates!;
+  assert.equal("freeCancelPassed" in odd[0]!, false);
+  assert.deepEqual(readSentFacts({ rate: { ...near, ...eur("400.00") } })!.rate, { ...near, ...eur("400.00") }, "as it was shown");
+  const words: Record<string, string[]> = {
+    tr: ["Girişe 1 günden az kaldığı için ücretsiz iptal yok.", "Girişe 7 günden az kaldığı için ücretsiz iptal yok.", "Girişe 21 günden az kaldığı için ücretsiz iptal yok."],
+    en: ["No free cancellation: arrival is less than 1 day away.", "No free cancellation: arrival is less than 7 days away.", "No free cancellation: arrival is less than 21 days away."],
+    de: ["Keine kostenlose Stornierung: Bis zur Anreise ist es weniger als 1 Tag.", "Keine kostenlose Stornierung: Bis zur Anreise sind es weniger als 7 Tage.", "Keine kostenlose Stornierung: Bis zur Anreise sind es weniger als 21 Tage."],
+    fr: ["Pas d’annulation gratuite : l’arrivée est dans moins de 1 jour.", "Pas d’annulation gratuite : l’arrivée est dans moins de 7 jours.", "Pas d’annulation gratuite : l’arrivée est dans moins de 21 jours."],
+    ru: ["Бесплатной отмены нет: до заезда меньше 1 дня.", "Бесплатной отмены нет: до заезда меньше 7 дней.", "Бесплатной отмены нет: до заезда меньше 21 дня."],
+    zh: ["距入住不足 1 天，不可免费取消。", "距入住不足 7 天，不可免费取消。", "距入住不足 21 天，不可免费取消。"],
+  };
+  assert.deepEqual(PAGE_LANGUAGE_PACKS.map((p) => p.code).sort(), Object.keys(words).sort());
+  for (const p of PAGE_LANGUAGE_PACKS) {
+    [1, 7, 21].forEach((freeCancelDays, i) => {
+      for (const kind of ["flexible", "pay_cash"] as const) {
+        const s = rateCondition({ kind, freeCancelDays, depositNights: 1, freeCancelPassed: true }, p.booking, p.code);
+        assert.ok(s.includes(words[p.code]![i]!), s);
+        assert.ok(!s.includes(rateCondition({ kind: "flexible", freeCancelDays }, p.booking, p.code)), s);
+      }
+    });
+  }
+});
+
 test("a total follows the rates in whole cents; the server's own only at the standard prices", () => {
   const rooms = readRequestRooms([
     { adults: 2, checkId: LEAD, options: [{ roomTypeId: "g", name: "G", price: eur("400.00"), rates: three("400.00", "380.10", "360.20") }] },

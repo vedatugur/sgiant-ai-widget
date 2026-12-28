@@ -109,6 +109,7 @@ export const PAGE_PACK_TR: PageLanguagePack = {
     rateChoose: "fiyat seçin",
     rateChosen: "Seçilen fiyat",
     rateFreeCancel: { other: "{n} gün öncesine kadar ücretsiz iptal." },
+    rateFreeCancelPassed: { other: "Girişe {n} günden az kaldığı için ücretsiz iptal yok." },
     rateDepositOne: "Bir gecelik ön ödeme karttan alınır.",
     rateDeposit: { other: "{n} gecelik ön ödeme karttan alınır." },
     rateNoRefund: "Tamamı rezervasyonda karttan alınır. İptal ve iade yoktur.",

@@ -39,7 +39,7 @@ export const rateName = (kind: RateKind, w: BookingWords): string =>
 export function rateCondition(terms: RateTerms, w: BookingWords, lang: string): string {
   const { kind, freeCancelDays: days, depositNights: nights } = terms;
   if (kind === "non_refundable") return w.rateNoRefund;
-  const cancel = days ? plural(w.rateFreeCancel, days, lang) : "";
+  const cancel = days ? plural(terms.freeCancelPassed ? w.rateFreeCancelPassed : w.rateFreeCancel, days, lang) : "";
   const card =
     kind === "flexible"
       ? !nights

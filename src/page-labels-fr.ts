@@ -182,6 +182,10 @@ export const PAGE_PACK_FR: PageLanguagePack = {
       one: "Annulation gratuite jusqu’à {n} jour avant l’arrivée.",
       other: "Annulation gratuite jusqu’à {n} jours avant l’arrivée.",
     },
+    rateFreeCancelPassed: {
+      one: "Pas d’annulation gratuite : l’arrivée est dans moins de {n} jour.",
+      other: "Pas d’annulation gratuite : l’arrivée est dans moins de {n} jours.",
+    },
     rateDepositOne: "Un acompte d’une nuit est débité sur la carte.",
     rateDeposit: {
       one: "Un acompte de {n} nuit est débité sur la carte.",

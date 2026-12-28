@@ -52,6 +52,9 @@ export interface RateTerms {
   kind: RateKind;
   /** Free cancellation up to this many days before arrival. */
   freeCancelDays?: number;
+  /** Arrival is nearer than that: there is none any more. The server judges
+   *  the day, in the hotel's time zone. */
+  freeCancelPassed?: true;
   /** Nights charged to the card in advance. */
   depositNights?: number;
 }
@@ -351,7 +354,8 @@ function readTerms(v: unknown): RateTerms | null {
   if (kind === "flexible" && days === null && nights === null) return null;
   return {
     kind,
-    ...(days !== null && kind !== "non_refundable" ? { freeCancelDays: days } : {}),
+    ...(days !== null && kind !== "non_refundable" ? { freeCancelDays: days, ...(v.freeCancelPassed === true ? { freeCancelPassed: true as const } : {}) }
+      : {}),
     ...(nights !== null && kind !== "non_refundable" ? { depositNights: nights } : {}),
   };
 }

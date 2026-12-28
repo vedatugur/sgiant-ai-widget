@@ -180,6 +180,10 @@ export const PAGE_PACK_DE: PageLanguagePack = {
       one: "Kostenlose Stornierung bis {n} Tag vor der Anreise.",
       other: "Kostenlose Stornierung bis {n} Tage vor der Anreise.",
     },
+    rateFreeCancelPassed: {
+      one: "Keine kostenlose Stornierung: Bis zur Anreise ist es weniger als {n} Tag.",
+      other: "Keine kostenlose Stornierung: Bis zur Anreise sind es weniger als {n} Tage.",
+    },
     rateDepositOne: "Eine Nacht wird als Anzahlung von der Karte abgebucht.",
     rateDeposit: {
       one: "{n} Nacht wird als Anzahlung von der Karte abgebucht.",
