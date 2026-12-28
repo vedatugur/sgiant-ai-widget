@@ -547,13 +547,13 @@ ${pg} .${P}-avail-pick-label{font-size:14px;font-weight:600}
 /* 3.51.0: NAMED RATES (./rates), each with its condition open. The chosen
    one's edge is doubled by a shadow, so nothing moves as it is chosen. */
 ${pg} .${P}-rates{display:flex;flex-direction:column;gap:8px;min-width:0}
-${pg} .${P}-rate{display:flex;flex-wrap:wrap;align-content:center;align-items:flex-start;gap:10px;flex:1 0 auto;min-height:var(--pg-hit);margin:0;padding:12px;border:1px solid var(--pg-border);border-radius:12px;background:var(--pg-bg);color:var(--pg-text);cursor:pointer}
+${pg} .${P}-rate{display:flex;align-items:flex-start;gap:10px;flex:0 0 auto;min-height:var(--pg-hit);margin:0;padding:12px;border:1px solid var(--pg-border);border-radius:12px;background:var(--pg-bg);color:var(--pg-text);cursor:pointer}
 ${pg} .${P}-rate:has(:checked){border-color:var(--pg-ink);box-shadow:inset 0 0 0 1px var(--pg-ink)}
 ${pg} .${P}-rate:has(:focus-visible){outline:2px solid var(--pg-ink);outline-offset:2px}
 ${pg} .${P}-rate-in{-webkit-appearance:none;appearance:none;flex:0 0 auto;box-sizing:border-box;width:20px;height:20px;margin:1px 0 0;border:1.5px solid var(--pg-muted);border-radius:50%;background:var(--pg-bg);cursor:pointer}
 ${pg} .${P}-rate-in:checked{border:6px solid var(--pg-ink)}
 ${pg} .${P}-rate-in:focus{outline:none}
-${pg} .${P}-rate-words{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
+${pg} .${P}-rate-words{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
 ${pg} .${P}-rate-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;font-size:16px;font-weight:650;line-height:1.35}
 ${pg} .${P}-rate-name{overflow-wrap:anywhere}
 ${pg} .${P}-rate-total{font-variant-numeric:tabular-nums;white-space:nowrap}

@@ -1688,8 +1688,10 @@ three of `flexible`, `non_refundable` and `pay_cash`, the first being `price`
 itself. The window says each one's name and condition from the kind and the
 numbers (`src/rates.ts`); a list whose first is not the price, or of one, is
 left out and the room has its one price. While a price is pending,
-`ratesComing` says which conditions may come, and their place is kept, so
-nothing moves when the totals do. Of several rooms, a type chosen opens its
+`ratesComing` says which conditions may come, and the place of the first two is
+kept. None is kept for a price in cash, which many stays do not have: when it
+comes, the room grows by its box, and what is being read stays where it is. Of
+several rooms, a type chosen opens its
 rates under it and the total follows them. The form says the rate as long as
 it asks for the stay, the guests and a room the card showed. Sent beside the
 answers: `rate: { checkId, roomTypeId, kind }`, or `party.rates: [kind | null,

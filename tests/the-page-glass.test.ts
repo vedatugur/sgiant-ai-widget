@@ -200,7 +200,7 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // (`rates`, `rate-*`) and the form's word of the chosen one (`br-rate*`, `br-room-cond`).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "0d29ac6869e2686592317abc8b5bc5d1377771b2b7addee8d8b2ab824aa31dd2"
+    "c6e34395526ee9ef589e05c2610e7218fc0db0621081df0f8f2835c758389564"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -1507,7 +1507,7 @@ test(
         const log = document.querySelector(".log");
         log.style.paddingBottom = "0";
         log.insertAdjacentHTML("afterbegin", "<p>" + "Odalarımız deniz manzaralı ve ferah. ".repeat(30) + "</p>");
-        log.insertAdjacentHTML("beforeend", '<p class="demo" style="display:inline-block;margin:0;padding:4px 10px;border-radius:999px;background:#f3c66b;color:#16181d">Bu bir demo; hiçbir rezervasyon yapılmaz.</p>');
+        log.insertAdjacentHTML("beforeend", '<p class="demo" style="display:inline-block;margin:0;padding:4px 10px;border-radius:999px;background:#f3c66b;color:#16181d">Bu bir demo, hiçbir rezervasyon yapılmaz.</p>');
       })()`);
       const overflow = await page.evaluate<number>(`(() => { const s = document.querySelector(".chat"); return s.scrollHeight - s.clientHeight; })()`);
       assert.ok(overflow > 40, `the stand-in overflows (${overflow})`);

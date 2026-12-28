@@ -2634,7 +2634,9 @@ export function createAiChatWidget(
     if (turnRoom.parentNode !== log) log.appendChild(turnRoom);
     // More than enough first: a log shorter than its view does not say how
     // tall its content is.
-    const needs = Math.ceil(questionStop() + log.clientHeight);
+    // Nor is it taken from under the view: a card that grows over what is
+    // read (3.51.0) would let the conversation slide by as much.
+    const needs = Math.ceil(Math.max(questionStop(), log.scrollTop) + log.clientHeight);
     turnRoom.style.height = `${needs}px`;
     turnRoom.style.height = `${Math.max(0, needs - (log.scrollHeight - needs))}px`;
   };

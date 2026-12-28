@@ -6,6 +6,7 @@ import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-
 import { readAvailabilityCard, readRequestRooms } from "../dist/availability.js";
 import { readSentFacts } from "../dist/booking-fields.js";
 import { kindsToSend, totalOfChoice } from "../dist/booking-rooms.js";
+import { WIDGET_LABELS_TR, WIDGET_OPTION_WORDS_TR } from "../dist/labels-tr.js";
 import { PAGE_LANGUAGE_PACKS } from "../dist/page-labels.js";
 import { rateCondition, rateName } from "../dist/rates.js";
 
@@ -344,22 +345,48 @@ test("a rate the server refuses is said in its own sentence", { skip: SKIP_WITHO
   }, BROWSER);
 });
 
-test("rates that come later take the place kept for them, and nothing moves, fewer or not", { skip: SKIP_WITHOUT_CHROME }, async () => {
+test("rates that come later take the place kept for them; a price in cash adds its own box and nothing else changes", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
+    const LOFT = room("loft", "Çatı Odası", "600.00", three("600.00", "570.00", "0").slice(0, 2));
+    const rooms = [GARDEN, SEA, LOFT];
     for (const width of [320, 1280]) {
       await page.open([width, 800], { mobile: width < 500 });
-      const bare = (r: typeof GARDEN) => ({ ...r, price: null, rates: undefined });
-      const waits = card([bare(GARDEN), bare(SEA)], { priceState: "pending", retryAfterMs: 500, ratesComing: [FLEX, SAVER, CASH] });
-      assert.equal(await mount(page, { [LEAD]: waits }, { later: card([GARDEN, SEA]) }), true);
+      const waits = card(rooms.map((r) => ({ ...r, price: null, rates: undefined })), { priceState: "pending", retryAfterMs: 500, ratesComing: [FLEX, SAVER, CASH] });
+      assert.equal(await mount(page, { [LEAD]: waits }, { later: card(rooms) }), true);
       assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-avail [role=radiogroup]").length`), 0, "nothing to choose yet");
-      const at = `JSON.stringify([...document.querySelectorAll(".${P}-avail-room, .${P}-avail-room .${P}-avail-primary")].map((e) => { const r = e.getBoundingClientRect(), t = document.querySelector(".${P}-avail").getBoundingClientRect(); return [Math.round(r.top - t.top), Math.round(r.height)]; }))`;
-      const before = await page.evaluate(at);
+      const sizes = () =>
+        page.evaluate<{ rooms: number[]; boxes: number[][] }>(`(() => {
+          const rooms = [...document.querySelectorAll(".${P}-avail-room")], h = (e) => Math.round(e.getBoundingClientRect().height * 10) / 10;
+          return { rooms: rooms.map(h), boxes: rooms.map((r) => [...r.querySelectorAll(".${P}-rate")].map(h)) };
+        })()`);
+      const before = await sizes();
+      assert.deepEqual(before.boxes.map((b) => b.length), [2, 2, 2], "no place for a price that may not come");
+      // The last room's button is what is being read.
+      const at = `(() => { const l = document.querySelector(".${P}-log"); return document.querySelectorAll(".${P}-avail-room .${P}-avail-primary")[2].getBoundingClientRect().top - l.getBoundingClientRect().top; })()`;
+      await page.evaluate(`(() => { const l = document.querySelector(".${P}-log"), v = l.getBoundingClientRect(); l.scrollTop += document.querySelectorAll(".${P}-avail-room")[2].getBoundingClientRect().top - v.top - 90; })()`);
+      const read = await page.evaluate<number>(at);
       await page.evaluate("window.__come = true");
-      assert.ok(await until(page, `document.querySelectorAll(".${P}-avail [role=radiogroup]").length === 2`));
-      assert.equal(await page.evaluate(at), before, `at ${width}`);
+      assert.ok(await until(page, `document.querySelectorAll(".${P}-avail [role=radiogroup]").length === 3`));
+      const after = await sizes();
+      assert.deepEqual(after.boxes.map((b) => b.length), [3, 2, 2]);
+      assert.deepEqual(after.boxes.map((b) => b.slice(0, 2)), before.boxes, `each box as tall as it was, at ${width}`);
+      assert.deepEqual(after.rooms.slice(1), before.rooms.slice(1), "a room with no cash price stays as it was");
+      assert.ok(Math.abs(after.rooms[0]! - before.rooms[0]! - after.boxes[0]![2]! - 8) < 1, "grown by the one box and its gap");
+      assert.ok(Math.abs((await page.evaluate<number>(at)) - read) <= 1, `what is read has not moved, at ${width}`);
       assert.match((await page.evaluate<string>(`document.querySelector(".${P}-avail > .${P}-page-sr").textContent`)).replace(/\u00a0/g, " "), /Bahçe Odası: Normal · €400,00 .*Nakit ödeme · €360,00/, "and is told");
     }
   }, BROWSER);
+});
+
+test("no Turkish sentence of the window holds a semicolon", () => {
+  const tr = PAGE_LANGUAGE_PACKS.find((p) => p.code === "tr")!;
+  const walk = (v: unknown): void => {
+    if (typeof v === "string") assert.doesNotMatch(v, /;/);
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(tr);
+  walk(WIDGET_LABELS_TR);
+  walk(WIDGET_OPTION_WORDS_TR);
 });
 
 test("rooms chosen one after another each have their rate, and the total and the request follow", { skip: SKIP_WITHOUT_CHROME }, async () => {

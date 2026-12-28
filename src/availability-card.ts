@@ -369,8 +369,10 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         stopWait = null;
         if (!alive || mine !== seq || shownId !== card.id) return;
         ctx.onCard?.(next);
+        const stays = holdReading();
         if (!fillPrices(card, next)) return draw(next, "live");
         fillParty(card, next);
+        stays();
         ctx.onLive?.(next);
         awaitParty(card, mine);
       },
@@ -400,6 +402,41 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     // The hint's polite region says the totals, then is seen no more.
     hint.className = `${PREFIX}-page-sr`;
     hint.textContent = said;
+  };
+
+  /**
+   * WHAT IS BEING READ STAYS WHERE IT IS (3.51.0) when prices come and a room
+   * above it changes its height: a price in cash adds a box. A page's
+   * conversation has the browser's own anchoring off (page-styles.ts), and
+   * Safari has none. Called before the change; what it returns, after it.
+   */
+  const holdReading = (): (() => void) => {
+    const log = root.closest<HTMLElement>(`.${PREFIX}-log`);
+    if (!log || !["none", undefined].includes(getComputedStyle(log).overflowAnchor)) return () => {};
+    // The card's lines, each named by its room, its kind and its place there.
+    const lines = (): Map<string, number> => {
+      const at = new Map<string, number>();
+      root.querySelectorAll(`.${PREFIX}-avail-room, .${PREFIX}-avail-pick-room`).forEach((room, i) => {
+        for (const kind of ["avail-room-top", "avail-pick-words", "rate", "avail-pick-choose", "avail-cap", "avail-primary"])
+          room.querySelectorAll(`.${PREFIX}-${kind}`).forEach((line, k) => at.set(`${i} ${kind} ${k}`, line.getBoundingClientRect().bottom));
+      });
+      return at.set("end", root.getBoundingClientRect().bottom);
+    };
+    const was = lines();
+    // The first line whose end is in view, or the card's end over the view.
+    const top = log.getBoundingClientRect().top + (parseFloat(getComputedStyle(log).scrollPaddingTop) || 0);
+    const read = [...was].filter(([, y]) => y > top).sort((a, b) => a[1] - b[1])[0]?.[0] ?? "end";
+    return () => {
+      const by = (lines().get(read) ?? was.get(read)!) - was.get(read)!;
+      if (!by) return;
+      // At the very end there is less under it now: the page's own room there
+      // takes what is missing (widget.ts keeps it while it is in view).
+      const to = log.scrollTop + by;
+      const room = log.querySelector<HTMLElement>(`.${PREFIX}-turn-room`);
+      const short = Math.ceil(to - (log.scrollHeight - log.clientHeight));
+      if (room && short > 0) room.style.height = `${room.offsetHeight + short}px`;
+      log.scrollTop = to;
+    };
   };
 
   /** Put the totals of `next` into the card drawn from `was`, in place.
@@ -432,8 +469,6 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       if (!room || !box) continue;
       room.price = r.price;
       room.rates = r.rates;
-      // Fewer rates than places were kept: the ones there share the height.
-      if (box.firstElementChild?.classList.contains(`${PREFIX}-rates-wait`)) box.style.minHeight = `${box.getBoundingClientRect().height}px`;
       box.replaceChildren(...(r.rates ? rateLines(room, r.rates) : priceLines(r.price)));
       box.removeAttribute("data-aiw-price-wait");
       box.removeAttribute("aria-hidden");

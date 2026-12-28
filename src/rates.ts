@@ -125,12 +125,14 @@ function rateLines(name: string, total: string, condition: string): HTMLElement 
 /**
  * The place of rates whose totals are still asked for: as tall as they will
  * be, since it holds the same sentences, and unread, since which of them
- * come is not known yet.
+ * come is not known yet. None is kept for a price in cash, which many stays
+ * do not have: when it comes, the room grows by its box.
  */
 export function ratesPlace(terms: readonly RateTerms[], w: BookingWords, lang: string): HTMLElement {
   const node = n("div", "rates rates-wait");
   node.setAttribute("aria-hidden", "true");
   for (const t of terms) {
+    if (t.kind === "pay_cash") continue;
     const row = n("div", "rate");
     row.append(n("span", "rate-in"), rateLines(rateName(t.kind, w), "\u00a0", rateCondition(t, w, lang)));
     node.append(row);
