@@ -26,7 +26,7 @@ test("the form's words, as approved, in both languages", () => {
     Object.fromEntries(Object.entries(L).filter(([k]) => k.startsWith("siteForm")));
   assert.deepEqual(pick(WIDGET_LABELS_TR), {
     siteFormOptional: "(isteğe bağlı)",
-    siteFormPrefilled: "Sohbetinizden dolduruldu; değiştirebilirsiniz.",
+    siteFormPrefilled: "Sohbetinizden dolduruldu, değiştirebilirsiniz.",
     siteFormSend: "Talebi gönder",
     siteFormNotNow: "Şimdi değil",
     siteFormPrivacy: "Aydınlatma metni",
@@ -35,7 +35,7 @@ test("the form's words, as approved, in both languages", () => {
     siteFormEmail: "E-posta adresi hatalı görünüyor.",
     siteFormDateOrder: "Çıkış tarihi girişten sonra olmalı.",
     siteFormConsent: "Devam etmek için izin kutusunu işaretleyin.",
-    siteFormFailed: "Gönderilemedi. Bilgileriniz formda duruyor; yeniden deneyin.",
+    siteFormFailed: "Gönderilemedi. Bilgileriniz formda duruyor, yeniden deneyin.",
     siteFormCheckIn: "Giriş",
     siteFormCheckOut: "Çıkış",
     siteFormThanks: "Teşekkürler, talebiniz bize ulaştı. En kısa sürede size dönüş yapacağız.",
@@ -44,7 +44,7 @@ test("the form's words, as approved, in both languages", () => {
     siteFormNumberMax: "Bir sayı yazın: en çok {max}.",
     siteFormClosed: "Bu form artık gönderilemiyor. Talebinizi buraya yazabilirsiniz.",
     // 3.11.0, a form's contactRule: machine-drafted, not yet approved.
-    siteFormEmailOrPhone: "Lütfen e-posta adresinizi ya da telefon numaranızı yazın; biri yeterli.",
+    siteFormEmailOrPhone: "Lütfen e-posta adresinizi ya da telefon numaranızı yazın, biri yeterli.",
     // 3.11.0, a form's file field: the first three are the contract's
     // (site-page.yaml form_files), the last three the api's own refusals;
     // "Eklendi", the failure and the required line are drafted, not approved.
@@ -319,7 +319,7 @@ test(
       assert.equal(seen.to, "2027-06-16");
       assert.equal(seen.people, "2");
       assert.equal(seen.room, "", "a choice the form does not have was put in");
-      assert.equal(seen.prefilled, "Sohbetinizden dolduruldu; değiştirebilirsiniz.");
+      assert.equal(seen.prefilled, "Sohbetinizden dolduruldu, değiştirebilirsiniz.");
       assert.equal(seen.consent, `${CONSENT_TR} Aydınlatma metni`);
       assert.equal(seen.privacy, "https://bluebay.example/gizlilik");
       // Five fields (one of them two dates), the hidden field, the consent box.

@@ -28,7 +28,7 @@ const THREAD = "11111111-2222-4333-8444-555555555555";
 const API = "https://api.example";
 const mock = createPageMock({ loadFixture: async () => ({}), assets: "x", pageAddress: () => "x" });
 const FORMS = await (await mock.handle(new Request(`${API}/public/ai/site-forms?lang=tr`)))!.json();
-const SENTENCE_TR = "Lütfen e-posta adresinizi ya da telefon numaranızı yazın; biri yeterli.";
+const SENTENCE_TR = "Lütfen e-posta adresinizi ya da telefon numaranızı yazın, biri yeterli.";
 
 test("the rule is read, and only that one", () => {
   const read = readSiteForms(FORMS)!;

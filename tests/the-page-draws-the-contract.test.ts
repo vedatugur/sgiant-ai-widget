@@ -218,7 +218,7 @@ test("every language file is listed, complete, and keeps the tokens", () => {
   assert.equal(tr.oneMoment, "Bir saniye…");
   assert.equal(fill(tr.leaveRequest, { form: "Rezervasyon talebi" }), "Talep bırak: Rezervasyon talebi");
   assert.equal(tr.skipToChat, "Sohbete geç");
-  assert.equal(tr.demo, "Bu bir demo; gönderdiğiniz talepler işleme alınmaz.");
+  assert.equal(tr.demo, "Bu bir demo, gönderdiğiniz talepler işleme alınmaz.");
   // The foot's signature, the owner's words (2026-12-01): the company's full
   // name, in Latin letters in every language; and the name alone, with no
   // "powered by" around it, since 3.14.1 (the owner, 2026-12-10).
