@@ -1835,9 +1835,9 @@ function build(
         const p = await pass.get(fresh);
         return { ...priceFacts(), ...(p ? { visitorPass: p } : {}) };
       },
-      openForm: (formId, prefill, roomId, several) =>
+      openForm: (formId, prefill, roomId, several, rate) =>
         controls
-          ? controls.openForm(formId, prefill, roomId, undefined, "availability", several)
+          ? controls.openForm(formId, prefill, roomId, undefined, "availability", several, rate)
           : Promise.resolve("failed"),
       scrollDown: (force) => controls?.scrollDown(force),
       memoryKey: o.preview
@@ -2201,6 +2201,8 @@ function build(
           ...form,
           formName: e.def.name,
           ...(e.rooms ? roomsFacts(e.def, e.answers, e.rooms) : sentFacts(e.def, e.answers)),
+          // The named rate the visitor chose is what the request is worth.
+          ...(e.rate ? { value: e.rate.total, currency: e.rate.currency } : {}),
           ...(e.itemIds ? { itemIds: e.itemIds } : {}),
           ...about,
           ...placement,
@@ -2255,7 +2257,7 @@ function build(
         row.append(b);
         return row;
       },
-      formExtras(def, inConversation, several, listed) {
+      formExtras(def, inConversation, several, listed, rate) {
         if (def.severalItems) {
           const list = buildItems({
             mode: def.severalItems,
@@ -2304,7 +2306,8 @@ function build(
           several,
           // Sent from the visit: no card was shown, and the server takes the
           // rooms typed into the form (3.40.0).
-          !inConversation
+          !inConversation,
+          rate
         );
       },
       mount(c) {

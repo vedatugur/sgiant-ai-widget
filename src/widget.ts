@@ -151,6 +151,7 @@ import {
   type SiteFormExtras,
 } from "./site-form";
 import type { RoomsAsked } from "./booking-rooms";
+import type { RateAsked } from "./rates";
 import type { ItemsControl } from "./item-list";
 import { BOOKING_REFUSALS, roomOptionFor } from "./availability";
 import { createFileTransport, FILE_REFUSAL_CODES } from "./site-form-files";
@@ -5595,7 +5596,9 @@ export function createAiChatWidget(
     /** What opened it (3.20.0); the assistant's own reply when unset. */
     placement: SitePageFormPlacement = "assistant",
     /** One booking request for several rooms (./booking-rooms). */
-    several?: RoomsAsked
+    several?: RoomsAsked,
+    /** 3.51.0: the card's named rates and the one chosen (./rates). */
+    rate?: RateAsked
   ): Promise<"opened" | "failed"> {
     let about = opener;
     /** The item whose button opened it, for the page's host. */
@@ -5687,6 +5690,7 @@ export function createAiChatWidget(
       (openNow.getAttribute("data-offering") ?? "") === (about?.offeringId ?? "") &&
       (several || prefillSiteForm(openNow, prefill))
     ) {
+      rateForms.get(openNow)?.set(rate ?? null);
       // Waiting in the page's window: shown there again.
       if (!overPage(openNow)) openNow.scrollIntoView?.({ block: "nearest" });
       if (listed?.length) itemLists.get(openNow)?.add(listed);
@@ -5705,7 +5709,7 @@ export function createAiChatWidget(
           text: own === WIDGET_LABELS_TR ? sentences.tr : sentences.en,
           language: null,
         };
-    const extras = page?.formExtras?.(def, !viaVisit, several, listed ?? undefined) ?? null;
+    const extras = page?.formExtras?.(def, !viaVisit, several, listed ?? undefined, rate) ?? null;
     const node = buildSiteForm({
       def,
       prefill,
@@ -5784,6 +5788,7 @@ export function createAiChatWidget(
       // The window's own check held the form back (3.7.0: the page says so).
       onHeld: (why) => page?.onForm({ kind: "refused", def, reason: why, ...aboutId, ...placed }),
       send: async (s): Promise<SiteFormOutcome> => {
+        const asksAt = extras?.rate?.now() ?? null;
         const post = async (fresh: boolean) =>
           fetch(sf.submitUrl, {
             method: "POST",
@@ -5880,6 +5885,7 @@ export function createAiChatWidget(
               id: res.status === 201 ? submissionIdOf(body) : null,
               answers: s.answers,
               ...(extras?.rooms ? { rooms: extras.rooms.asked() } : {}),
+              ...(asksAt ? { rate: asksAt } : {}),
               ...(extras?.items?.ids().length ? { itemIds: extras.items.ids() } : {}),
               ...aboutId,
               ...placed,
@@ -5936,6 +5942,7 @@ export function createAiChatWidget(
     }
     openSiteForms.set(def.id, node);
     if (extras?.rooms) roomsForms.set(node, extras.rooms);
+    if (extras?.rate) rateForms.set(node, extras.rate);
     if (extras?.items) itemLists.set(node, extras.items);
     // On a page a form lies over the page (3.46.0), which stays where the
     // visitor was reading (./form-window); since 3.49.0 one asked for in the
@@ -5980,6 +5987,7 @@ export function createAiChatWidget(
   /** Of the open forms, the lists of the ones for several items. */
   const itemLists = new WeakMap<HTMLElement, ItemsControl>();
   const roomsForms = new WeakMap<HTMLElement, NonNullable<SiteFormExtras["rooms"]>>();
+  const rateForms = new WeakMap<HTMLElement, NonNullable<SiteFormExtras["rate"]>>();
 
   /** Render an AI-described input form inline; submit → host action. */
   function renderForm(spec: FormSpec): void {
@@ -6671,13 +6679,14 @@ export function createAiChatWidget(
       scrollDown,
       threadId: () => threadId ?? null,
       syncBox: () => syncBusy(),
-      openForm: (formId, prefill, roomId, about, placement, several) =>
+      openForm: (formId, prefill, roomId, about, placement, several, rate) =>
         openSiteForm(
           { id: formId, prefill: { ...prefill } },
           typeof roomId === "string" ? { ref: roomId } : roomId,
           about,
           placement,
-          several
+          several,
+          rate
         ),
     });
   }

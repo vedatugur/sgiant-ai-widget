@@ -14,6 +14,7 @@
  * visitor is told at once, in the window's words, which field to fix.
  */
 import type { RoomsAsked, RoomsControl } from "./booking-rooms";
+import type { RateAsked } from "./rates";
 import { readAskedItems, type AskedItem, type ItemsControl, type SeveralItems } from "./item-list";
 import { parseJsonDirective } from "./directive";
 import { el, maskForRecording } from "./dom";
@@ -732,6 +733,11 @@ export interface SiteFormExtras {
   /** A request for several rooms: which card's, the block's own refill, and
    *  what is asked for now. */
   rooms?: { checkId: string; set(next: RoomsAsked): void; asked(): ReturnType<RoomsControl["asked"]> };
+  /** 3.51.0: the named rate chosen on a card: a later press's, and the one
+   *  asked for now. */
+  rate?: { set(next: RateAsked | null): void; now(): { total: string; currency: string } | null };
+  /** 3.51.0: a block over the form's fields, on every step of it. */
+  top?: HTMLElement;
   /** 3.35.0: a block of the page's own before the form's first field. */
   lead?: HTMLElement;
   /** 3.35.0: the thanks repeats the form's own choices beside `afterSent`,
@@ -1349,6 +1355,7 @@ export function buildSiteForm(input: {
     extras.lead.style.setProperty("--sf-i", "0");
     holder(0).prepend(extras.lead);
   }
+  if (extras?.top) form.prepend(extras.top);
   if (anyPrefilled) showPrefilled();
   // A held send's one sentence, at the top of the form (3.14.0).
   const summary = el("div", `${PREFIX}-sf-sum`);

@@ -35,8 +35,12 @@ import {
   formatMoney,
   isIsoDate,
   readAges,
+  readRate,
+  roomRefOfAnswer,
   todayIn,
+  type CardRate,
 } from "./availability";
+import { buildRateSummary, rateText, type RateAsked } from "./rates";
 import { buildRooms, type AskedRoom, type RoomsAsked, type RoomsControl } from "./booking-rooms";
 import { fill, intlLang, plural, type BookingWords } from "./page-words";
 import {
@@ -105,7 +109,9 @@ export function bookingExtras(
   /** One request for several rooms: every room the card offered. */
   several?: RoomsAsked,
   /** The page's own button opened it: rooms may be added (3.40.0). */
-  addsRooms = false
+  addsRooms = false,
+  /** 3.51.0: the card's named rates and the one chosen, for one room. */
+  rate?: RateAsked
 ): SiteFormExtras {
   const w = ctx.words;
   const lang = ctx.lang;
@@ -267,6 +273,7 @@ export function bookingExtras(
       ...more.rooms(),
     ];
   };
+  /** Each field's answer as it stands, of those drawn here. */
   const firstReads = new Map<string, () => SiteFormValue | undefined>();
   const firstAnswers = (): Record<string, SiteFormValue> => {
     const out: Record<string, SiteFormValue> = {};
@@ -275,6 +282,40 @@ export function bookingExtras(
       if (v !== undefined) out[id] = v;
     }
     return out;
+  };
+
+  // THE RATE CHOSEN ON THE CARD (3.51.0, ./rates), over the fields, for as
+  // long as the form asks for what the card showed: the same stay and guests,
+  // and a room of that card. Otherwise none is said, and none is sent.
+  const summary = !several && !addsRooms ? buildRateSummary({ asked: rate ?? null, words: w, lang }) : null;
+  /** The card's room the form asks for now; null: not what it showed. */
+  const roomOnCard = (at: RateAsked, answers: Record<string, SiteFormValue>): string | null => {
+    const f = sentFacts(def, answers);
+    const ages = (list: readonly number[]) => [...list].sort((a, b) => a - b).join();
+    const has = (role: string) => def.fields.some((x) => x.role === role);
+    if (
+      f.stay?.from !== at.stay.checkIn ||
+      f.stay.to !== at.stay.checkOut ||
+      (has("adults") && f.adults !== at.adults) ||
+      (has("children_ages") && ages(f.childrenAges ?? []) !== ages(at.childrenAges))
+    )
+      return null;
+    const field = def.fields.find(isRoomField);
+    const ref = field ? roomRefOfAnswer(field, answers[field.id]) : null;
+    if (ref) return ref;
+    // A form that cannot name the card's room keeps it, unless the visitor
+    // chose another; one that can, and says "no preference", has none.
+    if (field?.optionRefs?.includes(at.roomId)) return null;
+    return !f.room || f.room === at.rooms.find((r) => r.id === at.roomId)?.name ? at.roomId : null;
+  };
+  const followCard = (answers: Record<string, SiteFormValue> = firstAnswers()) => {
+    const at = summary?.asked();
+    if (at) summary!.show(roomOnCard(at, answers));
+  };
+  /** The rate that is said and sent now. */
+  const rateNow = () => {
+    followCard();
+    return summary?.now() ?? null;
   };
 
   let rooms: RoomsControl | null = null;
@@ -323,7 +364,15 @@ export function bookingExtras(
 
   const drawField: NonNullable<SiteFormExtras["drawField"]> = (f, pre, ui) => {
     const drawn = drawOwn(f, pre, ui);
-    if (drawn && more) firstReads.set(f.id, drawn.read);
+    if (drawn && (more || summary)) firstReads.set(f.id, drawn.read);
+    if (drawn && summary && !more) {
+      const mount = drawn.mount;
+      drawn.mount = (box) => {
+        for (const t of ["change", "input", "click"]) box.addEventListener(t, () => requestAnimationFrame(() => followCard()));
+        mount?.(box);
+        followCard();
+      };
+    }
     return drawn && withMore(f, drawn);
   };
   const drawOwn: NonNullable<SiteFormExtras["drawField"]> = (f, pre, ui) => {
@@ -547,6 +596,8 @@ export function bookingExtras(
           ...(r.shown ? { room: r.shown } : {}),
         })),
       };
+    const chosen = rateNow()?.rate;
+    if (chosen) return { ...all, rate: { ...chosen } };
     if (!rooms || !several) return all;
     const asked = rooms.asked();
     return {
@@ -561,6 +612,8 @@ export function bookingExtras(
   // the room, which the first step says alone (its own fields say the rest).
   const askedSoFar: NonNullable<SiteFormExtras["asked"]> = (answers, first) => {
     const f = facts(answers);
+    // The rate's own block says all of it, over every step.
+    if (f.rate) return null;
     if (first) return f.room ?? null;
     if (!f.stay) return f.room ?? null;
     const nights = plural(w.nights, daysBetween(f.stay.from, f.stay.to), lang);
@@ -600,11 +653,33 @@ export function bookingExtras(
     ...(several
       ? {
           // The card and each room's type: all the server takes of them.
-          body: () => ({ party: { checkId: several.checkId, rooms: rooms?.chosen() ?? several.chosen } }),
+          body: () => {
+            const rates = rooms?.kinds();
+            return { party: { checkId: several.checkId, rooms: rooms?.chosen() ?? several.chosen, ...(rates ? { rates } : {}) } };
+          },
           rooms: {
             checkId: several.checkId,
             set: (next: RoomsAsked) => rooms?.set(next),
             asked: () => rooms?.asked() ?? { rooms: [], total: null },
+          },
+        }
+      : {}),
+    ...(summary
+      ? {
+          top: summary.node,
+          // The card, the room and the kind: the total is the server's.
+          body: () => {
+            const at = rateNow();
+            return at
+              ? { rate: { checkId: summary.asked()!.checkId, roomTypeId: at.roomId, kind: at.rate.kind } }
+              : {};
+          },
+          rate: {
+            set: (next: RateAsked | null) => {
+              summary.set(next);
+              followCard();
+            },
+            now: () => rateNow()?.rate ?? null,
           },
         }
       : {}),
@@ -635,6 +710,8 @@ export interface SentFacts {
    *  and their total. */
   rooms?: AskedRoom[];
   total?: { total: string; currency: string };
+  /** The named rate of a request for one room (3.51.0). */
+  rate?: CardRate;
 }
 
 /** The facts of a sent booking request, from the form and its answers. */
@@ -684,6 +761,8 @@ export function readSentFacts(v: unknown): SentFacts | null {
     }
   }
   if (typeof o.room === "string" && o.room.trim()) out.room = o.room.trim().slice(0, 200);
+  const rate = readRate(o.rate);
+  if (rate) out.rate = rate;
   if (Array.isArray(o.rooms) && o.rooms.length > 1) {
     const rooms = o.rooms.slice(0, 4).map(readAskedRoom);
     if (rooms.every((r): r is AskedRoom => r !== null)) {
@@ -711,11 +790,13 @@ function readAskedRoom(v: unknown): AskedRoom | null {
   if (!r || typeof r !== "object" || typeof r.adults !== "number" || !Number.isInteger(r.adults) || r.adults < 1 || r.adults > 99)
     return null;
   const price = readAmount(r.price);
+  const rate = readRate(r.rate);
   return {
     adults: r.adults,
     childrenAges: readAges(r.childrenAges).slice(0, 12),
     ...(typeof r.room === "string" && r.room.trim() ? { room: r.room.trim().slice(0, 200) } : {}),
     ...(price ? { price } : {}),
+    ...(rate ? { rate } : {}),
   };
 }
 
@@ -745,7 +826,7 @@ export function drawSentFacts(facts: SentFacts, w: BookingWords, lang: string, d
       [
         `${fill(w.partyRoom, { n: String(i + 1) })}: ${r.room ?? w.noPreference}`,
         guestsText(r.adults, r.childrenAges, w, lang),
-        ...(r.price ? [formatMoney(r.price.total, r.price.currency, lang)] : []),
+        ...(r.rate ? [rateText(r.rate, w, lang)] : r.price ? [formatMoney(r.price.total, r.price.currency, lang)] : []),
       ].join(" · ")
     )
   );
@@ -753,6 +834,7 @@ export function drawSentFacts(facts: SentFacts, w: BookingWords, lang: string, d
     lines.push(`${plural(w.partyTotal, facts.rooms.length, lang)}: ${formatMoney(facts.total.total, facts.total.currency, lang)}`);
   if (facts.adults) lines.push(guestsText(facts.adults, facts.childrenAges ?? [], w, lang));
   if (facts.room) lines.push(facts.room);
+  if (facts.rate) lines.push(rateText(facts.rate, w, lang));
   if (lines.length) {
     const h = n("div", "br-sent-h");
     h.textContent = w.yourRequest;

@@ -16,6 +16,7 @@
  */
 import type { HostStay } from "./host-stay";
 import type { RoomsAsked, RoomsControl } from "./booking-rooms";
+import type { RateAsked } from "./rates";
 import type { AskedItem } from "./item-list";
 import type { SiteFormDef, SiteFormExtras, SiteFormPrices } from "./site-form";
 import type { SitePageFormPlacement, SitePageFormRefusal } from "./page-events";
@@ -44,6 +45,8 @@ export type PageFormEvent =
       answers: Readonly<Record<string, unknown>>;
       /** A request for several rooms: each of them and their total. */
       rooms?: ReturnType<RoomsControl["asked"]>;
+      /** The named rate asked for one room (3.51.0): its total. */
+      rate?: { total: string; currency: string };
       /** A request for several items (3.35.0): the ones on its list. */
       itemIds?: string[];
       offeringId?: string;
@@ -140,7 +143,9 @@ export interface PageControls {
      *  "assistant". */
     placement?: SitePageFormPlacement,
     /** One booking request for several rooms, from the card's button. */
-    several?: RoomsAsked
+    several?: RoomsAsked,
+    /** 3.51.0: the card's named rates and the one chosen, for one room. */
+    rate?: RateAsked
   ): Promise<"opened" | "failed">;
 }
 
@@ -213,7 +218,9 @@ export interface PageHooks {
     inConversation: boolean,
     several?: RoomsAsked,
     /** 3.35.0: what the list of a form for several items starts with. */
-    items?: readonly AskedItem[]
+    items?: readonly AskedItem[],
+    /** 3.51.0: the card's named rates and the one chosen. */
+    rate?: RateAsked
   ): SiteFormExtras | null;
   /** 3.45.0: the stay chosen in the host's own date bar (./host-stay): a
    *  form the page's buttons open starts with it. */

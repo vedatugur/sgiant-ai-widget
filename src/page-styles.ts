@@ -544,6 +544,39 @@ ${pg} .${P}-avail-pick-change,${pg} .${P}-br-room-change{flex:0 0 auto;min-heigh
 ${pg} .${P}-avail-pick-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;padding-block:14px;padding-inline:16px;border-top:1px solid var(--pg-border);background:var(--pg-raised);scroll-margin-block:12px}
 ${pg} .${P}-avail-pick-sum{display:flex;flex-direction:column;gap:1px;min-width:0}
 ${pg} .${P}-avail-pick-label{font-size:14px;font-weight:600}
+/* 3.51.0: NAMED RATES (./rates), each with its condition open. The chosen
+   one's edge is doubled by a shadow, so nothing moves as it is chosen. */
+${pg} .${P}-rates{display:flex;flex-direction:column;gap:8px;min-width:0}
+${pg} .${P}-rate{display:flex;flex-wrap:wrap;align-content:center;align-items:flex-start;gap:10px;flex:1 0 auto;min-height:var(--pg-hit);margin:0;padding:12px;border:1px solid var(--pg-border);border-radius:12px;background:var(--pg-bg);color:var(--pg-text);cursor:pointer}
+${pg} .${P}-rate:has(:checked){border-color:var(--pg-ink);box-shadow:inset 0 0 0 1px var(--pg-ink)}
+${pg} .${P}-rate:has(:focus-visible){outline:2px solid var(--pg-ink);outline-offset:2px}
+${pg} .${P}-rate-in{-webkit-appearance:none;appearance:none;flex:0 0 auto;box-sizing:border-box;width:20px;height:20px;margin:1px 0 0;border:1.5px solid var(--pg-muted);border-radius:50%;background:var(--pg-bg);cursor:pointer}
+${pg} .${P}-rate-in:checked{border:6px solid var(--pg-ink)}
+${pg} .${P}-rate-in:focus{outline:none}
+${pg} .${P}-rate-words{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
+${pg} .${P}-rate-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;font-size:16px;font-weight:650;line-height:1.35}
+${pg} .${P}-rate-name{overflow-wrap:anywhere}
+${pg} .${P}-rate-total{font-variant-numeric:tabular-nums;white-space:nowrap}
+${pg} .${P}-rate-cond{font-size:14px;line-height:1.4;color:var(--pg-muted)}
+${pg} .${P}-rates-wait .${P}-rate{cursor:default}
+${pg} .${P}-rates-wait .${P}-rate>*{visibility:hidden}
+${pg} .${P}-avail-room-row{display:flex}
+${pg} .${P}-avail-room-rated{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px}
+${pg} .${P}-avail-room-rated .${P}-avail-btn{flex:0 0 auto;width:100%;margin:0}
+${pg} .${P}-avail-room-rates{display:flex;flex-direction:column;gap:10px;min-width:0}
+${pg} .${P}-avail-room-rates>.${P}-rates{flex:1 1 auto}
+${pg} .${P}-avail-pick-room[data-state="chosen"]:has(>.${P}-rates){flex-wrap:wrap}
+${pg} .${P}-avail-pick-room:has(>.${P}-rates)>.${P}-avail-pick-words{flex-basis:0}
+${pg} .${P}-avail-pick-room>.${P}-rates{flex:1 1 100%}
+/* The chosen rate, over the request's fields. */
+${pg} .${P}-br-rate{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px;border-radius:12px;background:var(--pg-raised);font-size:15px;line-height:1.4}
+${pg} .${P}-br-rate[hidden]{display:none}
+${pg} .${P}-br-rate p{margin:0}
+${pg} .${P}-br-rate-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+${pg} .${P}-br-rate-name{font-size:17px;font-weight:650;line-height:1.3}
+${pg} .${P}-br-rate-cond,${pg} .${P}-br-room-cond{font-size:14px;line-height:1.4;color:var(--pg-muted)}
+${pg} .${P}-br-rate .${P}-br-room-change{margin-block:-10px}
+${pg} .${P}-br-room-cond:empty,${pg} .${P}-br-room-rates[hidden]{display:none}
 ${pg} .${P}-avail-callout{display:flex;gap:10px;align-items:flex-start;margin-block:12px 0;margin-inline:16px;padding-block:12px;padding-inline:14px;border-radius:12px;background:var(--pg-raised);font-size:15px}
 ${pg} .${P}-avail-callout svg{width:20px;height:20px;flex:0 0 auto;margin-top:1px;color:var(--pg-muted)}
 ${pg} .${P}-avail-callout strong{font-weight:650}

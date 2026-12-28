@@ -15,6 +15,9 @@
  * total up itself. The total here is the server's own when every room is of
  * one type; for a mix it is the shown prices added in whole cents, and the
  * server's sum is what the hotel gets.
+ *
+ * A room with named rates (3.51.0, ./rates) also has the rate chosen on the
+ * card, said with its condition and changed here; its kind is sent.
  */
 import { PREFIX } from "./prefix";
 import {
@@ -23,8 +26,11 @@ import {
   formatStay,
   guestsText,
   type CardParty,
+  type CardRate,
+  type RateKind,
   type RequestRoom,
 } from "./availability";
+import { buildRateGroup, kept, rateCondition, rateName, rateOf, type RateGroup } from "./rates";
 import { fill, plural, type BookingWords } from "./page-words";
 
 /** What the card hands the form: its check, the stay, and the rooms. */
@@ -36,6 +42,8 @@ export interface RoomsAsked {
   totals: CardParty["totals"];
   /** The room type each room starts with; null: none chosen yet. */
   chosen: Array<string | null>;
+  /** The named rate each room starts with; null or absent: the standard. */
+  kinds?: Array<RateKind | null>;
   /** Each room type's photo, by its id, where the card had one. */
   photos?: Record<string, { src: string; srcset: string }>;
 }
@@ -47,6 +55,8 @@ export interface AskedRoom {
   /** The room type by its name; absent for "no preference". */
   room?: string;
   price?: { total: string; currency: string };
+  /** The named rate asked for (3.51.0); its total is `price`. */
+  rate?: CardRate;
 }
 
 function n<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -86,13 +96,36 @@ export function takenElsewhere(rooms: readonly RequestRoom[], chosen: ReadonlyAr
   return most !== undefined && chosen.filter((x, j) => j !== i && x === typeId).length >= most;
 }
 
-/** The total of the types chosen: the server's own when every room is of one
- *  type, else the shown prices in whole cents; null when a price is missing. */
+/** The named rate of the type chosen for a room; null when it has none. */
+export const chosenRate = (
+  room: RequestRoom | undefined,
+  typeId: string | null | undefined,
+  kind: RateKind | null | undefined
+): CardRate | null => rateOf(room?.options.find((x) => x.id === typeId)?.rates, kind);
+
+/** What a request sends of the rates: each room's kind, null where the type
+ *  has none; undefined when no room has any (a request as it always was). */
+export function kindsToSend(
+  rooms: readonly RequestRoom[],
+  chosen: ReadonlyArray<string | null>,
+  kinds: ReadonlyArray<RateKind | null>
+): Array<RateKind | null> | undefined {
+  const all = rooms.map((r, i) => chosenRate(r, chosen[i], kinds[i])?.kind ?? null);
+  return all.some(Boolean) ? all : undefined;
+}
+
+/** The total of the types and rates chosen: the server's own when every room
+ *  is of one type at its standard price, else the shown prices in whole
+ *  cents; null when a price is missing. */
 export function totalOfChoice(
   rooms: readonly RequestRoom[],
   totals: CardParty["totals"],
-  chosen: ReadonlyArray<string | null>
+  chosen: ReadonlyArray<string | null>,
+  kinds: ReadonlyArray<RateKind | null> = []
 ): { total: string; currency: string } | null {
+  const rates = rooms.map((r, i) => chosenRate(r, chosen[i], kinds[i]));
+  if (rates.some((r) => r && r.kind !== "flexible"))
+    return totalOfRooms(rooms.map((r, i) => rates[i] ?? r.options.find((x) => x.id === chosen[i])?.price));
   const one = chosen[0] && chosen.every((x) => x === chosen[0]) ? totals.find((t) => t.roomTypeId === chosen[0]) : null;
   return one
     ? { total: one.total, currency: one.currency }
@@ -103,6 +136,8 @@ export interface RoomsControl {
   node: HTMLElement;
   /** The room types chosen, in the card's order. */
   chosen(): Array<string | null>;
+  /** The rates as they are sent (`kindsToSend`). */
+  kinds(): Array<RateKind | null> | undefined;
   /** Another press on the card: its rooms and prices as they are now. */
   set(next: RoomsAsked): void;
   asked(): { rooms: AskedRoom[]; total: { total: string; currency: string } | null };
@@ -122,11 +157,39 @@ export function buildRooms(o: {
   const id = `${PREFIX}-brr${++seq}`;
   const node = n("div", "br-rooms");
   const selects: HTMLSelectElement[] = [];
+  /** The rate chosen for each room, and the rooms whose rates are open. */
+  let kinds: Array<RateKind | null> = [];
+  let ratesOpen: boolean[] = [];
+  const groups: Array<RateGroup | null> = [];
 
   const optionOf = (i: number) => asked.rooms[i]?.options.find((x) => x.id === selects[i]?.value) ?? null;
   const chosen = () => selects.map((s) => s.value || null);
   const nights = () => daysBetween(asked.stay.checkIn, asked.stay.checkOut);
-  const total = () => totalOfChoice(asked.rooms, asked.totals, chosen());
+  const total = () => totalOfChoice(asked.rooms, asked.totals, chosen(), kinds);
+  const rateAt = (i: number) => chosenRate(asked.rooms[i], selects[i]?.value, kinds[i]);
+
+  /** A room's rates under it, while they are open: drawn for a type. */
+  const paintRates = (i: number) => {
+    const box = node.querySelector<HTMLElement>(`#${id}-r${i}`);
+    if (!box) return;
+    const x = optionOf(i);
+    groups[i] =
+      ratesOpen[i] && x?.rates
+        ? buildRateGroup({
+            rates: x.rates,
+            kind: kinds[i],
+            words: w,
+            lang,
+            of: `${fill(w.partyRoom, { n: String(i + 1) })}, ${x.name}`,
+            onChange: (r) => {
+              kinds[i] = r.kind;
+              paint();
+            },
+          })
+        : null;
+    box.replaceChildren(...(groups[i] ? [groups[i]!.node] : []));
+    box.hidden = !groups[i];
+  };
 
   const paint = () => {
     const ids = chosen();
@@ -137,7 +200,8 @@ export function buildRooms(o: {
         opt.disabled = opt.value !== "" && takenElsewhere(asked.rooms, ids, i, opt.value);
       }
       const picked = optionOf(i);
-      const price = picked?.price;
+      const rate = rateAt(i);
+      const price = rate ?? picked?.price;
       const type = node.querySelector<HTMLElement>(`#${id}-t${i}`);
       if (type) type.textContent = picked?.name ?? w.noPreference;
       const pic = node.querySelector<HTMLImageElement>(`#${id}-i${i}`);
@@ -151,7 +215,13 @@ export function buildRooms(o: {
       }
       const box = node.querySelector<HTMLElement>(`#${id}-p${i}`);
       if (box)
-        box.textContent = price ? formatMoney(price.total, price.currency, lang) : sel.value ? w.roomNoPrice : "";
+        box.textContent = price
+          ? [...(rate ? [rateName(rate.kind, w)] : []), formatMoney(price.total, price.currency, lang)].join(" · ")
+          : sel.value
+            ? w.roomNoPrice
+            : "";
+      const cond = node.querySelector<HTMLElement>(`#${id}-c${i}`);
+      if (cond) cond.textContent = rate && !ratesOpen[i] ? kept(rateCondition(rate, w, lang)) : "";
     });
     const sum = node.querySelector<HTMLElement>(`#${id}-sum`);
     const t = total();
@@ -169,6 +239,8 @@ export function buildRooms(o: {
 
   const draw = () => {
     selects.length = 0;
+    kinds = asked.rooms.map((_, i) => asked.kinds?.[i] ?? null);
+    ratesOpen = asked.rooms.map(() => false);
     const dates = n("p", "br-rooms-stay");
     dates.textContent = `${formatStay(asked.stay.checkIn, asked.stay.checkOut, lang)} · ${plural(w.nights, nights(), lang)}`;
     const list = n("ol", "br-rooms-list");
@@ -210,26 +282,43 @@ export function buildRooms(o: {
       const price = n("span", "br-room-price");
       price.id = `${id}-p${i}`;
       sel.setAttribute("aria-describedby", price.id);
-      sel.addEventListener("change", paint);
+      const cond = n("span", "br-room-cond");
+      cond.id = `${id}-c${i}`;
+      const rates = n("div", "br-room-rates");
+      rates.id = `${id}-r${i}`;
+      rates.hidden = true;
+      sel.addEventListener("change", () => {
+        // Another type's rates are others: its standard one to begin with.
+        kinds[i] = null;
+        ratesOpen[i] = true;
+        paintRates(i);
+        paint();
+      });
       selects.push(sel);
       row.append(sel);
       words.append(price);
       const started = Boolean(sel.value);
       row.hidden = started;
       type.hidden = !started;
-      if (started && r.options.length > 1) {
+      const rated = r.options.some((x) => x.id === sel.value && x.rates);
+      if (started && (r.options.length > 1 || rated)) {
         const change = n("button", "br-room-change", w.roomChange);
         change.type = "button";
         change.setAttribute("aria-label", `${fill(w.partyRoom, { n: String(i + 1) })}: ${w.roomChange}`);
         change.addEventListener("click", () => {
-          row.hidden = false;
-          type.hidden = true;
+          const types = r.options.length > 1;
+          row.hidden = !types;
+          type.hidden = types;
           change.remove();
-          sel.focus();
+          ratesOpen[i] = true;
+          paintRates(i);
+          paint();
+          if (types) sel.focus();
+          else groups[i]?.focus();
         });
         line.append(change);
       }
-      li.append(line, row);
+      li.append(line, cond, row, rates);
       list.append(li);
     });
     const sum = n("div", "br-rooms-sum");
@@ -244,6 +333,7 @@ export function buildRooms(o: {
   return {
     node,
     chosen,
+    kinds: () => kindsToSend(asked.rooms, chosen(), kinds),
     set(next) {
       asked = next;
       draw();
@@ -251,11 +341,14 @@ export function buildRooms(o: {
     asked: () => ({
       rooms: asked.rooms.map((r, i) => {
         const x = optionOf(i);
+        const rate = rateAt(i);
+        const price = rate ? { total: rate.total, currency: rate.currency } : x?.price;
         return {
           adults: r.adults,
           childrenAges: [...r.childrenAges],
           ...(x ? { room: x.name } : {}),
-          ...(x?.price ? { price: { ...x.price } } : {}),
+          ...(price ? { price: { ...price } } : {}),
+          ...(rate ? { rate: { ...rate } } : {}),
         };
       }),
       total: total(),

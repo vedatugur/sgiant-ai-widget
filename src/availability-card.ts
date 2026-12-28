@@ -43,11 +43,14 @@ import {
   PRICE_WAIT_MS,
   type AvailabilityCard,
   type CardParty,
+  type CardRate,
   type CardRoom,
+  type RateKind,
 } from "./availability";
 import { buildDateRange, type DateRangeControl } from "./date-range";
 import { buildAges, buildStepper } from "./booking-guests";
-import { firstChoice, takenElsewhere, totalOfChoice, type RoomsAsked } from "./booking-rooms";
+import { chosenRate, firstChoice, takenElsewhere, totalOfChoice, type RoomsAsked } from "./booking-rooms";
+import { buildRateGroup, ratesPlace, rateText, type RateAsked, type RateGroup } from "./rates";
 import { fill, plural, type BookingWords } from "./page-words";
 import { readItem, writeItem } from "./storage";
 import type { SitePageEvent } from "./page-events";
@@ -73,7 +76,9 @@ export interface CardContext {
     prefill: Record<string, unknown>,
     roomId?: string,
     /** One request for several rooms: every room, and what was pressed. */
-    several?: RoomsAsked
+    several?: RoomsAsked,
+    /** 3.51.0: the card's named rates and the one chosen, for one room. */
+    rate?: RateAsked
   ): Promise<"opened" | "failed">;
   scrollDown(force?: boolean): void;
   /** Where the checks shown are remembered (null: nowhere). */
@@ -258,6 +263,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   let stopWait: (() => void) | null = null;
   /** The rooms of a several-room request, drawn on this card. */
   let picker: { refresh(): void } | null = null;
+  /** The named rates drawn on this card, by room, with the one chosen. */
+  const rates = new Map<string, RateGroup>();
   /** Cards this one drew under itself (3.27.1: the nearest free stay). */
   const children: Array<() => void> = [];
   /** The found stays already shown from this card, by check id. */
@@ -283,6 +290,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     stopWait?.();
     stopWait = null;
     picker = null;
+    rates.clear();
     host.hidden = false;
     for (const r of ranges.splice(0)) r.destroy();
     root.replaceChildren();
@@ -405,7 +413,10 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     if (picker) {
       for (const r of next.rooms) {
         const room = was.rooms.find((x) => x.id === r.id);
-        if (room) room.price = r.price;
+        if (room) {
+          room.price = r.price;
+          room.rates = r.rates;
+        }
       }
       was.priceState = "shown";
       if (next.party) was.party = next.party;
@@ -420,10 +431,19 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       const box = root.querySelector<HTMLElement>(`[data-aiw-price-wait="${CSS.escape(r.id)}"]`);
       if (!room || !box) continue;
       room.price = r.price;
-      box.replaceChildren(...priceLines(r.price));
+      room.rates = r.rates;
+      // Fewer rates than places were kept: the ones there share the height.
+      if (box.firstElementChild?.classList.contains(`${PREFIX}-rates-wait`)) box.style.minHeight = `${box.getBoundingClientRect().height}px`;
+      box.replaceChildren(...(r.rates ? rateLines(room, r.rates) : priceLines(r.price)));
       box.removeAttribute("data-aiw-price-wait");
       box.removeAttribute("aria-hidden");
-      said.push(`${r.name}: ${box.textContent}`);
+      said.push(
+        `${r.name}: ${
+          r.rates
+            ? r.rates.map((x) => rateText(x, w, lang)).join(" ")
+            : box.textContent
+        }`
+      );
     }
     was.priceState = "shown";
     settlePrices(said.join(". ") || null);
@@ -549,7 +569,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
    * room type chosen for it on the card. Said beside the card's buttons when
    * the form cannot be opened.
    */
-  const requestAll = async (card: AvailabilityCard, b: HTMLButtonElement, chosen?: Array<string | null>): Promise<void> => {
+  const requestAll = async (card: AvailabilityCard, b: HTMLButtonElement, chosen?: Array<string | null>, kinds?: Array<RateKind | null>): Promise<void> => {
     const br = card.bookingRequest;
     if (!br?.rooms) return;
     const msg = root.querySelector<HTMLElement>(`.${PREFIX}-avail-actions ~ .${PREFIX}-avail-msg`);
@@ -569,6 +589,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       rooms: br.rooms,
       totals: card.party?.totals ?? [],
       chosen: chosen ?? firstChoice(br.rooms),
+      ...(kinds ? { kinds } : {}),
       photos,
     });
     if (!alive) return;
@@ -586,12 +607,17 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
    * all, on once each room has a type. Nothing is chosen for the visitor but
    * a room's only type, and no type is recommended.
    *
+   * A type with named rates (3.51.0) opens them under its line, the standard
+   * one chosen, and the total follows the rate.
+   *
    * Returns the block and `refresh`, which draws it again from the card as it
    * is now (a price that came) and keeps what was chosen and the focus.
    */
   const roomPicker = (card: AvailabilityCard): { node: HTMLElement; refresh(): void } => {
     const rooms = () => card.bookingRequest!.rooms!;
     const chosen = firstChoice(rooms());
+    const kinds: Array<RateKind | null> = chosen.map(() => null);
+    const groups: Array<RateGroup | null> = [];
     const nextOpen = () => chosen.findIndex((x) => !x);
     let open = nextOpen();
     const node = n("div", "avail-pick");
@@ -602,7 +628,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     // The total follows every choice: said politely.
     sum.setAttribute("role", "status");
     const send = btn(w.requestAll, true);
-    send.addEventListener("click", () => void requestAll(card, send, [...chosen]));
+    send.addEventListener("click", () => void requestAll(card, send, [...chosen], [...kinds]));
     foot.append(sum, send);
     node.append(list, foot);
     const photos = Boolean(ctx.offeringImage) && card.rooms.some((r) => r.offering?.photo);
@@ -631,8 +657,34 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       at?.scrollIntoView?.({ block: "nearest" });
     };
 
+    /** The total, which follows the types and the rates. */
+    const paintSum = (): void => {
+      const all = rooms();
+      const whole = chosen.every(Boolean);
+      const t = whole ? totalOfChoice(all, card.party?.totals ?? [], chosen, kinds) : null;
+      sum.replaceChildren(
+        ...(t
+          ? [
+              n("span", "avail-pick-label", plural(w.partyTotal, all.length, lang)),
+              n("span", "avail-total", formatMoney(t.total, t.currency, lang)),
+              n("span", "avail-cap", `${plural(w.priceFor, card.stay.nights, lang)} \u00b7 ${w.taxesIncluded}`),
+            ]
+          : [n("span", "avail-cap", whole ? w.roomsNoTotal : w.roomsChooseForTotal)])
+      );
+      send.disabled = !whole;
+    };
+
+    const select = (x: { id: string; name: string }, price: { total: string; currency: string } | null) =>
+      ctx.onEvent?.({
+        type: "select_item",
+        roomId: x.id,
+        roomName: x.name,
+        ...(price ? { price: price.total, currency: price.currency } : {}),
+      });
+
     const paint = (): void => {
       const all = rooms();
+      groups.length = 0;
       list.replaceChildren(
         ...all.map((r, i) => {
           const li = n("li", "avail-pick-room");
@@ -647,7 +699,13 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           head.append(n("span", "avail-pick-name", name), n("span", "avail-pick-guests", guests));
           if (state === "chosen" && picked) {
             const words = n("div", "avail-pick-words");
-            words.append(head, n("span", "avail-pick-type", picked.name), n("span", "avail-pick-price", priceText(picked.price)));
+            const coming = !picked.rates && !picked.price && card.priceState === "pending" ? card.ratesComing : undefined;
+            words.append(
+              head,
+              n("span", "avail-pick-type", picked.name),
+              // With its rates under it, each says its own.
+              ...(picked.rates || coming ? [] : [n("span", "avail-pick-price", priceText(picked.price))])
+            );
             li.append(...picture(picked.id), words);
             if (r.options.length > 1) {
               const change = n("button", "avail-pick-change", w.roomChange);
@@ -660,6 +718,21 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
               });
               li.append(change);
             }
+            if (picked.rates) {
+              groups[i] = buildRateGroup({
+                rates: picked.rates,
+                kind: kinds[i],
+                words: w,
+                lang,
+                of: `${name}, ${picked.name}`,
+                onChange: (r) => {
+                  kinds[i] = r.kind;
+                  select(picked, r);
+                  paintSum();
+                },
+              });
+              li.append(groups[i]!.node);
+            } else if (coming) li.append(ratesPlace(coming, w, lang));
             return li;
           }
           if (state === "waiting") {
@@ -687,15 +760,14 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
             b.append(words, dot);
             b.addEventListener("click", () => {
               chosen[i] = x.id;
-              ctx.onEvent?.({
-                type: "select_item",
-                roomId: x.id,
-                roomName: x.name,
-                ...(x.price ? { price: x.price.total, currency: x.price.currency } : {}),
-              });
+              kinds[i] = null;
+              select(x, x.price);
               open = nextOpen();
               paint();
-              go(open);
+              // Its rates are read before the next room is.
+              if (!groups[i]) return go(open);
+              groups[i]!.focus();
+              list.children[i]?.scrollIntoView?.({ block: "nearest" });
             });
             row.append(...picture(x.id), b);
             types.append(row);
@@ -704,18 +776,7 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
           return li;
         })
       );
-      const whole = chosen.every(Boolean);
-      const t = whole ? totalOfChoice(all, card.party?.totals ?? [], chosen) : null;
-      sum.replaceChildren(
-        ...(t
-          ? [
-              n("span", "avail-pick-label", plural(w.partyTotal, all.length, lang)),
-              n("span", "avail-total", formatMoney(t.total, t.currency, lang)),
-              n("span", "avail-cap", `${plural(w.priceFor, card.stay.nights, lang)} \u00b7 ${w.taxesIncluded}`),
-            ]
-          : [n("span", "avail-cap", whole ? w.roomsNoTotal : w.roomsChooseForTotal)])
-      );
-      send.disabled = !whole;
+      paintSum();
     };
     paint();
     return {
@@ -724,13 +785,16 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         // A room type that is gone since is no longer the choice.
         rooms().forEach((r, i) => {
           if (chosen[i] && !r.options.some((x) => x.id === chosen[i])) chosen[i] = null;
+          kinds[i] = chosenRate(r, chosen[i], kinds[i])?.kind ?? null;
         });
         if (open < 0) open = nextOpen();
         const had = list.contains(document.activeElement) ? document.activeElement : null;
         const type = had?.getAttribute("data-room-type");
+        const rate = groups.findIndex((g) => g?.node.contains(had));
         const change = had?.classList.contains(`${PREFIX}-avail-pick-change`) ? [...list.children].findIndex((x) => x.contains(had)) : -1;
         paint();
-        if (type) list.querySelector<HTMLElement>(`[data-room-type="${CSS.escape(type)}"]`)?.focus({ preventScroll: true });
+        if (rate >= 0) groups[rate]?.focus();
+        else if (type) list.querySelector<HTMLElement>(`[data-room-type="${CSS.escape(type)}"]`)?.focus({ preventScroll: true });
         else if (change >= 0) list.children[change]?.querySelector<HTMLElement>(`.${PREFIX}-avail-pick-change`)?.focus({ preventScroll: true });
       },
     };
@@ -1117,10 +1181,19 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
   };
 
   /** A total and what it covers (the price's two lines). */
+  const priceCap = (price: { nights: number }): HTMLElement =>
+    n("span", "avail-cap", `${plural(w.priceFor, price.nights, lang)} · ${w.taxesIncluded}`);
   const priceLines = (price: NonNullable<CardRoom["price"]>): HTMLElement[] => [
     n("span", "avail-total", formatMoney(price.total, price.currency, lang)),
-    n("span", "avail-cap", `${plural(w.priceFor, price.nights, lang)} · ${w.taxesIncluded}`),
+    priceCap(price),
   ];
+
+  /** A room's named rates as one group, and what their totals cover. */
+  const rateLines = (room: CardRoom, list: CardRate[]): HTMLElement[] => {
+    const group = buildRateGroup({ rates: list, words: w, lang, of: room.name });
+    rates.set(room.id, group);
+    return [group.node, priceCap(room.price!)];
+  };
 
   const draw = (card: AvailabilityCard, mode: "live" | "past") => {
     clear();
@@ -1206,16 +1279,32 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
     };
     const request = async (b: HTMLButtonElement, room?: CardRoom) => {
       if (!card.bookingRequest) return;
+      const kind = room ? (rates.get(room.id)?.kind() ?? null) : null;
+      const price = room?.rates?.find((r) => r.kind === kind) ?? room?.price;
       if (room)
         ctx.onEvent?.({
           type: "select_item",
           roomId: room.id,
           roomName: room.name,
-          ...(room.price ? { price: room.price.total, currency: room.price.currency } : {}),
+          ...(price ? { price: price.total, currency: price.currency } : {}),
         });
+      // 3.51.0: the rate chosen, and the card's others, for the form to say.
+      const free = card.rooms.filter((r) => r.verdict === "available");
+      const asked: RateAsked | undefined =
+        room && free.some((r) => r.rates)
+          ? {
+              checkId: card.id,
+              stay: { checkIn: card.stay.checkIn, checkOut: card.stay.checkOut },
+              adults: card.stay.adults,
+              childrenAges: card.stay.childrenAges,
+              roomId: room.id,
+              kind,
+              rooms: free.map((r) => ({ id: r.id, name: r.name, ...(r.rates ? { rates: r.rates } : {}) })),
+            }
+          : undefined;
       b.disabled = true;
       msg.hidden = true;
-      const out = await ctx.openForm(card.bookingRequest.formId, card.bookingRequest.prefill, room?.id);
+      const out = await ctx.openForm(card.bookingRequest.formId, card.bookingRequest.prefill, room?.id, undefined, asked);
       if (!alive) return;
       b.disabled = false;
       if (out === "opened") return;
@@ -1306,6 +1395,8 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
       for (const r of rooms) {
         const li = n("li", "avail-room");
         li.setAttribute("data-verdict", r.verdict);
+        /** Its named rates take the row's whole width, under the photo. */
+        let rated = false;
         const top = n("div", "avail-room-top");
         top.append(n("span", "avail-name", r.name));
         const badge = n("span", "avail-badge", r.verdict === "available" ? w.available : w.notAvailable);
@@ -1316,8 +1407,20 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         if (r.verdict === "not_available" && !r.reasons.length)
           li.append(n("p", "avail-reason", w.reasonOther));
         if (r.verdict === "available" && (r.price || (card.bookingRequest) || waiting)) {
-          const bottom = n("div", "avail-room-bottom");
-          if (r.price) {
+          const coming = waiting && !r.price ? card.ratesComing : undefined;
+          rated = Boolean(r.rates || coming);
+          const bottom = n("div", `avail-room-bottom${rated ? " avail-room-rated" : ""}`);
+          if (r.price && r.rates) {
+            const p = n("div", "avail-room-rates");
+            p.append(...rateLines(r, r.rates));
+            bottom.append(p);
+          } else if (coming) {
+            const p = n("div", "avail-room-rates");
+            p.setAttribute("data-aiw-price-wait", r.id);
+            p.setAttribute("aria-hidden", "true");
+            p.append(ratesPlace(coming, w, lang), n("span", "avail-cap", "\u00a0"));
+            bottom.append(p);
+          } else if (r.price) {
             const p = n("div", "avail-price");
             p.append(...priceLines(r.price));
             bottom.append(p);
@@ -1339,9 +1442,13 @@ function mountCard(host: HTMLElement, ctx: CardContext) {
         }
         if (photos) {
           const body = n("div", "avail-room-body");
+          const under = rated ? li.lastElementChild! : null;
+          under?.remove();
           body.append(...li.childNodes);
-          li.classList.add(`${PREFIX}-avail-room-thumbed`);
-          li.append(thumb(r, !r.offering?.photo), body);
+          const row = under ? n("div", "avail-room-row") : li;
+          row.classList.add(`${PREFIX}-avail-room-thumbed`);
+          row.append(thumb(r, !r.offering?.photo), body);
+          if (under) li.append(row, under);
         }
         list.append(li);
       }
