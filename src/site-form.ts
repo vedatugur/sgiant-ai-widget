@@ -732,10 +732,16 @@ export interface SiteFormExtras {
   body?: () => Record<string, unknown>;
   /** A request for several rooms: which card's, the block's own refill, and
    *  what is asked for now. */
-  rooms?: { checkId: string; set(next: RoomsAsked): void; asked(): ReturnType<RoomsControl["asked"]> };
+  rooms?: {
+    checkId: string;
+    set(next: RoomsAsked): void;
+    asked(): ReturnType<RoomsControl["asked"]>;
+    /** 3.51.0: a later opening's prefill asks for nothing else. */
+    fits(prefill: Record<string, unknown>): boolean;
+  };
   /** 3.51.0: the named rate chosen on a card: a later press's, and the one
-   *  asked for now. */
-  rate?: { set(next: RateAsked | null): void; now(): { total: string; currency: string } | null };
+   *  asked for now. `follow`: the form was filled again, by no card. */
+  rate?: { set(next: RateAsked | null): void; follow(): void; now(): { total: string; currency: string } | null };
   /** 3.51.0: a block over the form's fields, on every step of it. */
   top?: HTMLElement;
   /** 3.35.0: a block of the page's own before the form's first field. */
@@ -869,6 +875,27 @@ function fitRows(box: HTMLTextAreaElement): void {
 
 /** The forms drawn, each with how to put values in later. */
 const prefillers = new WeakMap<HTMLElement, (prefill: Record<string, unknown>) => void>();
+
+/** The forms drawn, each with what is written in the fields it drew itself. */
+const writings = new WeakMap<HTMLElement, { read(): Map<string, Written>; put(from: Map<string, Written>): void }>();
+interface Written {
+  value: SiteFormValue;
+  /** The visitor wrote it, not a suggestion. */
+  theirs: boolean;
+}
+
+const blank = (v: SiteFormValue | undefined): boolean =>
+  !v || (typeof v === "object" && (Array.isArray(v) ? !v.length : !v.from && !v.to));
+
+/**
+ * What is written in one form, into another of the same definition that
+ * takes its place (3.51.0): the name, the e-mail, the note. The fields the
+ * page draws its own way are the new form's own, and so are files.
+ */
+export function keepTyped(from: HTMLElement, to: HTMLElement): void {
+  const said = writings.get(from)?.read();
+  if (said) writings.get(to)?.put(said);
+}
 
 /**
  * Put values into a form already drawn: the fields the page drew its own
@@ -1018,6 +1045,8 @@ export function buildSiteForm(input: {
   };
 
   const controls: Control[] = [];
+  /** The fields the form drew itself, for `keepTyped`. */
+  const written: Array<{ id: string; read(): Written; put(x: Written): void }> = [];
   let anyPrefilled = false;
   /** "Filled from your chat", once, at the top (under a held send's line). */
   let prefilledNote: HTMLElement | null = null;
@@ -1300,6 +1329,16 @@ export function buildSiteForm(input: {
     let ownSet: ((raw: unknown) => void) | undefined;
     if (!custom && own) {
       let changed = false;
+      written.push({
+        id: f.id,
+        read: () => ({ value: read() ?? "", theirs: changed }),
+        put: (x) => {
+          const v = prefillFor(f, x.value);
+          if (v === undefined || (!x.theirs && !blank(read()))) return;
+          own!(v);
+          changed = x.theirs;
+        },
+      });
       const mark = () => {
         changed = true;
       };
@@ -1346,6 +1385,18 @@ export function buildSiteForm(input: {
     for (const c of controls) recheck(c);
     refresh();
     settle();
+  });
+
+  writings.set(wrap, {
+    read: () => new Map(written.map((x) => [x.id, x.read()])),
+    put: (from) => {
+      for (const x of written) {
+        const v = from.get(x.id);
+        if (v) x.put(v);
+      }
+      refresh();
+      settle();
+    },
   });
 
   // The page's own block (3.35.0), before the first field; on a stepped

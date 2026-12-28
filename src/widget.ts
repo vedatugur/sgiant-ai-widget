@@ -142,6 +142,7 @@ import {
 import {
   buildSiteForm,
   parseSiteFormDirective,
+  keepTyped,
   prefillSiteForm,
   itemPrefill,
   readSiteForms,
@@ -5675,8 +5676,22 @@ export function createAiChatWidget(
     // A request for several rooms takes another choice from its own card;
     // one for other rooms, or for one room, is another form in its place.
     const openRooms = openNow ? roomsForms.get(openNow) : undefined;
-    const sameRooms = (openRooms?.checkId ?? "") === (several?.checkId ?? "");
-    if (page && openNow?.isConnected && !sameRooms) {
+    // A RATE CHANGES ON A CARD'S PRESS, OR WHEN THE FORM NO LONGER FITS IT
+    // (3.51.0). The page's button and the assistant say nothing of a rate:
+    // rooms chosen with theirs are shown again as they are, unless another
+    // room, stay or number of guests is asked for.
+    const pressed = placement === "availability";
+    const keptRooms =
+      !pressed && !several && !room && !about && !!openRooms?.asked().rooms.some((r) => r.rate) && openRooms.fits(prefill);
+    const sameRooms = keptRooms || (openRooms?.checkId ?? "") === (several?.checkId ?? "");
+    // A press with rates always wins. An open form that cannot carry them
+    // (the page's own, sent from the visit) gives its place to one that
+    // can, with what the visitor typed in it.
+    const rated = pressed && Boolean(rate ?? several?.rooms.some((r) => r.options.some((x) => x.rates)));
+    const cannotCarry = rated && (!sameRooms || openNow?.hasAttribute("data-offering") || (!several && openNow && !rateForms.has(openNow)));
+    const typedIn = page && openNow?.isConnected && cannotCarry ? openNow : null;
+    if (page && openNow?.isConnected && (!sameRooms || cannotCarry)) {
+      if (typedIn) formButtons.get(typedIn)?.remove();
       openNow.remove();
       openSiteForms.delete(def.id);
     }
@@ -5690,9 +5705,11 @@ export function createAiChatWidget(
       page &&
       openNow?.isConnected &&
       (openNow.getAttribute("data-offering") ?? "") === (about?.offeringId ?? "") &&
-      (several || prefillSiteForm(openNow, prefill))
+      (several || keptRooms || prefillSiteForm(openNow, prefill))
     ) {
-      rateForms.get(openNow)?.set(rate ?? null);
+      const said = rateForms.get(openNow);
+      if (pressed) said?.set(rate ?? null);
+      else said?.follow();
       // Waiting in the page's window: shown there again.
       if (!overPage(openNow)) openNow.scrollIntoView?.({ block: "nearest" });
       if (listed?.length) itemLists.get(openNow)?.add(listed);
@@ -5942,6 +5959,7 @@ export function createAiChatWidget(
       if (title) title.after(line);
       else node.prepend(line);
     }
+    if (typedIn) keepTyped(typedIn, node);
     openSiteForms.set(def.id, node);
     if (extras?.rooms) roomsForms.set(node, extras.rooms);
     if (extras?.rate) rateForms.set(node, extras.rate);

@@ -30,7 +30,7 @@ const three = (a: string, b: string, c: string) => [
 ];
 const price = (total: string) => ({ ...eur(total), nights: 3, taxesIncluded: true, asOf: "x" });
 const stay = { checkIn: "2027-06-15", checkOut: "2027-06-18", nights: 3, adults: 2, childrenAges: [] as number[] };
-const FORM = "7e3b1c90-4a2d-4f81-9b6e-2d5c8a1f0e94";
+const FORM = "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37";
 const card = (rooms: unknown[], more: object = {}) => ({
   v: 1,
   id: LEAD,
@@ -197,6 +197,8 @@ const mount = (page: Page, cards: Record<string, unknown>, o: { fields?: unknown
         return o.refuse ? json(o.refuse, 409) : json({ ok: true, id: "11111111-2222-4333-8444-666666666666", thanks: null }, 201);
       }
       if (url.includes("/site-forms")) return json(forms);
+      if (/form aç/.test(String(init?.body)))
+        return new Response([{ type: "text", d: `Buyurun.\n\n[[site-form:${JSON.stringify({ id: (forms as any).forms[0].id, prefill: w.__fill ?? {} })}]]` }, { type: "done" }].map((f) => JSON.stringify(f) + "\n").join(""));
       const d = `Baktım.\n\n${ids.map((id) => `[[availability:{"id":"${id}"}]]`).join("\n\n")}`;
       return new Response([{ type: "thread", threadId: "11111111-2222-4333-8444-555555555555" }, { type: "text", d }, { type: "done" }].map((f) => JSON.stringify(f) + "\n").join(""));
     };
@@ -204,7 +206,13 @@ const mount = (page: Page, cards: Record<string, unknown>, o: { fields?: unknown
     box.style.cssText = "height:100vh";
     document.body.style.margin = "0";
     document.body.append(box);
-    w.SgiantAiWidgetPage.createSitePage({ container: box, apiBase: "https://api.example", page: JSON.parse(v1), onEvent: (e: unknown) => w.__events.push(e) });
+    // The business's own header, with the page's own request button.
+    const head = document.createElement("header");
+    head.setAttribute("data-sgiant-aiw-slot", "opening");
+    head.innerHTML = `<button type="button" id="own" data-sgiant-aiw-request="${JSON.parse(v1).forms[0].id}">x</button>`;
+    box.append(head);
+    const submitExtras = () => ({ attribution: { v: 1, consent: "unset", visitId: "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e", landingPath: "/" } });
+    w.SgiantAiWidgetPage.createSitePage({ container: box, adopt: { slots: [head] }, submitExtras, apiBase: "https://api.example", page: JSON.parse(v1), onEvent: (e: unknown) => w.__events.push(e) });
     const b = document.querySelector<HTMLTextAreaElement>(".sgiant-aiw-input")!;
     b.value = "15-18 Haziran";
     b.closest("form")!.requestSubmit();
@@ -316,6 +324,73 @@ test("a second press fills the open form with its room and rate, and what was ty
     assert.match((await summary(page))[0]!, /^Deniz Odası/);
     assert.equal(await page.evaluate(`document.querySelector("[id$='-first']").value`), "Deniz");
     assert.deepEqual((await send(page)).rate, { checkId: LEAD, roomTypeId: "sea", kind: "non_refundable" });
+  }, BROWSER);
+});
+
+const own = (page: Page) => page.evaluate(`document.querySelector("#own").click()`);
+const settled = (page: Page) => page.evaluate("new Promise((r) => setTimeout(r, 500))");
+const forms = (page: Page) => page.evaluate<number>(`document.querySelectorAll(".${P}-site-form").length`);
+const value = (page: Page, id: string) => page.evaluate(`document.querySelector("[id$='-${id}']").value`);
+const ask = (page: Page, fill: object) =>
+  page.evaluate(`(() => { window.__fill = ${JSON.stringify(fill)}; const b = document.querySelector(".${P}-input"); b.value = "form aç"; b.closest("form").requestSubmit(); })()`);
+
+test("only a card's press, or a form that no longer fits it, changes the rate", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([1280, 900]);
+    // The page's own button after the card's: the same form, as it was.
+    assert.equal(await mount(page, { [LEAD]: card([GARDEN, SEA]) }), true);
+    await rate(page, `.${P}-avail-room`, "non_refundable");
+    await request(page, 0);
+    assert.ok(await until(page, `!!document.querySelector("${SUMMARY}")?.offsetParent`));
+    await own(page);
+    await settled(page);
+    assert.equal(await forms(page), 1);
+    assert.equal((await summary(page))[1], "İade edilemez · €380,00");
+    // The assistant opens it again, for the same stay, then for another.
+    await ask(page, { stay: { from: "2027-06-15", to: "2027-06-18" }, adults: "2" });
+    await settled(page);
+    await settled(page);
+    assert.equal(await forms(page), 1);
+    assert.equal((await summary(page))[1], "İade edilemez · €380,00");
+    const kept = await send(page);
+    assert.deepEqual(kept.rate, { checkId: LEAD, roomTypeId: "garden", kind: "non_refundable" });
+
+    await page.open([1280, 900]);
+    assert.equal(await mount(page, { [LEAD]: card([GARDEN, SEA]) }), true);
+    await rate(page, `.${P}-avail-room`, "non_refundable");
+    await request(page, 0);
+    assert.ok(await until(page, `!!document.querySelector("${SUMMARY}")?.offsetParent`));
+    await ask(page, { stay: { from: "2027-06-20", to: "2027-06-22" } });
+    assert.ok(await until(page, `!document.querySelector("${SUMMARY}").offsetParent`), "other dates: the card's rate is not theirs");
+    assert.equal("rate" in (await send(page)), false);
+  }, BROWSER);
+});
+
+test("a card's press wins over the form the page's button opened, and what was typed stays", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([1280, 900]);
+    const fields = [...FIELDS, field("note", "textarea", "Not", false, "message")];
+    assert.equal(await mount(page, { [LEAD]: card([GARDEN, SEA]) }, { fields }), true);
+    await own(page);
+    assert.ok(await until(page, `!!document.querySelector(".${P}-site-form")`));
+    await set(page, "first", "Ada");
+    await set(page, "email", "ada@example.invalid");
+    await set(page, "note", "Geç geleceğiz.");
+    await rate(page, `.${P}-avail-room`, "non_refundable");
+    await request(page, 0);
+    assert.ok(await until(page, `!!document.querySelector("${SUMMARY}")?.offsetParent`));
+    assert.equal(await forms(page), 1, "in its place");
+    assert.equal((await summary(page))[1], "İade edilemez · €380,00");
+    assert.deepEqual([await value(page, "first"), await value(page, "email"), await value(page, "note")], ["Ada", "ada@example.invalid", "Geç geleceğiz."]);
+    // What they typed is still theirs: a suggestion does not write over it.
+    await ask(page, { first: "Başka" });
+    await settled(page);
+    await settled(page);
+    assert.equal(await value(page, "first"), "Ada");
+    const sent = await send(page);
+    assert.deepEqual(sent.rate, { checkId: LEAD, roomTypeId: "garden", kind: "non_refundable" });
+    assert.equal(sent.threadId, "11111111-2222-4333-8444-555555555555", "from the conversation the card is in");
+    assert.equal(sent.answers.note, "Geç geleceğiz.");
   }, BROWSER);
 });
 
@@ -434,6 +509,10 @@ test("rooms chosen one after another each have their rate, and the total and the
     assert.deepEqual(await texts(page, `.${P}-br-room-price`), ["İade edilemez · €459,80", "€300,00"]);
     assert.deepEqual(await texts(page, `.${P}-br-room-cond`), ["Tamamı rezervasyonda karttan alınır. İptal ve iade yoktur."]);
     assert.equal(await page.evaluate(`!!document.querySelector("${SUMMARY}")`), false, "each room says its own");
+    // The page's own button shows the same rooms again, and their rates.
+    await own(page);
+    await settled(page);
+    assert.deepEqual(await texts(page, `.${P}-br-room-price`), ["İade edilemez · €459,80", "€300,00"]);
     // Changed in the form.
     await page.evaluate(`document.querySelector(".${P}-br-room-change").click()`);
     await page.evaluate(`(() => { const s = document.querySelector(".${P}-br-room select"); s.value = "garden"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);

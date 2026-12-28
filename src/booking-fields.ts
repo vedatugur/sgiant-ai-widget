@@ -297,6 +297,8 @@ export function bookingExtras(
       f.stay?.from !== at.stay.checkIn ||
       f.stay.to !== at.stay.checkOut ||
       (has("adults") && f.adults !== at.adults) ||
+      // A form that asks no ages is about the ones checked, if as many.
+      (!has("children_ages") && has("children") && (childrenNow ?? 0) !== at.childrenAges.length) ||
       (has("children_ages") && ages(f.childrenAges ?? []) !== ages(at.childrenAges))
     )
       return null;
@@ -661,6 +663,15 @@ export function bookingExtras(
             checkId: several.checkId,
             set: (next: RoomsAsked) => rooms?.set(next),
             asked: () => rooms?.asked() ?? { rooms: [], total: null },
+            fits: (prefill) => {
+              const f = sentFacts(def, prefill as Record<string, SiteFormValue>);
+              const guests = several.rooms.map((r) => r.adults);
+              return (
+                (!f.stay || (f.stay.from === several.stay.checkIn && f.stay.to === several.stay.checkOut)) &&
+                (!f.adults || f.adults === guests[0] || f.adults === guests.reduce((a, b) => a + b, 0)) &&
+                !f.room
+              );
+            },
           },
         }
       : {}),
@@ -679,6 +690,7 @@ export function bookingExtras(
               summary.set(next);
               followCard();
             },
+            follow: () => followCard(),
             now: () => rateNow()?.rate ?? null,
           },
         }
