@@ -340,8 +340,17 @@ test("a rate the server refuses is said in its own sentence", { skip: SKIP_WITHO
     assert.equal(await mount(page, { [LEAD]: card([GARDEN]) }, { refuse: { code: "RATE_NOT_SHOWN", message } }), true);
     await request(page, 0);
     assert.ok(await until(page, `!!document.querySelector("${SUMMARY}")?.offsetParent`));
+    // A consent of several lines keeps its own height over the refusal.
+    await page.evaluate(`document.querySelector(".${P}-site-form-consent span").append(" ${"Bilgilerimin bu talep için kullanılmasını kabul ediyorum. ".repeat(3)}")`);
     await send(page);
     assert.ok(await until(page, `document.body.innerText.includes(${JSON.stringify(message)})`));
+    assert.ok(
+      await page.evaluate(`(() => {
+        const c = document.querySelector(".${P}-site-form-consent"), said = [...document.querySelectorAll(".${P}-form-err")].find((e) => e.textContent === ${JSON.stringify(message)});
+        return c.offsetHeight > 60 && c.scrollHeight <= c.clientHeight + 1 && said.getBoundingClientRect().top >= c.getBoundingClientRect().bottom;
+      })()`),
+      "nothing is drawn over it"
+    );
   }, BROWSER);
 });
 

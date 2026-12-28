@@ -32,7 +32,7 @@ ${W} .${P}-sf-progress{flex:none;display:block;margin:0;padding:6px 32px 18px}
 ${W} .${P}-sf-progress-t{margin:0;font-size:15px}
 ${W} .${P}-sf-progress-bar{position:absolute;inset:0 0 auto;height:3px;margin:0;border-radius:0;background:color-mix(in srgb,var(--pg-accent) 14%,var(--pg-bg))}
 
-${F}{flex:0 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;gap:20px 16px;min-height:0;margin:0;padding:4px 32px 0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:12px 104px}
+${F}{flex:0 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:minmax(min-content,auto);align-content:start;gap:20px 16px;min-height:0;margin:0;padding:4px 32px 0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:12px 104px}
 ${F}>*{grid-column:1/-1}
 ${W} .${P}-sf-step:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 16px;margin:0}
 ${W} .${P}-site-form-field{grid-column:1/-1;min-width:0;margin:0}
