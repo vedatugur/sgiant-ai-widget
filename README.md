@@ -885,6 +885,14 @@ const page = createSitePage({
   card in an answer no longer takes the view to the end. A form the assistant
   opens lies over the page, as one the page's own button opens, and leaves a
   button in the conversation that brings it back with what was typed.
+- **Several rooms are chosen one after another** (3.50.0, page mode): the
+  availability card of a check for 2 to 4 rooms is ONE card. The open room
+  lists its room types with their photos and prices; choosing one closes it to
+  a line and opens the next, and the foot holds the total and the one button
+  that asks for them all. The request form opens with the chosen rooms as
+  lines, each with "Change". New words in `BookingWords`: `requestAll`,
+  `roomChange`, `roomNext`, `roomTaken`; `requestRooms`, `chooseRooms` and
+  `partyAskedTogether` are gone.
 - **One request for several items** (3.35.0, page mode): a form whose
   `severalItems` says so opens with a list of what the business offers; each
   item's button puts it on that list, and one request is sent. New words in
@@ -1650,12 +1658,11 @@ without `party` is drawn as before.
 all be had together the server puts `bookingRequest.rooms` on that first card
 (channel-calendar `several_rooms_in_one_request`): each room's guests and the
 room types free for them with their totals; the check's other cards say
-`partOf`. The card then has one request for all of them, a button under each
-room type's total ("Request these 2 rooms") and one that opens the same form
-with a type to choose per room; no card offers one room alone. In the form
-one block (`src/booking-rooms.ts`) stands for the dates, the guests and the
-room field: the dates, each room with its guests, its type and its price, and
-the total (the server's when every room is of one type, else the shown prices
+`partOf` and are not drawn. Since 3.50.0 the visitor chooses on that one card,
+a room after another, and one button asks for them all; it is on once each
+room has a type. In the form one block (`src/booking-rooms.ts`) stands for the
+dates, the guests and the room field: the dates, each room with its photo, its
+guests, the type chosen and its price ("Change" opens the list), and the total (the server's when every room is of one type, else the shown prices
 in whole cents). A type with too few rooms free is not offered twice
 (`atMost`; no count is said). Sent beside the answers: `party: { checkId,
 rooms: [roomTypeId | null, …] }`, never a guest or a price: the server reads

@@ -90,11 +90,11 @@ test("no room is chosen for the visitor, but the only one there is", () => {
 });
 
 test("every language has the words, and Turkish says talep, never istek", () => {
-  const keys = ["requestRooms", "chooseRooms", "partyAskedTogether", "roomType", "roomNoPrice", "roomsChooseForTotal", "roomsNoTotal", "roomsChange"] as const;
+  const keys = ["requestAll", "roomChange", "roomNext", "roomTaken", "roomType", "roomNoPrice", "roomsChooseForTotal", "roomsNoTotal", "roomsChange"] as const;
   for (const p of PAGE_LANGUAGE_PACKS) for (const k of keys) assert.ok(p.booking[k], `${p.code}.${k}`);
   const tr = PAGE_LANGUAGE_PACKS.find((p) => p.code === "tr")!.booking;
   const words = JSON.stringify(keys.map((k) => tr[k]));
-  assert.match(words, /talep/);
+  assert.match(words, /talep/i);
   assert.doesNotMatch(words, /istek/i);
 });
 
@@ -216,7 +216,7 @@ const mount = (page: Page, cards: unknown, refuse = false) =>
     b.value = "10-13 Temmuz iki oda";
     b.closest("form")!.requestSubmit();
     for (let i = 0; i < 160; i++) {
-      if (document.querySelectorAll(".sgiant-aiw-avail[data-state=available]").length === ids.length) return true;
+      if (document.querySelectorAll(".sgiant-aiw-avail:is([data-state=available],[data-state=part])").length === ids.length) return true;
       await new Promise((r) => setTimeout(r, 50));
     }
     return false;
@@ -240,25 +240,50 @@ const fillIn = (page: Page) =>
   })()`);
 const choose = (page: Page, i: number, id: string) =>
   page.evaluate(`(() => { const s = document.querySelectorAll(".${P}-br-room select")[${i}]; s.value = ${JSON.stringify(id)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+/** Choose a room type on the card, in the room that is open. */
+const pick = (page: Page, id: string) => page.evaluate(`document.querySelector(".${P}-avail-pick-choose[data-room-type=${id}]").click()`);
+const states = (page: Page) => page.evaluate<string[]>(`[...document.querySelectorAll(".${P}-avail-pick-room")].map((e) => e.dataset.state)`);
 const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
 
-test("the first card asks for both rooms in one request, and only the card and the room types are sent", { skip: SKIP_WITHOUT_CHROME }, async () => {
+test("one card asks for both rooms, one after another, and only the card and the room types are sent", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     await page.open([390, 844], { mobile: true });
     assert.equal(await mount(page, CARDS(true)), true);
-    const buttons = await texts(page, `.${P}-avail .${P}-avail-btn`);
-    assert.deepEqual(buttons, ["Bu 2 odayı talep et", "Her oda için oda tipi seç", "Başka tarih dene"], "no request for one of the rooms alone, on either card");
-    await press(page, "Bu 2 odayı talep et");
+    assert.equal(await page.evaluate(`[...document.querySelectorAll(".${P}-avail")].filter((e) => e.offsetParent).length`), 1, "the other room's card is not drawn beside it");
+    assert.deepEqual(await states(page), ["open", "waiting"], "nothing is chosen for the visitor");
+    assert.deepEqual(await texts(page, `.${P}-avail-pick-choose .${P}-avail-pick-type`), ["Bahçe Odası", "Aile Odası"]);
+    const send = `[...document.querySelectorAll(".${P}-avail-pick-foot button")][0]`;
+    assert.equal(await page.evaluate(`${send}.disabled`), true);
+    // One Aile is all there is: the other room is not offered it.
+    await pick(page, "family");
+    assert.deepEqual(await states(page), ["chosen", "open"]);
+    assert.deepEqual(await texts(page, `.${P}-avail-pick-choose .${P}-avail-pick-price`), ["€410,50", "€520,00"], "each room's own prices");
+    assert.deepEqual(await page.evaluate(`[...document.querySelectorAll(".${P}-avail-pick-choose")].filter((b) => b.disabled).map((b) => b.dataset.roomType)`), ["family"]);
+    assert.equal(await page.evaluate(`document.activeElement.textContent`), "Oda 22 yetişkin ve 1 çocuk (5 yaş)", "the next room has the focus");
+    await pick(page, "garden");
+    assert.deepEqual(await states(page), ["chosen", "chosen"]);
+    assert.match((await texts(page, `.${P}-avail-pick-sum`))[0]!, /2 oda için toplam€890,50/);
+    // Changed back: the server's own total for two of one type.
+    await page.evaluate(`document.querySelector(".${P}-avail-pick-change").click()`);
+    assert.deepEqual(await states(page), ["open", "chosen"]);
+    await pick(page, "garden");
+    assert.match((await texts(page, `.${P}-avail-pick-sum`))[0]!, /€770,75/);
+    assert.equal(await page.evaluate(`document.activeElement === ${send}`), true);
+    assert.deepEqual(await page.evaluate(`window.__events.filter((e) => e.type === "select_item").map((e) => [e.roomId, e.price])`), [["family", "480.00"], ["garden", "410.50"], ["garden", "360.25"]]);
+    await press(page, "Talep et");
     assert.ok(await until(page, `document.querySelectorAll(".${P}-br-room").length === 2`));
     assert.deepEqual(await texts(page, `.${P}-br-room-guests`), ["2 yetişkin", "2 yetişkin ve 1 çocuk (5 yaş)"]);
+    assert.deepEqual(await texts(page, `.${P}-br-room-type`), ["Bahçe Odası", "Bahçe Odası"]);
     assert.deepEqual(await texts(page, `.${P}-br-room-price`), ["€360,25", "€410,50"]);
     assert.match((await texts(page, `.${P}-br-rooms-sum`))[0]!, /2 oda için toplam€770,75/);
+    assert.equal(await page.evaluate(`[...document.querySelectorAll(".${P}-br-room select")].filter((e) => e.offsetParent).length`), 0, "what was chosen is said, not asked again");
+    await page.evaluate(`document.querySelector(".${P}-br-room-change").click()`);
+    assert.equal(await page.evaluate(`document.activeElement === document.querySelector(".${P}-br-room select")`), true);
     // The form's own guest and room fields are not drawn beside it.
     assert.deepEqual(
       await page.evaluate(`[...document.querySelectorAll(".${P}-site-form .${P}-field-row, .${P}-site-form [class*='field-label']")].filter((e) => e.offsetParent && /Yetişkin|Çocuk|Oda tipi/.test(e.textContent)).length`),
       0
     );
-    // One Aile is all there is: once chosen, the other room is not offered it.
     await choose(page, 0, "family");
     assert.match((await texts(page, `.${P}-br-rooms-sum`))[0]!, /€890,50/);
     assert.deepEqual(await page.evaluate(`[...document.querySelectorAll(".${P}-br-room select")[1].options].filter((o) => o.disabled).map((o) => o.value)`), ["family"]);
@@ -279,18 +304,45 @@ test("the first card asks for both rooms in one request, and only the card and t
   }, BROWSER);
 });
 
-test("the button that chooses opens with no room chosen, and a second press on a total fills the open form", { skip: SKIP_WITHOUT_CHROME }, async () => {
+test("a room's only type is chosen for it, and a second press fills the open form", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     await page.open([1280, 900]);
-    assert.equal(await mount(page, CARDS(true)), true);
-    await press(page, "Her oda için oda tipi seç");
-    assert.ok(await until(page, `document.querySelectorAll(".${P}-br-room").length === 2`));
-    assert.equal((await texts(page, `.${P}-br-rooms-sum`))[0], "Toplamı görmek için her odanın tipini seçin.");
+    const cards = CARDS(true) as any;
+    cards[LEAD].bookingRequest.rooms = [ROOMS[0], { ...ROOMS[1], options: ROOMS[1]!.options.slice(0, 1) }];
+    assert.equal(await mount(page, cards), true);
+    assert.deepEqual(await states(page), ["open", "chosen"]);
+    assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-avail-pick-change").length`), 0, "nothing to change it to");
+    await pick(page, "family");
+    await press(page, "Talep et");
+    assert.ok(await until(page, `/890,50/.test(document.querySelector(".${P}-br-rooms-sum")?.textContent ?? "")`));
     await page.evaluate(`(() => { const f = document.querySelector("[id$='-first']"); f.value = "Deniz"; f.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-    await press(page, "Bu 2 odayı talep et");
+    await page.evaluate(`document.querySelector(".${P}-avail-pick-change").click()`);
+    await pick(page, "garden");
+    await press(page, "Talep et");
     assert.ok(await until(page, `/770,75/.test(document.querySelector(".${P}-br-rooms-sum").textContent)`));
     assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-site-form").length`), 1);
     assert.equal(await page.evaluate(`document.querySelector("[id$='-first']").value`), "Deniz", "what was typed stays");
+  }, BROWSER);
+});
+
+test("a price that comes later keeps what was chosen", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([390, 844], { mobile: true });
+    const cards = CARDS(true) as any;
+    const done = structuredClone(cards[LEAD]);
+    cards[LEAD].priceState = "pending";
+    cards[LEAD].retryAfterMs = 1000;
+    cards[LEAD].rooms = cards[LEAD].rooms.map((r: any) => ({ ...r, price: null }));
+    cards[LEAD].party = { ...cards[LEAD].party, totals: [], complete: false };
+    cards[LEAD].bookingRequest.rooms = ROOMS.map((r) => ({ ...r, options: r.options.map((x) => ({ ...x, price: null })) }));
+    assert.equal(await mount(page, cards), true);
+    await pick(page, "garden");
+    assert.deepEqual(await texts(page, `.${P}-avail-pick-price`), ["…", "…", "…"]);
+    await page.evaluate(`(() => { const f = window.fetch; window.fetch = (i, n) => String(i.url ?? i).includes("/availability/${LEAD}") ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify(done))})) : f(i, n); })()`);
+    assert.ok(await until(page, `/360,25/.test(document.querySelector(".${P}-avail-pick").textContent)`, 12000));
+    assert.deepEqual(await states(page), ["chosen", "open"]);
+    await pick(page, "garden");
+    assert.match((await texts(page, `.${P}-avail-pick-sum`))[0]!, /€770,75/);
   }, BROWSER);
 });
 
@@ -298,7 +350,9 @@ test("rooms gone since are checked again together, with their own guests", { ski
   await withBrowser(async (page) => {
     await page.open([1280, 900]);
     assert.equal(await mount(page, CARDS(true), true), true);
-    await press(page, "Bu 2 odayı talep et");
+    await pick(page, "garden");
+    await pick(page, "garden");
+    await press(page, "Talep et");
     assert.ok(await until(page, `document.querySelectorAll(".${P}-br-room").length === 2`));
     await fillIn(page);
     assert.ok(await until(page, `/Bu tarihler doldu/.test(document.querySelector(".${P}-site-form").textContent)`));
@@ -307,8 +361,8 @@ test("rooms gone since are checked again together, with their own guests", { ski
     const check = await page.evaluate<Record<string, unknown>>("window.__checks[0]");
     assert.deepEqual(check.rooms, [{ adults: 2, childrenAges: [] }, { adults: 2, childrenAges: [5] }]);
     assert.equal(check.adults, 2);
-    // Both rooms' cards are drawn again, as the assistant's check draws them.
-    assert.ok(await until(page, `document.querySelectorAll(".${P}-avail[data-state=available]").length === 4`));
+    // One card for both again, as the assistant's check draws it.
+    assert.ok(await until(page, `[...document.querySelectorAll(".${P}-avail[data-state=available]")].filter((e) => e.offsetParent).length === 2`));
   }, BROWSER);
 });
 
