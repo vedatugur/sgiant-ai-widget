@@ -666,9 +666,16 @@ export function bookingExtras(
             fits: (prefill) => {
               const f = sentFacts(def, prefill as Record<string, SiteFormValue>);
               const guests = several.rooms.map((r) => r.adults);
+              // A child the rooms were not checked with is another request:
+              // kept, the form would leave the child out and say nothing.
+              const kids = several.rooms.map((r) => r.childrenAges.length);
+              const kidsField = def.fields.find((x) => x.role === "children");
+              const named = kidsField ? (prefill as Record<string, unknown>)[kidsField.id] : undefined;
+              const asked = f.childrenAges?.length ?? (named == null || named === "" ? null : Number(named));
               return (
                 (!f.stay || (f.stay.from === several.stay.checkIn && f.stay.to === several.stay.checkOut)) &&
                 (!f.adults || f.adults === guests[0] || f.adults === guests.reduce((a, b) => a + b, 0)) &&
+                (asked === null || asked === kids[0] || asked === kids.reduce((a, b) => a + b, 0)) &&
                 !f.room
               );
             },

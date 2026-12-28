@@ -537,6 +537,39 @@ test("no Turkish sentence of the window holds a semicolon", () => {
   walk(WIDGET_OPTION_WORDS_TR);
 });
 
+test("rooms checked without a child are not kept for a family that has one", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([1280, 900]);
+    const option = (r: typeof GARDEN, total = r.price!.total, rates: unknown = r.rates) => ({ roomTypeId: r.id, name: r.name, price: eur(total), ...(rates ? { rates } : {}) });
+    const PLAIN = { roomTypeId: "loft", name: "Çatı Odası", price: eur("300.00") };
+    const rooms = [
+      { adults: 2, childrenAges: [], checkId: LEAD, options: [option(GARDEN), option(SEA)] },
+      { adults: 1, childrenAges: [], checkId: OTHER, options: [option(SEA), PLAIN] },
+    ];
+    const lead = card([GARDEN, SEA], {
+      party: { rooms: rooms.map(({ adults, childrenAges, checkId }) => ({ adults, childrenAges, checkId })), totals: [], complete: true },
+    });
+    (lead.bookingRequest as Record<string, unknown>).rooms = rooms;
+    assert.equal(await mount(page, { [LEAD]: lead, [OTHER]: { ...card([SEA]), id: OTHER, partOf: LEAD } }), true);
+    const pick = (id: string) => page.evaluate(`document.querySelector(".${P}-avail-pick-choose[data-room-type=${id}]").click()`);
+    await pick("garden");
+    await rate(page, `.${P}-avail-pick-room:nth-child(1)`, "pay_cash");
+    await pick("loft");
+    await page.evaluate(`document.querySelector(".${P}-avail-pick-foot button").click()`);
+    assert.ok(await until(page, `document.querySelectorAll(".${P}-br-room").length === 2`));
+    const stay = { from: "2027-06-15", to: "2027-06-18" };
+    // The same stay and guests: the rooms and their rates stay.
+    await ask(page, { stay, adults: "3", kids: "0" });
+    await settled(page);
+    await settled(page);
+    assert.equal((await texts(page, `.${P}-br-room-price`))[0], "Nakit ödeme · €360,00");
+    // With a child: another request, and the form asks for the child.
+    await ask(page, { stay, adults: "3", kids: "1", ages: "6" });
+    assert.ok(await until(page, `!document.querySelector(".${P}-br-room") && !!document.querySelector("[id$='-kids-n']")`));
+    assert.equal(String(await value(page, "kids-n")), "1");
+  }, BROWSER);
+});
+
 test("rooms chosen one after another each have their rate, and the total and the request follow", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
     await page.open([390, 844], { mobile: true });
