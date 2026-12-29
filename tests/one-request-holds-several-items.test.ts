@@ -21,7 +21,7 @@ const V1 = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "site-p
 const KEY = V1.siteKey as string;
 const STORE = `aiw:v1:site:${KEY}`;
 const P = "sgiant-aiw";
-const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage", pressesForms: true };
 const SUBMISSION = "7a2b3c4d-5e6f-4a8b-9c0d-1e2f3a4b5c6d";
 const FORM = V1.forms[1].id as string;
 const ID = (n: number) => `2f8a6c4e-9d1b-4e37-a6c2-00000000000${n}`;

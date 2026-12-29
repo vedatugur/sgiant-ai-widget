@@ -336,9 +336,9 @@ ${pg} .${P}-page-lead .${P}-page-chip-t{min-width:0;white-space:normal;overflow-
 @media (max-width:639px){
   ${pg} .${P}-page-lead .${P}-page-chip{flex:1 1 auto;justify-content:center}
 }
-${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main{background:var(--pg-accent);border-color:var(--pg-accent);color:var(--pg-on-accent);box-shadow:none}
+${pg} :is(.${P}-page-lead,.${P}-page-reoffer) .${P}-page-chip.${P}-page-chip-main{background:var(--pg-accent);border-color:var(--pg-accent);color:var(--pg-on-accent);box-shadow:none}
 @media (hover:hover) and (pointer:fine){
-  ${pg} .${P}-page-lead .${P}-page-chip.${P}-page-chip-main:hover{border-color:var(--pg-accent);filter:brightness(1.06)}
+  ${pg} :is(.${P}-page-lead,.${P}-page-reoffer) .${P}-page-chip.${P}-page-chip-main:hover{border-color:var(--pg-accent);filter:brightness(1.06)}
 }
 /* How to reach the business. */
 ${pg} .${P}-page-contact{display:flex;flex-direction:column;gap:8px}

@@ -74,7 +74,7 @@ const ask = (page: Page, q: string) =>
     return window.__states.at(-1);
   })()`);
 
-const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage", pressesForms: true };
 
 test(
   "in a browser: it asks only the page's own routes, with the pass and the page's language",

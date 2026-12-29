@@ -565,6 +565,8 @@ test(
       assert.ok(await until(page, `!document.querySelector(".${P}-form-window") && document.querySelector(".${P}-log .${P}-site-form")`));
       // A form the assistant opened is about nothing in particular.
       await ask(page, "Bir talep daha");
+      assert.ok(await until(page, `document.querySelector(".${P}-page-reoffer button")`));
+      await page.evaluate(`document.querySelector(".${P}-page-reoffer button").click()`);
       assert.ok(await until(page, `document.querySelectorAll(".${P}-site-form form").length === 1 && document.querySelectorAll(".${P}-site-form").length === 2`));
       assert.equal(await page.evaluate(`[...document.querySelectorAll(".${P}-site-form")].pop().querySelector(".${P}-site-form-about")`), null);
       await send(page);

@@ -199,9 +199,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.51.0 (from 55dfc9ec…, 2026-12-28): rules were ADDED for a room's named prices
   // (`rates`, `rate-*`) and the form's word of the chosen one (`br-rate*`, `br-room-cond`).
   // A total keeps its own place (`rate-total`'s least width), so a wide typeface moves nothing.
+  // Moved for 3.52.0 (from 52218989…, 2026-12-29): the button a reply's form waits behind is
+  // filled, as the page's first request is.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "522189892a8f621108114e5ccf95e7529ccf49469d9692c5f219698bec09738a"
+    "22c91e70862b4443547e026e529a1795b86199c0b85737b90bd1e045bc44628c"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
@@ -375,7 +377,7 @@ test("the host's glass (pageGlassShellCss): colours, edges, shadows, a mask and 
 /* ─── In a browser ──────────────────────────────────────────────────────── */
 
 const V1 = readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8");
-const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage", pressesForms: true };
 
 const mount = (page: Page, o: { look?: string; form?: boolean; patch?: Record<string, unknown> } = {}) =>
   page.evaluate(`(${async (v1: string, o: Record<string, any>) => {
@@ -1193,9 +1195,11 @@ test(
             await new Promise((r) => setTimeout(r, 300));
             const root = document.querySelector(".${P}-page").getBoundingClientRect();
             const bar = document.querySelector(".${P}-page-top").getBoundingClientRect();
-            const box = document.querySelector(".${P}-form-row").getBoundingClientRect();
+            // The form lies over the page, message box and all: what is left is its window's.
+            const win = document.querySelector(".${P}-form-window").getBoundingClientRect();
+            const fields = f.closest("form").getBoundingClientRect();
             const at = f.getBoundingClientRect();
-            const out = { fixed: getComputedStyle(document.querySelector(".${P}-page")).position, focused: document.activeElement === f, inView: at.top >= bar.bottom - 0.5 && at.bottom <= Math.min(box.top, root.bottom) + 0.5 };
+            const out = { fixed: getComputedStyle(document.querySelector(".${P}-page")).position, focused: document.activeElement === f, inView: win.bottom <= root.bottom + 0.5 && at.top >= Math.max(bar.top, fields.top) - 0.5 && at.bottom <= win.bottom + 0.5 };
             __vv.height = 812; __vv.dispatchEvent(new Event("resize"));
             await new Promise((r) => setTimeout(r, 200));
             return out;

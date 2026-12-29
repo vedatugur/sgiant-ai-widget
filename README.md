@@ -893,6 +893,11 @@ const page = createSitePage({
   lines, each with "Change". New words in `BookingWords`: `requestAll`,
   `roomChange`, `roomNext`, `roomTaken`; `requestRooms`, `chooseRooms` and
   `partyAskedTogether` are gone.
+- **A form the assistant offers waits for a press** (3.52.0, page mode): a
+  reply's `[[site-form]]` draws a button named by the form under the reply,
+  and the form opens when it is pressed, never by itself. One button for a
+  form, under the newest reply that offers it. The visit's `form_open` event
+  follows the press. A window that is not a page opens it as before.
 - **A room may have up to three named prices** (3.51.0, page mode): the
   standard one, a non-refundable one and one paid in cash, all under the room
   with their conditions open, as one group of radio buttons. The standard one

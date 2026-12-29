@@ -42,7 +42,7 @@ export const FORMS = {
   ],
 };
 
-export const PAGE_BROWSER = { global: "SgiantAiWidgetPage" } as const;
+export const PAGE_BROWSER = { global: "SgiantAiWidgetPage", pressesForms: true } as const;
 
 export interface StandIn {
   look?: "glass" | "plain";

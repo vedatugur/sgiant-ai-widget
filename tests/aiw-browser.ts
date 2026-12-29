@@ -67,7 +67,18 @@ export interface BrowserOptions {
   bundle?: string;
   /** The global it defines, waited for before a case runs. */
   global?: string;
+  /** Presses the button a form waits behind (3.52.0) as soon as a reply draws
+   *  it, for a case about the form and not about how it is opened. */
+  pressesForms?: boolean;
 }
+
+const PRESS_FORMS = `new MutationObserver(() => {
+  if (document.querySelector(".sgiant-aiw-form-window .sgiant-aiw-site-form")) return;
+  for (const b of document.querySelectorAll(".sgiant-aiw-page-reoffer button:not([data-pressed])")) {
+    b.setAttribute("data-pressed", "");
+    b.click();
+  }
+}).observe(document.documentElement, { childList: true, subtree: true }), true`;
 
 export async function withBrowser(
   fn: (page: Page) => Promise<void>,
@@ -165,6 +176,7 @@ export async function withBrowser(
         // Both: a tab keeps its session storage across a navigation, so a
         // conversation kept by one case would be restored in the next.
         await evaluate("localStorage.clear(); sessionStorage.clear()");
+        if (options.pressesForms) await evaluate(PRESS_FORMS);
       },
       async next() {
         await send("Page.navigate", { url: `${pathToFileURL(harness)}?${++seq}` }, sessionId);

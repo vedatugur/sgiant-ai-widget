@@ -2238,16 +2238,16 @@ function build(
         );
       },
       partNames: new Set(PAGE_PART_NAMES),
-      // The form a kept conversation ended on (3.19.0): a button named by
-      // the form, as the opening view's requests are.
-      drawReoffer(formId, open) {
-        const f = page.forms.find((x) => x.id === formId);
-        if (!f) return null;
+      // The form a reply offers (3.52.0), or a kept conversation ended on
+      // (3.19.0): a button named by the form, as the opening view's requests.
+      drawReoffer(formId, open, named) {
+        const name = page.forms.find((x) => x.id === formId)?.name ?? named;
+        if (!name) return null;
         const row = node("div", "page-chips page-reoffer");
-        const b = node("button", "page-chip page-chip-req");
+        const b = node("button", "page-chip page-chip-req page-chip-main");
         b.type = "button";
         b.innerHTML = ICON.form;
-        b.append(document.createTextNode(f.name));
+        b.append(node("span", "page-chip-t", name));
         b.addEventListener("click", () => {
           b.disabled = true;
           void open().then(() => {

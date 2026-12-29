@@ -364,8 +364,17 @@ const own = (page: Page) => page.evaluate(`document.querySelector("#own").click(
 const settled = (page: Page) => page.evaluate("new Promise((r) => setTimeout(r, 500))");
 const forms = (page: Page) => page.evaluate<number>(`document.querySelectorAll(".${P}-site-form").length`);
 const value = (page: Page, id: string) => page.evaluate(`document.querySelector("[id$='-${id}']").value`);
-const ask = (page: Page, fill: object) =>
-  page.evaluate(`(() => { window.__fill = ${JSON.stringify(fill)}; const b = document.querySelector(".${P}-input"); b.value = "form aç"; b.closest("form").requestSubmit(); })()`);
+/** A question whose reply offers the form, and the press on its button (3.52.0). */
+const ask = async (page: Page, fill: object) => {
+  await page.evaluate(`(() => {
+    window.__fill = ${JSON.stringify(fill)};
+    document.querySelectorAll(".${P}-page-reoffer").forEach((r) => r.setAttribute("data-old", ""));
+    const b = document.querySelector(".${P}-input"); b.value = "form aç"; b.closest("form").requestSubmit();
+  })()`);
+  const offer = `document.querySelector(".${P}-page-reoffer:not([data-old]) button")`;
+  assert.ok(await until(page, `!!${offer}`), "the reply offers the form");
+  await page.evaluate(`${offer}.click()`);
+};
 
 test("only a card's press, or a form that no longer fits it, changes the rate", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {

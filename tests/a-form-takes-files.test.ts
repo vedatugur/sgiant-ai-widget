@@ -37,7 +37,7 @@ import { WIDGET_LABELS_TR } from "../dist/labels-tr.js";
 
 const V1 = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8"));
 const P = "sgiant-aiw";
-const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage", pressesForms: true };
 const THREAD = "11111111-2222-4333-8444-555555555555";
 const FORM_ID = "7d1c2b3a-4e5f-4a6b-9c8d-0e1f2a3b4c5d";
 const MB = 1024 * 1024;

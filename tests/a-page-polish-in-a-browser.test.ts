@@ -12,7 +12,7 @@ import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser, type Page } from "./aiw-
 
 const V1 = readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8");
 const P = "sgiant-aiw";
-const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage", pressesForms: true };
 const FORM = "4b9e0c2a-7d51-4f3e-9a6b-2c8d1e0f5a37";
 const CARD = "6c1d0f3a-5e2b-4a7c-8d90-0a1b2c3d4e5f";
 /** A square logo, so a box that followed the picture would be 32x32. */

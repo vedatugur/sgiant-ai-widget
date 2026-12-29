@@ -23,7 +23,7 @@ import { WIDGET_LABELS_TR } from "../dist/labels-tr.js";
 
 const V1 = readFileSync(join(import.meta.dirname, "fixtures", "site-page.v1.json"), "utf8");
 const P = "sgiant-aiw";
-const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage", pressesForms: true };
 const THREAD = "11111111-2222-4333-8444-555555555555";
 const API = "https://api.example";
 const mock = createPageMock({ loadFixture: async () => ({}), assets: "x", pageAddress: () => "x" });

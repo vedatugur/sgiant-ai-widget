@@ -206,10 +206,11 @@ export interface PageHooks {
    *  shows it so; false for one the conversation has drawn. `opener` has the
    *  focus back; without it, the page's own button that was pressed. */
   overForm?(node: HTMLElement, opener?: HTMLElement | null): boolean;
-  /** A button that opens again a form a kept conversation ended on
-   *  (3.19.0), or null when the page cannot name that form. `open` draws
-   *  it as the assistant's own did. */
-  drawReoffer?(formId: string, open: () => Promise<"opened" | "failed">): HTMLElement | null;
+  /** The button of the form a reply offers (3.52.0), or a kept conversation
+   *  ended on (3.19.0). The page names the forms it lists; `name` is for one
+   *  only the assistant offers, and without it null. `open` opens it, sent
+   *  from the conversation. */
+  drawReoffer?(formId: string, open: () => Promise<"opened" | "failed">, name?: string): HTMLElement | null;
   /** What the page adds to one form (a booking request's own controls).
    *  `inConversation` false (3.20.0): sent from the page's visit, where no
    *  availability check can be made, so none is offered. */

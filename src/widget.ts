@@ -3613,14 +3613,53 @@ export function createAiChatWidget(
       t = d.stripped;
     }
     if (!spec?.id) return;
-    const ask = spec;
-    const button = page.drawReoffer(ask.id, () =>
-      openSiteForm(ask, undefined, undefined, "reoffer").then((out) => {
-        if (out === "opened") button?.remove();
+    offerSiteForm(spec, "reoffer");
+  }
+  /**
+   * A FORM WAITS FOR A PRESS (3.52.0, the owner, 2026-12-29): on a page the
+   * assistant's `[[site-form]]` draws a button named by the form under its
+   * reply, as a reload does, and the form opens when it is pressed. Until
+   * 3.51.0 it opened by itself, over a conversation the visitor was reading.
+   * One button for a form: the newest reply's. False in a window that is not
+   * a page, which has no such button.
+   */
+  function offerSiteForm(ask: SiteFormDirective, placement: "assistant" | "reoffer"): boolean {
+    if (!page?.drawReoffer || !threadId || !ask.id) return false;
+    if (drawFormOffer(ask, placement)) return true;
+    // A form only the assistant offers is not in the page's own list: its
+    // name is read with the forms. One that is not there gets no button, and
+    // neither does one whose conversation went on or was cleared meanwhile.
+    const said = history.length;
+    const from = threadId;
+    void readForms().then((list) => {
+      const name = list?.forms.find((f) => f.id === ask.id)?.name;
+      const asked = history.slice(said).some((m) => m.role === "user");
+      if (name && !asked && threadId === from && alive.signal.aborted === false) drawFormOffer(ask, placement, name);
+    });
+    return true;
+  }
+  function drawFormOffer(ask: SiteFormDirective, placement: "assistant" | "reoffer", name?: string): boolean {
+    const id = ask.id;
+    const button = page?.drawReoffer?.(id, () =>
+      openSiteForm(ask, undefined, undefined, placement).then((out) => {
+        if (out === "opened") {
+          button?.remove();
+          if (formOffers.get(id) === button) formOffers.delete(id);
+        }
         return out;
-      })
+      }),
+      name
     );
-    if (button) log.appendChild(button);
+    if (!button) return false;
+    formOffers.get(id)?.remove();
+    // One put away with what was typed in it: this button is its way back,
+    // and opening it draws its own again.
+    const waiting = openSiteForms.get(id);
+    if (waiting) formButtons.get(waiting)?.remove();
+    formOffers.set(id, button);
+    log.appendChild(button);
+    scrollDown();
+    return true;
   }
   function paintOpeningView(): void {
     if (history.length) {
@@ -5306,7 +5345,7 @@ export function createAiChatWidget(
     }
     // A business's own form (#550): stripped always, drawn only on its site,
     // in a conversation that has an id to send it from.
-    // Every one is stripped; the first is the one opened.
+    // Every one is stripped; the first is the one offered (a page) or opened.
     let siteForm = parseSiteFormDirective(t);
     let firstSiteForm: SiteFormDirective | null = null;
     for (let i = 0; siteForm && i < 4; i++) {
@@ -5314,7 +5353,8 @@ export function createAiChatWidget(
       firstSiteForm ??= siteForm.spec;
       siteForm = parseSiteFormDirective(t);
     }
-    if (opts.siteForms && firstSiteForm?.id) void openSiteForm(firstSiteForm);
+    if (opts.siteForms && firstSiteForm?.id && !offerSiteForm(firstSiteForm, "assistant"))
+      void openSiteForm(firstSiteForm);
     const form = parseFormDirective(t);
     if (form) {
       // Same rule: the markup never survives to the reader, with or without a
@@ -5584,6 +5624,21 @@ export function createAiChatWidget(
    * happened to be a single text-ish box.
    */
 
+  /** The business's forms as they are now, or null. */
+  async function readForms(): Promise<ReturnType<typeof readSiteForms>> {
+    const sf = opts.siteForms;
+    if (!sf) return null;
+    try {
+      const res = await fetch(
+        `${sf.formsUrl}?siteKey=${encodeURIComponent(sf.siteKey)}${page?.formsQuery ?? ""}`,
+        { credentials: "omit" }
+      );
+      return res.ok ? readSiteForms(await res.json()) : null;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Open the business's form the assistant named (#550): read the site's
    * forms now, so the one drawn is the one in the app; nothing is drawn when
@@ -5626,11 +5681,15 @@ export function createAiChatWidget(
       if (placement !== "assistant" && placement !== "reoffer") return page.overForm(form);
       const row =
         formButtons.get(form) ??
-        page.drawReoffer?.(form.getAttribute("data-site-form") ?? "", async () => {
-          if (!page.overForm?.(form, row?.querySelector("button") ?? null)) return "failed";
-          page.onForm({ kind: "open", def: def!, refilled: true, ...aboutId, ...placed });
-          return "opened";
-        }) ??
+        page.drawReoffer?.(
+          form.getAttribute("data-site-form") ?? "",
+          async () => {
+            if (!page.overForm?.(form, row?.querySelector("button") ?? null)) return "failed";
+            page.onForm({ kind: "open", def: def!, refilled: true, ...aboutId, ...placed });
+            return "opened";
+          },
+          def!.name
+        ) ??
         null;
       if (!row || !page.overForm(form, row.querySelector("button"))) return false;
       formButtons.set(form, row);
@@ -5638,16 +5697,7 @@ export function createAiChatWidget(
       scrollDown();
       return true;
     };
-    let list: ReturnType<typeof readSiteForms> = null;
-    try {
-      const res = await fetch(
-        `${sf.formsUrl}?siteKey=${encodeURIComponent(sf.siteKey)}${page?.formsQuery ?? ""}`,
-        { credentials: "omit" }
-      );
-      if (res.ok) list = readSiteForms(await res.json());
-    } catch {
-      list = null;
-    }
+    const list = await readForms();
     const def = list?.forms.find((f) => (spec.id === BOOKING_FORM ? f.kind === "booking_request" : f.id === spec.id));
     if (!list || !def) return "failed";
     // A file field's uploads belong to a conversation: such a form is sent
@@ -6003,6 +6053,8 @@ export function createAiChatWidget(
   const formButtons = new WeakMap<HTMLElement, HTMLElement>();
   /** The forms drawn and not sent, by form id (a page's card fills them). */
   const openSiteForms = new Map<string, HTMLElement>();
+  /** The button each form waits behind (3.52.0), by form. */
+  const formOffers = new Map<string, HTMLElement>();
   /** Of the open booking requests, the ones for several rooms. */
   /** Of the open forms, the lists of the ones for several items. */
   const itemLists = new WeakMap<HTMLElement, ItemsControl>();

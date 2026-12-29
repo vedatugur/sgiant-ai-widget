@@ -198,7 +198,7 @@ const until = (page: Page, cond: string, ms = 5000) =>
     return false;
   })()`);
 
-const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage" };
+const BROWSER = { bundle: PAGE_BUNDLE, global: "SgiantAiWidgetPage", pressesForms: true };
 
 test("the first card of a several-room check says the rooms and the server's totals", { skip: SKIP_WITHOUT_CHROME }, async () => {
   await withBrowser(async (page) => {
@@ -249,7 +249,13 @@ test("the reception form takes the server's prefill in every field, and a second
     assert.deepEqual(one, { name: "", phone: "", email: "", language: "Türkçe", from: "2027-06-12", to: "2027-06-16", guests: "2 yetişkin", summary: first.summary, rows: 3, urgent: true });
     // The visitor changes the guests; the rest stays the server's.
     await page.evaluate(`(() => { const g = document.querySelector("[id$='-guests']"); g.value = "2 yetişkin ve köpeğimiz"; g.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    // The next reply offers the form again: pressed, it is the one that is open.
+    await page.evaluate(`document.querySelectorAll(".sgiant-aiw-page-reoffer").forEach((r) => r.setAttribute("data-old", ""))`);
     await ask(page, "Transfer de lazım");
+    const offer = `document.querySelector(".sgiant-aiw-page-reoffer:not([data-old]) button")`;
+    assert.ok(await until(page, `!!${offer}`));
+    await page.evaluate(`${offer}.click()`);
+    assert.ok(await until(page, `/transfer/.test(document.querySelector("[id$='-summary']").value)`));
     assert.equal(await page.evaluate(`document.querySelectorAll("[id$='-summary']").length`), 1, "the same form, refilled");
     const two = await values();
     assert.equal(two.summary, second.summary);
