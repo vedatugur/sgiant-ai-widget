@@ -19,7 +19,8 @@ import {
  */
 
 test("plus-jakarta-sans is the fourteenth pair, after the thirteen", () => {
-  assert.equal(TYPEFACE_IDS.length, 15, "and jost after it (3.45.0)");
+  assert.equal(TYPEFACE_IDS.length, 16, "and jost (3.45.0) and outfit (3.54.0) after it");
+  assert.equal(TYPEFACE_IDS[15], "outfit");
   assert.equal(TYPEFACE_IDS[14], "jost");
   assert.equal(TYPEFACE_IDS[13], "plus-jakarta-sans");
   const pair = TYPEFACE_PAIRS["plus-jakarta-sans"];
@@ -55,4 +56,13 @@ test("a Turkish page preloads both files, an English one the Latin, a Russian on
   assert.deepEqual(typefacePreloads("plus-jakarta-sans", undefined, "en"), ["/fonts/plus-jakarta-sans@2.071/plus-jakarta-sans-latin-wght-normal.woff2"]);
   assert.equal(typefacePreloads("plus-jakarta-sans", undefined, "tr").length, 2);
   assert.deepEqual(typefacePreloads("plus-jakarta-sans", undefined, "ru"), []);
+});
+
+test("outfit (3.54.0) is one face in two files, with no Russian letters", () => {
+  assert.deepEqual(
+    typefaceFiles("outfit").map((f) => f.path),
+    ["outfit@1.100/outfit-latin-wght-normal.woff2", "outfit@1.100/outfit-latin-ext-wght-normal.woff2"]
+  );
+  assert.deepEqual(typefacePreloads("outfit", undefined, "ru"), []);
+  assert.equal(typefacePreloads("outfit", undefined, "tr").length, 2);
 });

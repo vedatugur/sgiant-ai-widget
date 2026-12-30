@@ -1,6 +1,6 @@
 /**
  * A PAGE'S TYPEFACES (3.11.0): pairs a business can choose, heading and
- * body (six; thirteen since 3.28.0; fourteen since 3.31.0), served from the page app's OWN origin.
+ * body (six; sixteen since 3.54.0), served from the page app's OWN origin.
  *
  * NOTHING THIRD-PARTY LOADS. No Google Fonts, no Adobe, no CDN: every file
  * named here is a path under `base` (default `/fonts/`), which must be a
@@ -101,12 +101,16 @@ export const TYPEFACE_FAMILIES = {
   // platform's "gate" opening). SIL OFL 1.1, Fontsource's build of upstream
   // 3.710; it draws Cyrillic.
   jost: { name: "Jost", id: "jost", version: "3.710", variable: { min: 300, max: 700 }, weights: [], cyrillic: true, kind: "sans-serif" },
+  // 3.54.0, one face for both roles (the owner, 2026-12-30, with the
+  // platform's ready theme "horizon"). SIL OFL 1.1, Fontsource's build
+  // (5.3.1, Google Fonts v15); latin and latin-ext only.
+  outfit: { name: "Outfit", id: "outfit", version: "1.100", variable: { min: 100, max: 900 }, weights: [], cyrillic: false, kind: "sans-serif" },
 } as const satisfies Record<string, TypefaceFamily>;
 
 type FamilyKey = keyof typeof TYPEFACE_FAMILIES;
 
 /** The pairs, heading and body: six since 3.11.0, thirteen since 3.28.0,
- *  fourteen since 3.31.0, fifteen since 3.45.0. */
+ *  fourteen since 3.31.0, fifteen since 3.45.0, sixteen since 3.54.0. */
 export const TYPEFACE_PAIRS = {
   "rufina-urbanist": { heading: "rufina", body: "urbanist" },
   "playfair-source": { heading: "playfair", body: "sourceSans" },
@@ -126,6 +130,8 @@ export const TYPEFACE_PAIRS = {
   "plus-jakarta-sans": { heading: "plusJakarta", body: "plusJakarta" },
   // 3.45.0: the same.
   jost: { heading: "jost", body: "jost" },
+  // 3.54.0: the same.
+  outfit: { heading: "outfit", body: "outfit" },
 } as const satisfies Record<string, { heading: FamilyKey; body: FamilyKey }>;
 
 export type TypefaceId = keyof typeof TYPEFACE_PAIRS;

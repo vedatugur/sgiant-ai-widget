@@ -902,6 +902,8 @@ const page = createSitePage({
   drawn only for someone at a keyboard. On a touch screen a closed form and a
   new conversation give the focus to the conversation, not to the link, which
   stood over the page's mark.
+- **One more typeface** (3.54.0, page mode): `outfit`, one face for headings
+  and body, Latin alone; its files are the page's own (`/fonts/outfit@1.100/`).
 - **One product, one card** (3.53.0, page mode): an item may carry `variant`,
   the product it is one colour or size of. The opening strip draws a product
   once, with what there is to choose from and its lowest price, and the choice
@@ -1890,7 +1892,7 @@ three points.
   3.28.0, `fraunces-manrope`, `dm-serif-dm-sans`, `space-grotesk-inter`,
   `bricolage-inter`, `eb-garamond-nunito-sans`, `unbounded-manrope`,
   `alegreya-alegreya-sans` (heading / body) and, since 3.31.0,
-  `plus-jakarta-sans` and, since 3.45.0, `jost` (one face for both); anything else, null or absent is the system faces. The page puts
+  `plus-jakarta-sans` and, since 3.45.0, `jost` and, since 3.54.0, `outfit` (one face for both); anything else, null or absent is the system faces. The page puts
   the pair's `@font-face` rules in a style element of its own and the two
   stacks on its root (`--pg-font-heading` on the names and headings,
   `--pg-font-body` on the rest, the chat and its box included), each
