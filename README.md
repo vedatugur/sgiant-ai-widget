@@ -902,6 +902,8 @@ const page = createSitePage({
   drawn only for someone at a keyboard. On a touch screen a closed form and a
   new conversation give the focus to the conversation, not to the link, which
   stood over the page's mark.
+- **The lira sign in PT Serif and PT Sans** (3.53.1): their files draw the
+  rouble in its place, so that one sign is left to the system face.
 - **One product, one card** (3.53.0, page mode): an item may carry `variant`,
   the product it is one colour or size of. The opening strip draws a product
   once, with what there is to choose from and its lowest price, and the choice

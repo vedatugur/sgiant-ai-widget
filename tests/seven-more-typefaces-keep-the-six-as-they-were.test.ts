@@ -24,7 +24,9 @@ const AS_IN_3_27_1: Record<string, string> = {
   "playfair-source": "87e57378bae69733",
   "lora-inter": "e98f0127c7732ba0",
   "cormorant-montserrat": "93f76d319d3e8557",
-  "pt-serif-pt-sans": "b9825036eaf3611e",
+  // Since 3.53.1 without the lira sign, which its files draw as the
+  // rouble's; nothing else of it moved (b9825036eaf3611e before).
+  "pt-serif-pt-sans": "4d7b7041a8ca1c00",
   "montserrat-inter": "4f73f903e6d00f5c",
 };
 const digest = (id: string): string =>

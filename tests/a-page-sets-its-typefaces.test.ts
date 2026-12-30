@@ -218,3 +218,24 @@ test("in a browser: rufina-urbanist sets the two stacks, and nothing is asked of
     assert.equal(await page.evaluate(`document.querySelector(".${P}-page").hasAttribute("data-typeface")`), false);
   }, BROWSER);
 });
+
+test("a family whose files draw the rouble in the lira's place leaves that sign to the system face", () => {
+  const covers = (css: string, family: string, cp: number) =>
+    [...css.matchAll(/font-family:"([^"]+)"[^}]*unicode-range:([^}]+)\}/g)]
+      .filter((m) => m[1] === family)
+      .some((m) =>
+        m[2]!.split(",").some((r) => {
+          const [a, b] = r.trim().slice(2).split("-").map((x) => parseInt(x, 16));
+          return cp >= a! && cp <= (b ?? a!);
+        })
+      );
+  for (const id of TYPEFACE_IDS) {
+    const css = typefaceCss(id);
+    for (const family of new Set([...css.matchAll(/font-family:"([^"]+)"/g)].map((m) => m[1]!))) {
+      const wrong = family === "PT Serif" || family === "PT Sans";
+      assert.equal(covers(css, family, 0x20ba), !wrong, `${family}: lira`);
+      // Its neighbours, the euro and Turkish letters stay the family's own.
+      for (const cp of [0x20b9, 0x20bb, 0x20bd, 0x20ac, 0x011f, 0x0130]) assert.ok(covers(css, family, cp), `${family}: ${cp.toString(16)}`);
+    }
+  }
+});
