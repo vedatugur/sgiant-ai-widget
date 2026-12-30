@@ -904,6 +904,8 @@ const page = createSitePage({
   stood over the page's mark.
 - **One more typeface** (3.54.0, page mode): `outfit`, one face for headings
   and body, Latin alone; its files are the page's own (`/fonts/outfit@1.100/`).
+- **The lira sign in PT Serif and PT Sans** (3.53.1): their files draw the
+  rouble in its place, so that one sign is left to the system face.
 - **One product, one card** (3.53.0, page mode): an item may carry `variant`,
   the product it is one colour or size of. The opening strip draws a product
   once, with what there is to choose from and its lowest price, and the choice

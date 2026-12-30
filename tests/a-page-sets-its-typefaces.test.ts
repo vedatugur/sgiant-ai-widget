@@ -87,7 +87,7 @@ test("the catalogue names no address off the page's own site, and every rule swa
   assert.match(lora, /font-family:"Lora";font-style:normal;font-weight:400 700;/);
   assert.match(lora, /font-family:"Inter";font-style:normal;font-weight:100 900;/);
   const ru = typefaceCss("rufina-urbanist");
-  assert.deepEqual([...ru.matchAll(/font-family:"Rufina";[^;]*;font-weight:(\d+(?: \d+)?)/g)].map((m) => m[1]), ["700", "700"]);
+  assert.deepEqual([...ru.matchAll(/font-family:"Rufina";[^;]*;font-weight:(\d+(?: \d+)?)/g)].map((m) => m[1]), ["700", "700", "700"]);
   assert.doesNotMatch(ru, /cyrillic|U\+0400/);
   const pt = typefaceCss("pt-serif-pt-sans");
   assert.deepEqual([...new Set([...pt.matchAll(/font-family:"PT Sans";[^;]*;font-weight:(\d+)/g)].map((m) => m[1]))], ["400", "700"]);
@@ -197,7 +197,7 @@ test("in a browser: rufina-urbanist sets the two stacks, and nothing is asked of
     assert.equal(seen.links, 0, "no link element");
     assert.deepEqual(seen.elsewhere, [], "no request to another origin");
     assert.ok(seen.urls.length >= 4);
-    for (const u of seen.urls) assert.match(u, /^url\("\/fonts\/(rufina@1\.0|urbanist@1\.330)\/[a-z0-9-]+\.woff2"\) format\("woff2"\)$/, u);
+    for (const u of seen.urls) assert.match(u, /^url\("\/fonts\/(rufina@1\.0|urbanist@1\.330|playfair-display@1\.202)\/[a-z0-9-]+\.woff2"\) format\("woff2"\)$/, u);
     const tried = seen.fonts.filter((x) => /Rufina|Urbanist/.test(x.family));
     assert.ok(tried.some((x) => x.status === "error"), `a missing file falls back: ${JSON.stringify(tried)}`);
 
@@ -218,4 +218,44 @@ test("in a browser: rufina-urbanist sets the two stacks, and nothing is asked of
     assert.equal(await page.evaluate(`document.querySelectorAll("style[data-sgiant-aiw-typeface]").length`), 0);
     assert.equal(await page.evaluate(`document.querySelector(".${P}-page").hasAttribute("data-typeface")`), false);
   }, BROWSER);
+});
+
+test("a family whose files draw the rouble in the lira's place leaves that sign to the system face", () => {
+  const covers = (css: string, family: string, cp: number) =>
+    [...css.matchAll(/font-family:"([^"]+)"[^}]*unicode-range:([^}]+)\}/g)]
+      .filter((m) => m[1] === family)
+      .some((m) =>
+        m[2]!.split(",").some((r) => {
+          const [a, b] = r.trim().slice(2).split("-").map((x) => parseInt(x, 16));
+          return cp >= a! && cp <= (b ?? a!);
+        })
+      );
+  for (const id of TYPEFACE_IDS) {
+    const css = typefaceCss(id);
+    for (const family of new Set([...css.matchAll(/font-family:"([^"]+)"/g)].map((m) => m[1]!))) {
+      const wrong = family === "PT Serif" || family === "PT Sans";
+      assert.equal(covers(css, family, 0x20ba), !wrong, `${family}: lira`);
+      // Its neighbours, the euro and Turkish letters stay the family's own.
+      for (const cp of [0x20b9, 0x20bb, 0x20bd, 0x20ac, 0x011f, 0x0130]) assert.ok(covers(css, family, cp), `${family}: ${cp.toString(16)}`);
+    }
+  }
+});
+
+test("Rufina has no ğ, ş or İ: they come from Playfair Display, under its own name", () => {
+  const css = typefaceCss("rufina-urbanist");
+  const rules = [...css.matchAll(/@font-face\{font-family:"Rufina"[^}]*\}/g)].map((m) => m[0]);
+  const last = rules.at(-1)!;
+  assert.match(last, /playfair-display@1\.202\/playfair-display-latin-ext-wght-normal\.woff2/);
+  assert.match(last, /font-weight:700;/);
+  assert.match(last, /unicode-range:U\+011E-011F, U\+0130, U\+015E-015F\}/);
+  // The stack does not change, and a Turkish page loads the file at once.
+  assert.equal(typefaceStacks("rufina-urbanist").heading.split(",")[1], "system-ui");
+  const file = "/fonts/playfair-display@1.202/playfair-display-latin-ext-wght-normal.woff2";
+  assert.ok(typefacePreloads("rufina-urbanist", undefined, "tr").includes(file));
+  assert.ok(!typefacePreloads("rufina-urbanist", undefined, "en").includes(file));
+  // Nobody else borrows a letter.
+  for (const id of TYPEFACE_IDS)
+    if (id !== "rufina-urbanist")
+      for (const [, family, path] of typefaceCss(id).matchAll(/font-family:"([^"]+)"[^}]*url\("\/fonts\/([^@]+)@/g))
+        assert.equal(path!.replace(/-/g, "").replace(/3$/, ""), family!.toLowerCase().replace(/[ -]/g, "").replace(/3$/, ""), id);
 });

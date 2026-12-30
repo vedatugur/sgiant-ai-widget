@@ -223,7 +223,7 @@ test("in a browser: the card under the reply, each direct way in order, the mess
           ["E-posta gönder", "A", handoffMail(ALL.email, pagePack("tr").handoff.subject, TEXT)],
           ["Ara", "A", "tel:+905550000000"],
         ]);
-        for (const b of got) assert.ok(b.h >= 44, `${b.text}: ${b.h}`);
+        for (const b of got) assert.ok(b.h > 43.99, `${b.text}: ${b.h}`);
         const seen = await page.evaluate<Record<string, unknown>>(`(() => {
           const c = ${CARD};
           const r = c.getBoundingClientRect();

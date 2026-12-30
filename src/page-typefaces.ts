@@ -60,6 +60,14 @@ export interface TypefaceFamily {
   cyrillic: boolean;
   /** What the family is, for the stack's last word before the system's. */
   kind: "serif" | "sans-serif";
+  /** Its files draw the ROUBLE sign where the Turkish lira's (U+20BA) should
+   *  be: that one sign is left to the system face. Seen on a payment page,
+   *  2026-12-31; every other family's was checked by eye the same day. */
+  wrongLira?: true;
+  /** Letters its files do not have, drawn by the nearest family that does:
+   *  one letter of the system face in the middle of a heading looks broken.
+   *  Seen on a payment page, 2026-12-31; every other family has them all. */
+  lacks?: { range: string; from: string };
 }
 
 /**
@@ -67,7 +75,7 @@ export interface TypefaceFamily {
  * Cyrillic is recorded as each family publishes it.
  */
 export const TYPEFACE_FAMILIES = {
-  rufina: { name: "Rufina", id: "rufina", version: "1.0", variable: null, weights: [400, 700], cyrillic: false, kind: "serif" },
+  rufina: { name: "Rufina", id: "rufina", version: "1.0", variable: null, weights: [400, 700], cyrillic: false, kind: "serif", lacks: { range: "U+011E-011F, U+0130, U+015E-015F", from: "playfair" } },
   urbanist: { name: "Urbanist", id: "urbanist", version: "1.330", variable: { min: 100, max: 900 }, weights: [], cyrillic: false, kind: "sans-serif" },
   playfair: { name: "Playfair Display", id: "playfair-display", version: "1.202", variable: { min: 400, max: 900 }, weights: [], cyrillic: true, kind: "serif" },
   sourceSans: { name: "Source Sans 3", id: "source-sans-3", version: "3.052", variable: { min: 200, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
@@ -75,8 +83,8 @@ export const TYPEFACE_FAMILIES = {
   inter: { name: "Inter", id: "inter", version: "4.1", variable: { min: 100, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
   cormorant: { name: "Cormorant Garamond", id: "cormorant-garamond", version: "4.000", variable: null, weights: [300, 400, 500, 600, 700], cyrillic: true, kind: "serif" },
   montserrat: { name: "Montserrat", id: "montserrat", version: "9.000", variable: { min: 100, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
-  ptSerif: { name: "PT Serif", id: "pt-serif", version: "1.000", variable: null, weights: [400, 700], cyrillic: true, kind: "serif" },
-  ptSans: { name: "PT Sans", id: "pt-sans", version: "2.005", variable: null, weights: [400, 700], cyrillic: true, kind: "sans-serif" },
+  ptSerif: { name: "PT Serif", id: "pt-serif", version: "1.000", variable: null, weights: [400, 700], cyrillic: true, kind: "serif", wrongLira: true },
+  ptSans: { name: "PT Sans", id: "pt-sans", version: "2.005", variable: null, weights: [400, 700], cyrillic: true, kind: "sans-serif", wrongLira: true },
   // 3.28.0, seven more pairs (the owner, 2026-12-17: "add more typeface
   // options"). All SIL OFL 1.1, Fontsource's builds; Cyrillic as Fontsource
   // lists each family's subsets. The versions are the upstream releases
@@ -177,6 +185,13 @@ function subsetsOf(f: TypefaceFamily): TypefaceSubset[] {
   return f.cyrillic ? ["latin", "latin-ext", "cyrillic"] : ["latin", "latin-ext"];
 }
 
+/** A subset's range for one family: without the lira sign where its files
+ *  draw another currency's in its place. */
+function rangeOf(f: TypefaceFamily, subset: TypefaceSubset): string {
+  const range = SUBSET_RANGES[subset];
+  return f.wrongLira ? range.replace("U+20AD-20C0", "U+20AD-20B9, U+20BB-20C0") : range;
+}
+
 /** One file: its path under the base, its subset and its weight(s). */
 export interface TypefaceFile {
   family: string;
@@ -185,6 +200,8 @@ export interface TypefaceFile {
   weight: string;
   /** Relative to the base: `inter@4.1/inter-latin-wght-normal.woff2`. */
   path: string;
+  /** The letters this file is used for (`unicode-range`). */
+  range: string;
 }
 
 function filesOf(f: TypefaceFamily, role: "heading" | "body", only?: readonly TypefaceSubset[]): TypefaceFile[] {
@@ -193,10 +210,16 @@ function filesOf(f: TypefaceFamily, role: "heading" | "body", only?: readonly Ty
   for (const subset of subsetsOf(f)) {
     if (only && !only.includes(subset)) continue;
     if (f.variable)
-      out.push({ family: f.name, subset, weight: `${f.variable.min} ${f.variable.max}`, path: `${dir}/${f.id}-${subset}-wght-normal.woff2` });
+      out.push({ family: f.name, subset, range: rangeOf(f, subset), weight: `${f.variable.min} ${f.variable.max}`, path: `${dir}/${f.id}-${subset}-wght-normal.woff2` });
     else
       for (const w of staticWeights(f, role))
-        out.push({ family: f.name, subset, weight: String(w), path: `${dir}/${f.id}-${subset}-${w}-normal.woff2` });
+        out.push({ family: f.name, subset, range: rangeOf(f, subset), weight: String(w), path: `${dir}/${f.id}-${subset}-${w}-normal.woff2` });
+  }
+  // After the family's own files, so that for these letters it is the one used.
+  if (f.lacks && (!only || only.includes("latin-ext"))) {
+    const near = TYPEFACE_FAMILIES[f.lacks.from as FamilyKey];
+    for (const w of staticWeights(f, role))
+      out.push({ family: f.name, subset: "latin-ext", range: f.lacks.range, weight: String(w), path: `${near.id}@${near.version}/${near.id}-latin-ext-wght-normal.woff2` });
   }
   return out;
 }
@@ -235,7 +258,7 @@ export function typefaceCss(id: TypefaceId, base: string = DEFAULT_FONT_BASE): s
   return typefaceFiles(id)
     .map(
       (f) =>
-        `@font-face{font-family:"${f.family}";font-style:normal;font-weight:${f.weight};font-display:swap;src:url("${root}${f.path}") format("woff2");unicode-range:${SUBSET_RANGES[f.subset]}}`
+        `@font-face{font-family:"${f.family}";font-style:normal;font-weight:${f.weight};font-display:swap;src:url("${root}${f.path}") format("woff2");unicode-range:${f.range}}`
     )
     .join("\n");
 }

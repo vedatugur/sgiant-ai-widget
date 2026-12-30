@@ -20,11 +20,15 @@ import {
 /** 3.27.1's output for each of the six (its rules at two bases, its
  *  stacks, its preloads in en, tr and ru), hashed. */
 const AS_IN_3_27_1: Record<string, string> = {
-  "rufina-urbanist": "7ef51c27a2523a53",
+  // Since 3.53.1 with ğ, ş and İ from Playfair Display, which its own files
+  // do not have; nothing else of it moved (7ef51c27a2523a53 before).
+  "rufina-urbanist": "57394846ede4675a",
   "playfair-source": "87e57378bae69733",
   "lora-inter": "e98f0127c7732ba0",
   "cormorant-montserrat": "93f76d319d3e8557",
-  "pt-serif-pt-sans": "b9825036eaf3611e",
+  // Since 3.53.1 without the lira sign, which its files draw as the
+  // rouble's; nothing else of it moved (b9825036eaf3611e before).
+  "pt-serif-pt-sans": "4d7b7041a8ca1c00",
   "montserrat-inter": "4f73f903e6d00f5c",
 };
 const digest = (id: string): string =>
