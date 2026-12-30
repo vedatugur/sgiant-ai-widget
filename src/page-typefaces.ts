@@ -64,6 +64,10 @@ export interface TypefaceFamily {
    *  be: that one sign is left to the system face. Seen on a payment page,
    *  2026-12-31; every other family's was checked by eye the same day. */
   wrongLira?: true;
+  /** Letters its files do not have, drawn by the nearest family that does:
+   *  one letter of the system face in the middle of a heading looks broken.
+   *  Seen on a payment page, 2026-12-31; every other family has them all. */
+  lacks?: { range: string; from: string };
 }
 
 /**
@@ -71,7 +75,7 @@ export interface TypefaceFamily {
  * Cyrillic is recorded as each family publishes it.
  */
 export const TYPEFACE_FAMILIES = {
-  rufina: { name: "Rufina", id: "rufina", version: "1.0", variable: null, weights: [400, 700], cyrillic: false, kind: "serif" },
+  rufina: { name: "Rufina", id: "rufina", version: "1.0", variable: null, weights: [400, 700], cyrillic: false, kind: "serif", lacks: { range: "U+011E-011F, U+0130, U+015E-015F", from: "playfair" } },
   urbanist: { name: "Urbanist", id: "urbanist", version: "1.330", variable: { min: 100, max: 900 }, weights: [], cyrillic: false, kind: "sans-serif" },
   playfair: { name: "Playfair Display", id: "playfair-display", version: "1.202", variable: { min: 400, max: 900 }, weights: [], cyrillic: true, kind: "serif" },
   sourceSans: { name: "Source Sans 3", id: "source-sans-3", version: "3.052", variable: { min: 200, max: 900 }, weights: [], cyrillic: true, kind: "sans-serif" },
@@ -204,6 +208,12 @@ function filesOf(f: TypefaceFamily, role: "heading" | "body", only?: readonly Ty
     else
       for (const w of staticWeights(f, role))
         out.push({ family: f.name, subset, range: rangeOf(f, subset), weight: String(w), path: `${dir}/${f.id}-${subset}-${w}-normal.woff2` });
+  }
+  // After the family's own files, so that for these letters it is the one used.
+  if (f.lacks && (!only || only.includes("latin-ext"))) {
+    const near = TYPEFACE_FAMILIES[f.lacks.from as FamilyKey];
+    for (const w of staticWeights(f, role))
+      out.push({ family: f.name, subset: "latin-ext", range: f.lacks.range, weight: String(w), path: `${near.id}@${near.version}/${near.id}-latin-ext-wght-normal.woff2` });
   }
   return out;
 }
