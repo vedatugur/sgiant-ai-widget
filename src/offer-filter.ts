@@ -76,6 +76,8 @@ export interface FilterItem {
   price?: string | null;
   prices?: SitePrice | null;
   action?: { kind: string } | null;
+  /** 3.53.0: a product's variants (./offer-variants). */
+  members?: readonly unknown[];
 }
 
 export type OfferHints = SiteCurrencyHints & { language: string };
@@ -411,10 +413,12 @@ export function offerToolsHtml(items: readonly FilterItem[], hints: OfferHints):
 }
 
 /** Whether a tile has its own request button: its item has a form, and more
- *  to show than the tile (else the tile itself opens the form). */
+ *  to show than the tile (else the tile itself opens the form). A product
+ *  with variants has none: its variant is chosen first, in the detail. */
 export function offerAsks(item: FilterItem, offeringImage: string | null): boolean {
   return (
     item.action?.kind === "request" &&
+    !item.members &&
     Boolean((offeringImage && item.photos.length) || item.facts.length || item.price || item.prices)
   );
 }

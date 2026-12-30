@@ -202,9 +202,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.52.0 (from 52218989…, 2026-12-29): the button a reply's form waits behind is
   // filled, as the page's first request is.
   // Moved for 3.52.1 (from 22c91e70…, 2026-12-30): the skip link is drawn on `:focus-visible`.
+  // Moved for 3.53.0 (from 74ebdc6e…, 2026-12-30): rules were ADDED for the choice between a
+  // product's variants (`offer-option*`) and what a tile says of it (`offer-choices`).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "74ebdc6e55a30da5dfd5f0cb01822aeeab3b7b39b2245312feb248061ae9589e"
+    "4488538096b6350496a143bde0d19ad71feef2193b3004ba36f812d62585026b"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

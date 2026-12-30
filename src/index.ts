@@ -82,6 +82,9 @@ export {
   type OfferingPhotoRef,
   type PageOffersTokens,
 } from "./page-offers";
+// One product, one card (3.53.0): its variants as one tile, for a host's
+// server.
+export { axisValues, itemsOfProducts, productsOf, variantWith, type OfferProduct, type OfferVariant } from "./offer-variants";
 // Filters, dates and a tile's request button (3.41.0), for a host's server.
 export {
   PAGE_OFFER_TOOLS_CLASS,

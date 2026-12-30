@@ -902,6 +902,13 @@ const page = createSitePage({
   drawn only for someone at a keyboard. On a touch screen a closed form and a
   new conversation give the focus to the conversation, not to the link, which
   stood over the page's mark.
+- **One product, one card** (3.53.0, page mode): an item may carry `variant`,
+  the product it is one colour or size of. The opening strip draws a product
+  once, with what there is to choose from and its lowest price, and the choice
+  is made in its detail: the photos, price, stock and button are the chosen
+  one's. A strip holds 24 products, however many variants one has. For a
+  host's server: `itemsOfProducts` and `productsOf`. A page whose items carry
+  no `variant` is as it was.
 - **A room may have up to three named prices** (3.51.0, page mode): the
   standard one, a non-refundable one and one paid in cash, all under the room
   with their conditions open, as one group of radio buttons. The standard one

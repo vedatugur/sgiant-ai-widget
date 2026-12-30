@@ -911,6 +911,15 @@ ${pg} .${P}-offer-detail-name:focus{outline:none}
 ${pg}[data-nav="keys"] .${P}-offer-detail-name:focus-visible{outline:2px solid var(--pg-ink)}
 ${pg} .${P}-offer-sheet .${P}-offer-detail-summary{font-size:16px;line-height:1.55}
 ${pg} .${P}-offer-sheet .${P}-offer-msg{font-size:14px;color:var(--pg-err)}
+/* 3.53.0: the choice between a product's variants, 44px each. */
+${pg} .${P}-offer-options{display:flex;flex-direction:column;gap:8px;min-width:0;margin-block:4px}
+${pg} .${P}-offer-sheet .${P}-offer-options-h{font-size:15px;font-weight:650;line-height:1.4}
+${pg} .${P}-offer-options-row{display:flex;flex-wrap:wrap;gap:8px}
+${pg} .${P}-offer-option{box-sizing:border-box;min-width:44px;max-width:100%;min-height:44px;margin:0;padding:8px 14px;border:1px solid var(--pg-border);border-radius:12px;background:var(--pg-bg);color:var(--pg-text);font:inherit;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;cursor:pointer}
+${pg} .${P}-offer-option[aria-pressed="true"]{border-color:var(--pg-ink);box-shadow:inset 0 0 0 1px var(--pg-ink)}
+${pg} .${P}-offer-option[data-out]{color:var(--pg-muted);text-decoration:line-through}
+${pg} .${P}-offer-option:focus-visible{outline:2px solid var(--pg-ink);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){${pg} .${P}-offer-option:hover{border-color:var(--pg-ink)}}
 /* 3.48.0: the stay chosen in the host's bar, over the row and in a detail. */
 ${pg} .${P}-offer-stay{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin:0;font-size:15px;line-height:1.45;color:var(--pg-text)}
 ${pg} .${P}-offers .${P}-offer-stay{margin-block:4px 12px}

@@ -32,6 +32,7 @@
  *             <span class="sgiant-aiw-offer-name">…</span>
  *             <span class="sgiant-aiw-offer-stock" data-stock="out_of_stock">…</span>
  *             <span class="sgiant-aiw-offer-summary">…</span>
+ *             <span class="sgiant-aiw-offer-choices">…</span>
  *             <span class="sgiant-aiw-offer-price">…</span>
  *           </button>
  *         </li>
@@ -46,6 +47,11 @@
  * there is no photo span at all. A summary or a price the item does not
  * have is not written. Every text as the answer gives it (a name is a
  * proper name; a price is the business's own words).
+ *
+ * VARIANTS (3.53.0, ./offer-variants): the tiles are `productsOf` of
+ * `itemsOfProducts(offerings, 24)`, so a product in several colours or sizes
+ * is one tile, with what there is to choose from (`choices`) before its
+ * price. The tools are still made from the items themselves.
  *
  * THE STOCK BADGE (3.28.0): only for an item whose `availability` is
  * "on_request" or "out_of_stock", after its name, its `data-stock` that
@@ -135,6 +141,8 @@ export const PAGE_OFFERS_CLASS = {
   name: "sgiant-aiw-offer-name",
   summary: "sgiant-aiw-offer-summary",
   price: "sgiant-aiw-offer-price",
+  /** 3.53.0: what a product's variants differ in, on its tile. */
+  choices: "sgiant-aiw-offer-choices",
   /** 3.28.0: an item's stock badge, after its name (on its tile, its card
    *  under a reply and its detail). */
   stock: "sgiant-aiw-offer-stock",
@@ -287,6 +295,7 @@ export function pageOffersCss(scope: string, t: PageOffersTokens): string {
     `${s} .${C.photo} img{display:block;width:100%;height:100%;object-fit:cover}` +
     `${s} .${C.name}{display:block;padding:0;font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}` +
     `${s} .${C.summary}{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;padding:0;font-size:14px;line-height:1.4;color:${t.muted}}` +
+    `${s} .${C.choices}{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;padding:0;font-size:14px;line-height:1.4;color:${t.text}}` +
     // 3.27.0: a price line holds one line's room, so a price that changes
     // currency after the page loads (the browser's region) moves nothing.
     `${s} .${C.price}{display:block;min-height:1.4em;margin-top:auto;padding-block:4px 0;padding-inline:0;font-size:14px;font-weight:600;line-height:1.4;color:${t.text};font-variant-numeric:tabular-nums}` +

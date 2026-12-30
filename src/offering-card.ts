@@ -34,6 +34,7 @@ import {
   type OfferingPhotoRef,
 } from "./page-offers";
 import { cardIds, type Offering } from "./offering";
+import { axisValues, productsOf, variantWith, type OfferProduct } from "./offer-variants";
 import { fill, type OfferWords } from "./page-words";
 import type { SitePageEvent } from "./page-events";
 import type { PriceBook } from "./page-price";
@@ -93,6 +94,12 @@ export interface OfferContext {
    * large catalogue's answer past the strip, or one read by id before).
    */
   item?(id: string): Offering | undefined;
+  /** 3.53.0: every item the page knows besides `offerings()`, for a card's
+   *  other variants. */
+  known?(): readonly Offering[];
+  /** 3.53.0: the items the strip's filters leave, while one is chosen: a
+   *  product opens at a variant that was asked for. */
+  kept?: ReadonlySet<string> | null;
   /**
    * Reads items the page does not know (3.28.0, `GET …/site-page/items`):
    * "read" when the api answered (an id it left out is not offered),
@@ -184,9 +191,40 @@ function priceEl(item: Offering, ctx: OfferContext, tag: "span" | "p", cls: stri
  * at once: its request form when it has one, else a question about it.
  * An item to check availability for keeps its sheet (the check is there).
  */
-export function offerAddsNothing(item: Offering, ctx: Pick<OfferContext, "offeringImage">): boolean {
+export function offerAddsNothing(item: OfferProduct<Offering>, ctx: Pick<OfferContext, "offeringImage">): boolean {
+  if (item.members) return false;
   const photos = ctx.offeringImage ? item.photos.length : 0;
   return !photos && !item.facts.length && !item.price && !item.prices && (!item.action || item.action.kind === "request");
+}
+
+/** An item's product as the page knows it: the item and its other variants,
+ *  in the page's order. Empty for one with nothing to choose from. */
+function variantsOf(item: OfferProduct<Offering>, ctx: OfferContext): Offering[] {
+  if (item.members) return item.members;
+  const group = item.variant?.group;
+  if (!group) return [];
+  const all = new Map<string, Offering>();
+  for (const i of [...ctx.offerings(), ...(ctx.known?.() ?? []), item])
+    if (i.variant?.group === group && !all.has(i.id)) all.set(i.id, i);
+  return all.size > 1 ? [...all.values()] : [];
+}
+
+/** The variant a product's detail opens at: one the filters and the stay
+ *  leave, its first one when that is among them. */
+function startOf(item: OfferProduct<Offering>, ctx: OfferContext): Offering {
+  const all = item.members;
+  if (!all) return item;
+  const free = ctx.stay?.free;
+  let left = all.filter((m) => ctx.kept?.has(m.id) ?? true);
+  const open = left.filter((m) => free?.[m.id] !== false);
+  if (open.length) left = open;
+  return left.find((m) => m.id === item.id) ?? left[0] ?? all[0]!;
+}
+
+/** Whether a tile is free for the stay: a product, when one variant is. */
+function freeOf(item: OfferProduct<Offering>, free: Readonly<Record<string, boolean>> | null | undefined): boolean | undefined {
+  const told = (item.members ?? [item]).map((m) => free?.[m.id]).filter((x): x is boolean => x !== undefined);
+  return told.length ? told.includes(true) : undefined;
 }
 
 const ICON = {
@@ -335,7 +373,7 @@ export function continueIcons(strip: HTMLElement | null, shown: ReadonlyArray<nu
  * One tile: ONE button with the item's first photo, its name, its summary
  * (two lines at most) and its price. The same markup the server writes.
  */
-function tile(item: Offering, ctx: OfferContext, kind: ReturnType<typeof offeringRowKind>, open: (item: Offering, opener: HTMLElement) => void, index: number): HTMLLIElement {
+function tile(item: OfferProduct<Offering>, ctx: OfferContext, kind: ReturnType<typeof offeringRowKind>, open: (item: OfferProduct<Offering>, opener: HTMLElement) => void, index: number): HTMLLIElement {
   const li = n("li", C.item);
   const b = n("button", C.tile);
   b.type = "button";
@@ -364,6 +402,7 @@ function tile(item: Offering, ctx: OfferContext, kind: ReturnType<typeof offerin
   const stock = stockEl(item, ctx.words);
   if (stock) b.append(stock);
   if (item.summary) b.append(n("span", C.summary, item.summary));
+  if (item.choices) b.append(n("span", C.choices, item.choices));
   const price = priceEl(item, ctx, "span", C.price);
   if (price) b.append(price);
   b.addEventListener("click", () => open(item, b));
@@ -377,7 +416,8 @@ function tile(item: Offering, ctx: OfferContext, kind: ReturnType<typeof offerin
  * reply's row, named for a screen reader.
  */
 export function buildRow(
-  items: readonly Offering[],
+  /** Each its own card; in the opening strip a product's variants are one. */
+  offered: readonly Offering[],
   ctx: OfferContext,
   o: {
     heading: boolean;
@@ -389,6 +429,7 @@ export function buildRow(
   }
 ): HTMLElement {
   const w = ctx.words;
+  const items: readonly OfferProduct<Offering>[] = o.placement === "opening" ? productsOf(offered) : offered;
   const strip = n(o.heading ? "section" : "div", C.strip);
   if (o.animate) strip.classList.add(`${PREFIX}-offers-in`);
   const head = n("div", C.head);
@@ -412,7 +453,7 @@ export function buildRow(
   }
   if (head.childElementCount) strip.append(head);
   const kind = offeringRowKind(items, ctx.offeringImage);
-  const open = (item: Offering, opener: HTMLElement) => {
+  const open = (item: OfferProduct<Offering>, opener: HTMLElement) => {
     if (!offerAddsNothing(item, ctx)) return openOfferDetail(item, opener, ctx, o.placement);
     if (item.action?.kind === "request" && opener instanceof HTMLButtonElement) {
       // Where to say why it led nowhere: under the tile, read at once.
@@ -431,7 +472,7 @@ export function buildRow(
   items.forEach((item, i) => list.append(tile(item, ctx, kind, open, i)));
   /** Each item's own place, however the stay puts them in order. */
   const lis = [...list.children] as HTMLElement[];
-  const tools = o.placement === "opening" && ctx.language ? buildTools(items, ctx, list, lis, () => sync()) : null;
+  const tools = o.placement === "opening" && ctx.language ? buildTools(offered, items, ctx, list, lis, () => sync()) : null;
   if (o.placement === "opening" && ctx.language)
     items.forEach((item, i) => {
       if (offerAsks(item, ctx.offeringImage)) addAsk(lis[i]!, item, ctx);
@@ -519,7 +560,7 @@ export function buildRow(
       if (line) rail.before(line);
       items.forEach((item, i) => {
         const li = lis[i]!;
-        const is = free?.[item.id];
+        const is = freeOf(item, free);
         li.querySelector(`.${PREFIX}-offer-free`)?.remove();
         if (is === undefined) return li.removeAttribute("data-free");
         li.setAttribute("data-free", is ? "yes" : "no");
@@ -528,7 +569,10 @@ export function buildRow(
       });
       // The free ones first, in the page itself, so the eye, the keyboard
       // and a screen reader meet them in one order.
-      list.append(...freeFirst(items, free).map((x) => lis[items.indexOf(x)]!));
+      const tiles = free
+        ? Object.fromEntries(items.flatMap((i) => (freeOf(i, free) === undefined ? [] : [[i.id, freeOf(i, free)!]])))
+        : null;
+      list.append(...freeFirst(items, tiles).map((x) => lis[items.indexOf(x)]!));
       list.scrollLeft = 0;
       sync();
     });
@@ -560,7 +604,7 @@ function addAsk(li: HTMLElement, item: Offering, ctx: OfferContext): void {
  * their calendar, and a line that says what is left. Null when the items
  * need none.
  */
-function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLElement, lis: readonly HTMLElement[], moved: () => void): HTMLElement[] | null {
+function buildTools(items: readonly Offering[], tiles: readonly OfferProduct<Offering>[], ctx: OfferContext, list: HTMLElement, lis: readonly HTMLElement[], moved: () => void): HTMLElement[] | null {
   const lang = ctx.language!;
   const html = offerToolsHtml(items, hintsOf(ctx));
   if (!html) return null;
@@ -580,20 +624,22 @@ function buildTools(items: readonly Offering[], ctx: OfferContext, list: HTMLEle
   const draw = (): void => {
     const kept = offersKept(items, facets, chosen);
     const some = Object.values(chosen).some(Boolean);
-    items.forEach((item, i) => {
+    ctx.kept = some ? kept : null;
+    const left = tiles.filter((t) => (t.members ?? [t]).some((m) => kept.has(m.id)));
+    tiles.forEach((item, i) => {
       const li = lis[i]!;
-      li.hidden = !kept.has(item.id);
+      li.hidden = !left.includes(item);
       const tile = li.querySelector<HTMLElement>(`.${C.tile}`);
       tile?.querySelector(`.${T.total}`)?.remove();
       const total = totalEl(item, ctx);
       if (total) tile?.append(total);
     });
     for (const s of selects()) s.toggleAttribute("data-on", Boolean(s.value));
-    const totals = Boolean(ctx.dates) && items.some((i) => kept.has(i.id) && totalEl(i, ctx));
+    const totals = Boolean(ctx.dates) && left.some((i) => totalEl(i, ctx));
     found.hidden = !some && !totals && (!ctx.dates || Boolean(ctx.stay));
     said.textContent = [
-      some ? (kept.size ? `${countWords(w.found, kept.size, lang)}.` : w.none) : "",
-      ctx.dates && kept.size && (totals || !ctx.stay) ? w.about : "",
+      some ? (left.length ? `${countWords(w.found, left.length, lang)}.` : w.none) : "",
+      ctx.dates && left.length && (totals || !ctx.stay) ? w.about : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -696,7 +742,7 @@ export function buildCard(item: Offering, ctx: OfferContext, animate: boolean): 
   const nameId = uid("on");
   card.setAttribute("aria-labelledby", nameId);
   card.setAttribute("data-offering", item.id);
-  const more = item.photos.length > 1 || item.facts.length > 3;
+  const more = item.photos.length > 1 || item.facts.length > 3 || variantsOf(item, ctx).length > 1;
   let detailBtn: HTMLButtonElement | null = null;
   const open = () => openOfferDetail(item, detailBtn ?? card, ctx, "reply");
   const first = item.photos[0];
@@ -812,22 +858,61 @@ export function offeringPart(ctx: OfferContext) {
 let openNow: { close(back: boolean): void } | null = null;
 
 /**
+ * WHAT THERE IS TO CHOOSE (3.53.0): one group of buttons for each thing the
+ * product's variants differ in, the variant shown pressed. A choice with no
+ * such variant beside the others chosen moves to the nearest that exists, so
+ * every button leads somewhere; one that is out of stock is struck through
+ * and says so.
+ */
+function optionGroups(now: Offering, all: readonly Offering[], w: OfferWords, choose: (to: Offering, axis: number) => void): HTMLElement[] {
+  return (now.variant?.options ?? []).flatMap(({ label, value: own }, axis) => {
+    const values = axisValues(all, axis);
+    if (values.length < 2) return [];
+    const group = n("div", "offer-options");
+    group.setAttribute("role", "group");
+    const head = n("p", "offer-options-h", label);
+    head.id = uid("oo");
+    group.setAttribute("aria-labelledby", head.id);
+    const row = n("div", "offer-options-row");
+    for (const value of values) {
+      const to = variantWith(all, now, axis, value);
+      if (!to) continue;
+      const b = n("button", "offer-option", value);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(value === own));
+      b.setAttribute("data-axis", String(axis));
+      if (to.availability === "out_of_stock") {
+        b.setAttribute("data-out", "");
+        b.setAttribute("aria-label", `${value}, ${w.stockOut}`);
+      }
+      b.addEventListener("click", () => choose(to, axis));
+      row.append(b);
+    }
+    group.append(head, row);
+    return [group];
+  });
+}
+
+/**
  * THE DETAIL: the page's dialog (a sheet on a phone, a column above), with
  * the focus kept in it and given back to `opener` when it closes. Escape,
  * the close button and a press outside it close it.
+ *
+ * 3.53.0: of an item with other variants, the choice between them is in it,
+ * and everything it shows and its button are the chosen one's.
  */
-export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferContext, placement: OfferPlacement): void {
+export function openOfferDetail(of: OfferProduct<Offering>, opener: HTMLElement, ctx: OfferContext, placement: OfferPlacement): void {
   const root = ctx.root();
   if (!root) return;
   openNow?.close(false);
   const w = ctx.words;
+  const all = variantsOf(of, ctx);
   const scrim = n("div", "page-scrim offer-scrim");
   const box = n("div", "page-dialog offer-sheet");
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
   const nameId = uid("od");
   box.setAttribute("aria-labelledby", nameId);
-  box.setAttribute("data-offering", item.id);
 
   const bar = n("div", "offer-bar");
   const x = n("button", "offer-close");
@@ -835,49 +920,79 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
   x.innerHTML = ICON.close;
   x.setAttribute("aria-label", w.close);
   bar.append(x);
-  box.append(bar);
+  // Said when another variant is chosen: its name and price.
+  const said = n("p", C.priceSr);
+  said.setAttribute("role", "status");
 
-  const photos = ctx.offeringImage ? item.photos : [];
-  if (photos.length) box.append(buildGallery(photos, ctx.offeringImage!, w));
-  else box.classList.add(`${PREFIX}-offer-sheet-plain`);
-  const body = n("div", "offer-detail");
-  const h = n("h2", "offer-detail-name", item.name);
-  h.id = nameId;
-  h.tabIndex = -1;
-  // Its mark is simply there: the visitor has just pressed it on the tile.
-  body.append(headed(h, photos.length ? null : iconEl(item, ctx)));
-  const stock = stockEl(item, w);
-  if (stock) body.append(stock);
-  if (item.summary) body.append(n("p", "offer-detail-summary", item.summary));
-  if (item.facts.length) body.append(factList(item.facts));
-  const price = priceEl(item, ctx, "p", "offer-card-price");
-  if (price) body.append(price);
-  const total = totalEl(item, ctx);
-  if (total) body.append(total);
-  const isFree = ctx.stay?.free?.[item.id];
-  const stay = stayLine(ctx, () => close(false));
-  if (stay) {
-    if (isFree !== undefined) {
-      const said = stayWords(ctx.language!);
-      const word = n("span", "offer-free", isFree ? said.free : said.full);
-      stay.prepend(word);
-      stay.setAttribute("data-free", isFree ? "yes" : "no");
+  /** One item's gallery, words, price and button. */
+  const contents = (item: Offering): { h: HTMLElement; body: HTMLElement; parts: HTMLElement[] } => {
+    const photos = ctx.offeringImage ? item.photos : [];
+    box.classList.toggle(`${PREFIX}-offer-sheet-plain`, !photos.length);
+    const body = n("div", "offer-detail");
+    const h = n("h2", "offer-detail-name", item.name);
+    h.id = nameId;
+    h.tabIndex = -1;
+    // Its mark is simply there: the visitor has just pressed it on the tile.
+    body.append(headed(h, photos.length ? null : iconEl(item, ctx)));
+    const stock = stockEl(item, w);
+    if (stock) body.append(stock);
+    if (item.summary) body.append(n("p", "offer-detail-summary", item.summary));
+    if (all.length) body.append(...optionGroups(item, all, w, choose));
+    if (item.facts.length) body.append(factList(item.facts));
+    const price = priceEl(item, ctx, "p", "offer-card-price");
+    if (price) body.append(price);
+    const total = totalEl(item, ctx);
+    if (total) body.append(total);
+    const isFree = ctx.stay?.free?.[item.id];
+    const stay = stayLine(ctx, () => close(false));
+    if (stay) {
+      if (isFree !== undefined) {
+        const words = stayWords(ctx.language!);
+        const word = n("span", "offer-free", isFree ? words.free : words.full);
+        stay.prepend(word);
+        stay.setAttribute("data-free", isFree ? "yes" : "no");
+      }
+      body.append(stay);
     }
-    body.append(stay);
+    const msg = n("p", "offer-msg");
+    msg.setAttribute("role", "alert");
+    msg.hidden = true;
+    const label = ctx.actionLabel(item);
+    if (label) {
+      const row = n("div", "offer-actions");
+      const b = n("button", "avail-btn avail-primary", label);
+      b.type = "button";
+      b.addEventListener("click", () => ctx.act(item, { button: b, msg, closeDetail: () => close(false), returnTo: opener }));
+      row.append(b);
+      body.append(row, msg);
+    }
+    return { h, body, parts: [...(photos.length ? [buildGallery(photos, ctx.offeringImage!, w)] : []), body] };
+  };
+
+  let now = startOf(of, ctx);
+  const seen = new Set<string>();
+  const view = (): void => {
+    box.setAttribute("data-offering", now.id);
+    if (seen.has(now.id)) return;
+    seen.add(now.id);
+    ctx.emit({ type: "view_item", itemId: now.id, itemName: now.name, placement });
+  };
+  let { h, body, parts } = contents(now);
+  function choose(to: Offering, axis: number): void {
+    if (to.id === now.id) return;
+    now = to;
+    const at = box.scrollTop;
+    const old = parts;
+    ({ h, body, parts } = contents(now));
+    old[0]!.before(...parts);
+    for (const p of old) p.remove();
+    box.scrollTop = at;
+    // The button pressed is drawn anew: the focus stays on it.
+    body.querySelector<HTMLElement>(`[data-axis="${axis}"][aria-pressed="true"]`)?.focus({ preventScroll: true });
+    said.textContent = [now.name, ctx.prices ? ctx.prices.text(now) : now.price].filter(Boolean).join(", ");
+    view();
   }
-  const msg = n("p", "offer-msg");
-  msg.setAttribute("role", "alert");
-  msg.hidden = true;
-  const label = ctx.actionLabel(item);
-  if (label) {
-    const row = n("div", "offer-actions");
-    const b = n("button", "avail-btn avail-primary", label);
-    b.type = "button";
-    b.addEventListener("click", () => ctx.act(item, { button: b, msg, closeDetail: () => close(false), returnTo: opener }));
-    row.append(b);
-    body.append(row, msg);
-  }
-  box.append(body);
+  box.append(bar, ...parts, said);
   scrim.append(box);
   root.append(scrim);
 
@@ -936,7 +1051,7 @@ export function openOfferDetail(item: Offering, opener: HTMLElement, ctx: OfferC
     if (e.target === scrim) close(true);
   });
   h.focus({ preventScroll: true });
-  ctx.emit({ type: "view_item", itemId: item.id, itemName: item.name, placement });
+  view();
 }
 
 /**

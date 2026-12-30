@@ -18,6 +18,7 @@
  * Pure: no DOM.
  */
 import { isOfferIcon, type OfferIcon } from "./offer-icons";
+import { readVariant, type OfferVariant } from "./offer-variants";
 import type { OfferingPhotoRef } from "./page-offers";
 import { readSitePrice, type SitePrice } from "./site-price";
 
@@ -51,6 +52,8 @@ export interface Offering {
    *  `offerings.icon`, 2026-12-23), drawn where it has no photo. Absent:
    *  none, or one this version does not know. */
   icon?: OfferIcon;
+  /** 3.53.0: the product it is one variant of (./offer-variants). */
+  variant?: OfferVariant;
 }
 
 /** The stock states a visitor is told of (3.28.0). */
@@ -120,7 +123,7 @@ export function readCardOffering(v: unknown): { id: string; photo: OfferingPhoto
  * The items of a page's answer. `formIds`: the page's open forms; a request
  * action naming any other form has nothing to open, and is none. `max`:
  * how many are kept (the page's strip: 24; 3.28.0 a card's lookup reads
- * more).
+ * more). 3.53.0: a product's variants count once, as they are one tile.
  */
 export function readOfferings(
   v: unknown,
@@ -130,12 +133,17 @@ export function readOfferings(
   if (!Array.isArray(v)) return [];
   const out: Offering[] = [];
   const seen = new Set<string>();
-  for (const o of v.slice(0, max * 2)) {
-    if (out.length >= max) break;
+  const groups = new Set<string>();
+  let tiles = 0;
+  for (const o of v.slice(0, Math.max(max, OFFERING_LIMITS.perAnswer) * 2)) {
+    if (out.length >= Math.max(max, OFFERING_LIMITS.perAnswer)) break;
     if (!isObj(o) || typeof o.id !== "string" || !ID.test(o.id)) continue;
     if (seen.has(o.id)) continue;
     const name = text(o.name, OFFERING_LIMITS.name);
     if (!name) continue;
+    const variant = readVariant(o.variant);
+    const again = variant !== null && groups.has(variant.group);
+    if (!again && tiles >= max) continue;
     const facts: Offering["facts"] = [];
     for (const f of Array.isArray(o.facts) ? o.facts : []) {
       if (facts.length >= OFFERING_LIMITS.facts) break;
@@ -161,6 +169,8 @@ export function readOfferings(
         action = { kind: "request", formId: o.action.formId };
     }
     seen.add(o.id);
+    if (!again) tiles++;
+    if (variant) groups.add(variant.group);
     out.push({
       id: o.id,
       name,
@@ -175,6 +185,7 @@ export function readOfferings(
         ? { availability: o.availability }
         : {}),
       ...(isOfferIcon(o.icon) ? { icon: o.icon } : {}),
+      ...(variant ? { variant } : {}),
     });
   }
   return out;

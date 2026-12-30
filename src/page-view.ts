@@ -42,6 +42,7 @@ import { AVAILABILITY_TAG, DEFAULT_TIME_ZONE, daysBetween, guestsText, roomRefOf
 import { buildDateRange, type DateRangeControl, type DateRangeValue } from "./date-range";
 import { ANSWER_TAG, answerPart, injectAnswerHelperStyles, watchAnswerHelpers } from "./answer-helper";
 import { askIntoHost, availabilityPart, checkIntoHost, type CardContext, type StayQuery } from "./availability-card";
+import { productsOf } from "./offer-variants";
 import { OFFERING_LIMITS, OFFERING_TAG, readOfferings, type Offering } from "./offering";
 import { createItemReader, type ItemReader } from "./page-items";
 import { PLACES_TAG, placesPart } from "./place-card";
@@ -1538,7 +1539,7 @@ function build(
             (o.page as { offerings?: unknown } | null)?.offerings,
             new Set(page.forms.map((f) => f.id)),
             OFFERING_LIMITS.perAnswer
-          ).slice(page.offerings.length),
+          ).filter((i) => !page.offerings.some((x) => x.id === i.id)),
           onItems: (got) => prices?.add(got.map((i) => i.prices)),
         });
     if (items) cleanups.push(() => items.stop());
@@ -1550,6 +1551,7 @@ function build(
       ...(items
         ? {
             item: (id: string) => items.item(id),
+            known: () => items.all(),
             read: (ids: readonly string[]) => items.read(ids),
             placed: () => controls?.scrollDown(),
           }
@@ -1599,10 +1601,11 @@ function build(
     const seeStrip = (): void => {
       if (stripSeen || !strip || !strip.isConnected) return;
       stripSeen = true;
+      const tiles = productsOf(page.offerings);
       emit({
         type: "view_item_list",
-        itemIds: page.offerings.map((i) => i.id),
-        itemNames: page.offerings.map((i) => i.name),
+        itemIds: tiles.map((i) => i.id),
+        itemNames: tiles.map((i) => i.name),
         placement: "opening",
       });
     };
