@@ -881,7 +881,9 @@ function optionGroups(now: Offering, all: readonly Offering[], w: OfferWords, ch
       b.type = "button";
       b.setAttribute("aria-pressed", String(value === own));
       b.setAttribute("data-axis", String(axis));
-      if (to.availability === "out_of_stock") {
+      // Never the one chosen: its stock is said under the name, and a colour
+      // struck through would read as gone in every size.
+      if (value !== own && to.availability === "out_of_stock") {
         b.setAttribute("data-out", "");
         b.setAttribute("aria-label", `${value}, ${w.stockOut}`);
       }
@@ -989,7 +991,7 @@ export function openOfferDetail(of: OfferProduct<Offering>, opener: HTMLElement,
     box.scrollTop = at;
     // The button pressed is drawn anew: the focus stays on it.
     body.querySelector<HTMLElement>(`[data-axis="${axis}"][aria-pressed="true"]`)?.focus({ preventScroll: true });
-    said.textContent = [now.name, ctx.prices ? ctx.prices.text(now) : now.price].filter(Boolean).join(", ");
+    said.textContent = [now.name, now.availability === "out_of_stock" ? w.stockOut : "", ctx.prices ? ctx.prices.text(now) : now.price].filter(Boolean).join(", ");
     view();
   }
   box.append(bar, ...parts, said);
