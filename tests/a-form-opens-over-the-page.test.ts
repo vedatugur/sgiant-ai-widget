@@ -216,3 +216,31 @@ test("in a browser: the phone's keyboard shows the field typed in, and the page 
     assert.deepEqual(r, { up: { seen: true, go: true, still: true }, after: true });
   }, BROWSER);
 });
+
+test("in a browser: on a phone, a form closed after its button went leaves the skip link out of sight; a keyboard still finds it", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([390, 844], { mobile: true });
+    await mount(page);
+    await press(page);
+    assert.ok(await until(page, `document.querySelector("${FORM}")`));
+    await wait(400);
+    const seen = `document.querySelector(".${P}-page-skip").getBoundingClientRect().bottom > 0`;
+    // A field had the focus last, as after typing: what a browser takes for
+    // someone at a keyboard.
+    await page.evaluate(`document.querySelector(".${P}-form-window [id$='-ad']").focus()`);
+    await page.evaluate(`document.querySelector(".${P}-page-chip-main").remove()`);
+    await page.evaluate(`document.querySelector(".${P}-form-window-x").click()`);
+    await wait(200);
+    assert.equal(await shown(page), false);
+    assert.equal(await page.evaluate(`document.activeElement === document.querySelector(".${P}-log")`), true, "the conversation has the focus");
+    assert.equal(await page.evaluate(seen), false, "the skip link is not over the page");
+    // At a keyboard it is drawn when the focus comes to it.
+    await page.open([1280, 800]);
+    await mount(page);
+    await page.press("Tab");
+    await page.evaluate(`document.querySelector(".${P}-page-skip").focus()`);
+    await wait(200);
+    assert.equal(await page.evaluate(`document.activeElement?.className`), `${P}-page-skip`);
+    assert.equal(await page.evaluate(seen), true);
+  }, BROWSER);
+});

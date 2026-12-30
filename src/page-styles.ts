@@ -65,7 +65,7 @@ ${pg} a{color:var(--pg-ink)}
 ${pg} .${P}-page-sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* The first stop of a keyboard: straight to the box. Seen only when focused. */
 ${pg} .${P}-page-skip{position:absolute;inset-inline-start:8px;top:8px;z-index:5;padding:10px 14px;border-radius:10px;background:var(--pg-text);color:var(--pg-bg);font-weight:600;text-decoration:none;transform:translateY(-200%)}
-${pg} .${P}-page-skip:focus{transform:none}
+${pg} .${P}-page-skip:focus-visible{transform:none}
 
 /* The bar at the top: the business on the start side, the page's controls on the end side.
    3.24.0: its inline padding is two custom properties a host may set on any

@@ -898,6 +898,10 @@ const page = createSitePage({
   and the form opens when it is pressed, never by itself. One button for a
   form, under the newest reply that offers it. The visit's `form_open` event
   follows the press. A window that is not a page opens it as before.
+- **The skip link is a keyboard's** (3.52.1, page mode): "Skip to the chat" is
+  drawn only for someone at a keyboard. On a touch screen a closed form and a
+  new conversation give the focus to the conversation, not to the link, which
+  stood over the page's mark.
 - **A room may have up to three named prices** (3.51.0, page mode): the
   standard one, a non-refundable one and one paid in cash, all under the room
   with their conditions open, as one group of radio buttons. The standard one

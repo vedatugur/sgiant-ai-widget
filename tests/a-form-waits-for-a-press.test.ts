@@ -71,3 +71,19 @@ test("in a browser: a form only the assistant offers waits behind a button too, 
     assert.deepEqual(await buttons(page), ["Ekibimize sorun"], "its way back");
   }, BROWSER);
 });
+
+test("in a browser, a phone: a new conversation begins with nothing over the page's mark", { skip: SKIP_WITHOUT_CHROME }, async () => {
+  await withBrowser(async (page) => {
+    await page.open([390, 844], { mobile: true });
+    await mountPage(page);
+    assert.ok(await until(page, `document.querySelector(".${P}-input")`));
+    await ask(page, "Merhaba");
+    assert.ok(await until(page, `document.querySelector("${BUTTON}")`));
+    await page.evaluate(`document.querySelector(".${P}-page-new").click()`);
+    await page.evaluate(`document.querySelector(".${P}-page-dialog .${P}-page-primary").click()`);
+    await wait(page, 300);
+    assert.equal(await page.evaluate(`document.querySelectorAll(".${P}-msg.${P}-user").length`), 0);
+    assert.equal(await page.evaluate(`document.activeElement === document.querySelector(".${P}-log")`), true);
+    assert.equal(await page.evaluate(`document.querySelector(".${P}-page-skip").getBoundingClientRect().bottom > 0`), false, "the skip link stays away");
+  }, BROWSER);
+});

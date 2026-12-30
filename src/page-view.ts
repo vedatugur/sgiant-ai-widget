@@ -1418,7 +1418,9 @@ function build(
         keep: (el) => {
           if (!keepForm(el)) c.log.append(el);
         },
-        focusElse: () => (fine() ? c.input : skip).focus({ preventScroll: true }),
+        // On a touch screen the conversation itself, never the skip link: a
+        // link that has the focus is drawn, over the page (3.52.1).
+        focusElse: () => (fine() ? c.input : c.log).focus({ preventScroll: true }),
       }));
     cleanups.push(() => formWindow?.clear());
     const openFormFrom = (f: { id: string; name: string }, chipIndex: number, b: HTMLButtonElement | null): void => {
@@ -2598,7 +2600,7 @@ function build(
         if (cleared) {
           controls?.newChat();
           if (fine()) controls?.input.focus();
-          else skip.focus();
+          else controls?.log.focus({ preventScroll: true });
         } else from.focus();
       };
       no.addEventListener("click", () => close(false));

@@ -201,9 +201,10 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // A total keeps its own place (`rate-total`'s least width), so a wide typeface moves nothing.
   // Moved for 3.52.0 (from 52218989…, 2026-12-29): the button a reply's form waits behind is
   // filled, as the page's first request is.
+  // Moved for 3.52.1 (from 22c91e70…, 2026-12-30): the skip link is drawn on `:focus-visible`.
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "22c91e70862b4443547e026e529a1795b86199c0b85737b90bd1e045bc44628c"
+    "74ebdc6e55a30da5dfd5f0cb01822aeeab3b7b39b2245312feb248061ae9589e"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only
