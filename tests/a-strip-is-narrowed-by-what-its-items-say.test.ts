@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PAGE_BUNDLE, SKIP_WITHOUT_CHROME, withBrowser } from "./aiw-browser.ts";
 import {
+  offerAskHtml,
   offerAsks,
   offerFacets,
   offersKept,
@@ -83,6 +84,13 @@ test("a total is the price times the days, only for what is priced so and asked 
   assert.equal(offerTotal({ ...CARS[0], action: { kind: "availability" } }, 3, TR), null);
   assert.ok(offerAsks(CARS[0], null));
   assert.ok(!offerAsks(CARS[7], null), "a tile that opens its form itself has no second button");
+});
+
+test("a card's button says the name of the form it opens, in any trade", () => {
+  // The business's own word, already in the page's language (3.55.0).
+  assert.match(offerAskHtml(CARS[0], "tr", "Yer gösterme talebi"), /aria-label="Yer gösterme talebi: Car 1" disabled>Yer gösterme talebi</);
+  for (const none of [undefined, null, "", "  "]) assert.match(offerAskHtml(CARS[0], "tr", none), />Talep bırak</);
+  assert.doesNotMatch(offerAskHtml(CARS[0], "tr", '"><img src=x>'), /<img/);
 });
 
 test("a business's words cannot leave their attribute", () => {

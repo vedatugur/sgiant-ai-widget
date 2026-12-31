@@ -206,9 +206,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // product's variants (`offer-option*`) and what a tile says of it (`offer-choices`).
   // Moved for 3.54.0 (from 44885380…, 2026-12-31): rules were ADDED for a form's line on paying
   // by card later (`site-form-paid`).
+  // Moved for 3.55.0 (from 2cdab014…): a card's request button may be two
+  // lines, for it says its form's own name (line height, room, balance).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "2cdab014be7f362ea5aa940f706a72391185abc41d76c0358d52476a1d4ad471"
+    "6b845b78559ff47ea5d8b08b6d846e866f8b1a4210ddb7467a64252072b400ad"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

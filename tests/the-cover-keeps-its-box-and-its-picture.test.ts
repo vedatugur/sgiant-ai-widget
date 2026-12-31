@@ -222,6 +222,7 @@ const FONT = `system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica N
 const hostStrip = (page: Page, list: unknown[] = ITEMS) =>
   page.evaluate<{ strip: number[]; tiles: number[][]; photos: number[] }>(`(() => {
     const C = SgiantAiWidgetPage.PAGE_OFFERS_CLASS;
+    const FORM_NAMES = ${JSON.stringify(Object.fromEntries(JSON.parse(V1).forms.map((f) => [f.id, f.name])))};
     const items = ${JSON.stringify(list)}, W = SgiantAiWidgetPage, hints = { language: "tr" };
     const base = "https://api.example/public/ai/site-page/image?slug=ornek-koy-otel&kind=item";
     document.body.style.margin = "0";
@@ -235,7 +236,7 @@ const hostStrip = (page: Page, list: unknown[] = ITEMS) =>
       + '<span class="' + C.name + '">' + esc(i.name) + '</span>'
       + (i.summary ? '<span class="' + C.summary + '">' + esc(i.summary) + '</span>' : "")
       + (W.sitePriceLine(i, hints) ? '<span class="' + C.price + '">' + esc(W.sitePriceLine(i, hints)) + '</span>' : "")
-      + '</button>' + (W.offerAsks(i, base) ? W.offerAskHtml(i, "tr") : "") + '</li>';
+      + '</button>' + (W.offerAsks(i, base) ? W.offerAskHtml(i, "tr", FORM_NAMES[i.action.formId]) : "") + '</li>';
     const host = document.createElement("div");
     host.id = "host";
     host.className = "host-page";

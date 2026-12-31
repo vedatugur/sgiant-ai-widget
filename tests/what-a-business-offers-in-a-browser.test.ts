@@ -200,8 +200,9 @@ test(
       assert.equal(shape.count, "1 / 2");
       assert.equal(shape.countHidden, "true");
       assert.deepEqual(shape.tiles, ["Deniz Odası", "Havalimanı transferi"]);
-      // 3.41.0: an item with a form has its request on the tile too.
-      assert.deepEqual(shape.buttons, [["tile"], ["tile", "Talep bırak: Havalimanı transferi"]]);
+      // 3.41.0: an item with a form has its request on the tile too; 3.55.0:
+      // in the form's own name.
+      assert.deepEqual(shape.buttons, [["tile"], ["tile", "Transfer talebi: Havalimanı transferi"]]);
       assert.equal(shape.animated, false, "the server drew it: it does not enter");
       assert.deepEqual(shape.img, { loading: "lazy", decoding: "async", alt: "Koya bakan balkonlu bir oda", sizes: "(min-width: 366px) 260px, calc(78vw - 25px)", widths: ["320w", "640w", "1280w"], w: "1600", h: "1200" });
       // The transfer has no photo, the room has: a plain box of the same size.
@@ -546,7 +547,7 @@ test(
       });
       await ask(page, "Transfer?");
       assert.ok(await until(page, `document.querySelector(".${P}-offer-card")`));
-      assert.equal(await page.evaluate(`document.querySelector(".${P}-offer-card .${P}-avail-primary").textContent`), "Talep bırak");
+      assert.equal(await page.evaluate(`document.querySelector(".${P}-offer-card .${P}-avail-primary").textContent`), "Transfer talebi");
       await page.evaluate(`document.querySelector(".${P}-offer-card .${P}-avail-primary").click()`);
       assert.ok(await until(page, `document.querySelector(".${P}-site-form form")`));
       const form = await page.evaluate<Record<string, any>>(`(() => {

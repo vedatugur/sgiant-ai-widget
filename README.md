@@ -902,6 +902,11 @@ const page = createSitePage({
   drawn only for someone at a keyboard. On a touch screen a closed form and a
   new conversation give the focus to the conversation, not to the link, which
   stood over the page's mark.
+- **A card's button says its form's name** (3.55.0, page mode): "Viewing
+  request", "Trial lesson request", the business's own word in the page's
+  language, where every trade had "Leave a request". `offerAskHtml(item,
+  language, form?)` takes the name for the server's own markup; without it the
+  plain words stay.
 - **One more typeface** (3.54.0, page mode): `outfit`, one face for headings
   and body, Latin alone; its files are the page's own (`/fonts/outfit@1.100/`).
 - **"You can pay by card once it is accepted"** (3.54.0): a form the api

@@ -590,7 +590,7 @@ function live(html: string): HTMLElement {
 
 /** A tile's own request button (3.41.0): its form, one press away. */
 function addAsk(li: HTMLElement, item: Offering, ctx: OfferContext): void {
-  const b = live(offerAskHtml(item, ctx.language!)) as HTMLButtonElement;
+  const b = live(offerAskHtml(item, ctx.language!, ctx.actionLabel(item))) as HTMLButtonElement;
   const msg = n("p", "offer-msg");
   msg.setAttribute("role", "alert");
   msg.hidden = true;

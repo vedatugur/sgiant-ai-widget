@@ -423,10 +423,13 @@ export function offerAsks(item: FilterItem, offeringImage: string | null): boole
   );
 }
 
-/** That button, after the tile's own. Written disabled. */
-export function offerAskHtml(item: Pick<FilterItem, "name">, language: string): string {
-  const w = offerToolWords(language);
-  return `<button type="button" class="${PAGE_OFFER_TOOLS_CLASS.ask}" aria-label="${esc(`${w.ask}: ${item.name}`)}" disabled>${esc(w.ask)}</button>`;
+/** That button, after the tile's own. Written disabled. `form` (3.55.0): the
+ *  name of the form it opens, which is the business's own word in the page's
+ *  language ("Viewing request", "Trial lesson request"); without one, the
+ *  plain "Leave a request". */
+export function offerAskHtml(item: Pick<FilterItem, "name">, language: string, form?: string | null): string {
+  const says = form?.trim() || offerToolWords(language).ask;
+  return `<button type="button" class="${PAGE_OFFER_TOOLS_CLASS.ask}" aria-label="${esc(`${says}: ${item.name}`)}" disabled>${esc(says)}</button>`;
 }
 
 /** The tools' box, for the server's strip and the window's (./page-offers
@@ -460,7 +463,7 @@ export function offerToolsCss(
     // The tile and its request button are one card.
     `${s} .${c.item}.${T.asks}{flex-direction:column;box-sizing:border-box;border:1px solid ${t.border};border-radius:${c.radius}px;background:${t.bg};overflow:hidden}` +
     `${s} .${T.asks}>.${c.tile}{flex:1 1 auto;border:0;border-radius:0}` +
-    `${s} .${T.ask}{flex:0 0 auto;width:100%;min-height:44px;padding:0 12px;border:0;border-top:1px solid ${t.border};background:transparent;color:${ink};${button};font-size:15px;text-align:center}` +
+    `${s} .${T.ask}{flex:0 0 auto;width:100%;min-height:44px;padding:0 12px;border:0;border-top:1px solid ${t.border};background:transparent;color:${ink};${button};font-size:15px;line-height:1.3;padding-block:8px;text-align:center;white-space:normal;text-wrap:balance;overflow-wrap:break-word}` +
     `${s} .${T.ask}:disabled{cursor:default}` +
     `${s} .${T.asks}>:is(.${c.tile},.${T.ask}):focus-visible{outline-offset:-3px}` +
     `${s} .${T.total}{display:block;font-size:15px;font-weight:700;line-height:1.4;color:${t.text};font-variant-numeric:tabular-nums}`

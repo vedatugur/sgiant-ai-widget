@@ -1516,6 +1516,7 @@ function build(
     const ownTitle = hostTitle || page.offeringsTitle;
     const ow = ownTitle ? { ...pack.offers, title: ownTitle } : pack.offers;
     let actOn: OfferContext["act"] = () => {};
+    const formName = (id: string): string => page.forms.find((f) => f.id === id)?.name.trim() ?? "";
     // THE PAGE'S PRICES (3.27.0): one book, so the switch rewrites every
     // visible price, form note and the chat's currency at once.
     prices = createPriceBook({
@@ -1576,8 +1577,9 @@ function build(
             offerCtx.stay
             ? ow.leaveRequest
             : ow.checkAvailability
-          : item.action?.kind === "request"
-            ? ow.leaveRequest
+          : // The form's own name (3.55.0): the business's word for it.
+            item.action?.kind === "request"
+            ? formName(item.action.formId) || ow.leaveRequest
             : null,
     };
     applyStay = (s, change) => {
