@@ -258,7 +258,11 @@ test(
         return { from: f.querySelector(".${P}-dr-end .${P}-dr-v").textContent, nights: f.querySelector(".${P}-dr-nights").textContent,
           adults: f.querySelector("input[id$='-adults-n']").value, children: f.querySelector("input[id$='-children-n']").value,
           age: f.querySelector(".${P}-ages select").value, room: f.querySelector("select[id$='-room-type']").value }; })()`);
-      assert.deepEqual(f, { from: "12 Haz 2027, Cmt", nights: "4 gece", adults: "2", children: "1", age: "6", room: "Fark etmez" });
+      // The year only when it is not this year's, as the hotel's calendar has it.
+      const year = await page.evaluate<string>(
+        `new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date())`
+      );
+      assert.deepEqual(f, { from: year === "2027" ? "12 Haz, Cmt" : "12 Haz 2027, Cmt", nights: "4 gece", adults: "2", children: "1", age: "6", room: "Fark etmez" });
     }, BROWSER);
   }
 );
