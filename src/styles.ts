@@ -650,6 +650,8 @@ select.${PREFIX}-field{appearance:none;-webkit-appearance:none;cursor:pointer;pa
 .${PREFIX}-site-form-prefilled{font-size:var(--aiw-font-xs);color:var(--aiw-accent-ink)}
 .${PREFIX}-site-form-consent{align-items:flex-start;font-size:var(--aiw-font-xs)}
 .${PREFIX}-site-form-consent .${PREFIX}-check{margin-top:2px}
+.${PREFIX}-site-form-paid{margin:0;font-size:var(--aiw-font-xs);line-height:1.45;color:var(--aiw-muted)}
+.${PREFIX}-site-form-paid[hidden]{display:none}
 .${PREFIX}-site-form-privacy{color:var(--aiw-accent-ink);text-decoration:underline}
 .${PREFIX}-site-form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .${PREFIX}-site-form-later{border:none;background:none;color:var(--aiw-muted);font:inherit;font-size:var(--aiw-font-sm);padding:8px 6px;cursor:pointer}

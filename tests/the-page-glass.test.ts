@@ -204,9 +204,11 @@ test("the plain look is untouched: its sheet has no glass, and no glass rule rea
   // Moved for 3.52.1 (from 22c91e70…, 2026-12-30): the skip link is drawn on `:focus-visible`.
   // Moved for 3.53.0 (from 74ebdc6e…, 2026-12-30): rules were ADDED for the choice between a
   // product's variants (`offer-option*`) and what a tile says of it (`offer-choices`).
+  // Moved for 3.54.0 (from 44885380…, 2026-12-31): rules were ADDED for a form's line on paying
+  // by card later (`site-form-paid`).
   assert.equal(
     createHash("sha256").update(plain).digest("hex"),
-    "4488538096b6350496a143bde0d19ad71feef2193b3004ba36f812d62585026b"
+    "2cdab014be7f362ea5aa940f706a72391185abc41d76c0358d52476a1d4ad471"
   );
   assert.doesNotMatch(plain, /page-glass|page-enter|gl-rise|backdrop-filter/);
   // Every glass rule is scoped to the glass root (keyframes and token-only

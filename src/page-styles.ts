@@ -737,7 +737,7 @@ ${chat} .${P}-site-form .${P}-field-invalid{outline:0}
 ${chat} .${P}-site-form .${P}-field-invalid:not(:has(.${P}-br-more)) :is(.${P}-field,.${P}-dr-end):not(.${P}-age-s),${chat} .${P}-site-form .${P}-field-invalid .${P}-field[aria-invalid="true"]{border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
 /* The children's ages: only the pickers still empty, in the form and in the card's editor. */
 ${pg} .${P}-age-s[aria-invalid="true"]{border-color:var(--pg-err);box-shadow:0 0 0 1px var(--pg-err)}
-${chat} .${P}-site-form-consent{font-size:14px;line-height:1.45}
+${chat} .${P}-site-form-consent,${chat} .${P}-site-form-paid{font-size:14px;line-height:1.45}
 ${chat} .${P}-lead.${P}-site-form{padding:16px}
 /* 3.14.0, the form's feel on a page: at the page's size, in its colours.
    A checked box's tick is the page's background on the ink (on a dark page

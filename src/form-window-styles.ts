@@ -83,6 +83,7 @@ ${W} .${P}-br-add{min-height:44px;padding:0;border:0;background:transparent;font
 ${W} .${P}-sf-info{padding:16px 0 0;border-top:1px solid ${line};border-radius:0;background:transparent}
 ${W} .${P}-sf-info-t{font-size:16px;font-weight:500}
 ${W} .${P}-sf-info-b{font-size:16px;line-height:1.45}
+${W} .${P}-site-form-paid{font-size:15px}
 ${W} .${P}-site-form-consent:not([hidden]){margin:0;padding-block:4px;font-size:15px;line-height:1.45}
 
 ${W} .${P}-site-form-actions{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;gap:12px;margin:6px -32px 0;padding:16px 32px 20px;border-top:1px solid ${line};background:var(--pg-bg)}

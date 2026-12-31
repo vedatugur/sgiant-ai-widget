@@ -148,6 +148,9 @@ export interface SiteFormDef {
   /** 3.35.0: one request holds several of the page's items (./item-list);
    *  "count": each with a quantity. Absent: one item. */
   severalItems?: SeveralItems;
+  /** 3.54.0: "you can pay by card once it is accepted", one sentence per
+   *  language, sent only while the business takes cards. Absent: nothing. */
+  paidLater?: { tr: string; en: string } & Record<string, string>;
 }
 
 /** The roles a booking request's fields may carry (BOOKING_REQUEST_ROLES). */
@@ -341,6 +344,8 @@ export function readSiteForms(body: unknown): SiteForms | null {
     if (rule) def.contactRule = rule;
     if ((f.severalItems === "pick" || f.severalItems === "count") && f.kind !== "booking_request")
       def.severalItems = f.severalItems;
+    const paid = readConsent(f.paidLater);
+    if (paid) def.paidLater = paid;
     if (f.kind === "booking_request") {
       def.kind = "booking_request";
       const own = readConsent(f.consent);
@@ -931,6 +936,8 @@ export function buildSiteForm(input: {
   def: SiteFormDef;
   prefill: Record<string, unknown>;
   consentText: string;
+  /** 3.54.0: how the request is paid later, in one sentence. */
+  paidLater?: string | null;
   privacyUrl: string;
   words: SiteFormWords;
   send: (s: SiteFormSend) => Promise<SiteFormOutcome>;
@@ -1460,6 +1467,15 @@ export function buildSiteForm(input: {
     recount();
   });
 
+  // What comes after the business says yes (3.54.0): under the consent, by
+  // the send it is about, and on a stepped form with them, on the last step.
+  const paidLater = input.paidLater ? el("p", `${PREFIX}-site-form-paid ${PREFIX}-sf-in`) : null;
+  if (paidLater) {
+    paidLater.style.setProperty("--sf-i", String(Math.min(def.fields.length, ENTER_LAST)));
+    paidLater.textContent = input.paidLater!;
+    form.appendChild(paidLater);
+  }
+
   // The send failed for a reason no field holds (the network, the
   // server's sentence): said at once, the one alert of that moment.
   const failed = el("div", `${PREFIX}-form-err`);
@@ -1782,6 +1798,7 @@ export function buildSiteForm(input: {
     // The consent and the send are the last step's.
     const last = onLast();
     consentRow.hidden = !last;
+    if (paidLater) paidLater.hidden = !last;
     if (!last) {
       sayConsent(false);
       failed.hidden = true;

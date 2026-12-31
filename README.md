@@ -904,6 +904,10 @@ const page = createSitePage({
   stood over the page's mark.
 - **One more typeface** (3.54.0, page mode): `outfit`, one face for headings
   and body, Latin alone; its files are the page's own (`/fonts/outfit@1.100/`).
+- **"You can pay by card once it is accepted"** (3.54.0): a form the api
+  marks `paidLater` (one sentence per language) says so by its send button, in
+  the consent's language. The api marks one only while the business takes card
+  payments; without the mark a form is drawn as before.
 - **The lira sign in PT Serif and PT Sans** (3.53.1): their files draw the
   rouble in its place, so that one sign is left to the system face.
 - **One product, one card** (3.53.0, page mode): an item may carry `variant`,

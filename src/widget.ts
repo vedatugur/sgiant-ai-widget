@@ -5787,6 +5787,10 @@ export function createAiChatWidget(
       prices: page?.prices?.() ?? null,
       consentText: consent.text,
       privacyUrl: list.privacyUrl,
+      // 3.54.0: in the consent's own language, English where it has none.
+      paidLater: def.paidLater
+        ? (def.paidLater[consent.language ?? (own === WIDGET_LABELS_TR ? "tr" : "en")] ?? def.paidLater.en)
+        : null,
       // The dates its sent card repeats, in the visitor's language.
       lang: consent.language ?? (own === WIDGET_LABELS_TR ? "tr" : "en"),
       words: {
