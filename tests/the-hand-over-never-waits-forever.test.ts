@@ -80,3 +80,55 @@ test(
     }, BROWSER);
   }
 );
+
+/**
+ * 3.55.1: A PICTURE NOBODY SEES IS NOT WAITED FOR. Measured live on a page
+ * whose bar is in its opening: the opening's first <img> was the logo's twin
+ * for the other colours, `display:none` and lazy, so it never loaded, its
+ * decode() never settled, and every visit waited for the ceiling.
+ */
+test(
+  "in a browser: a hidden picture in the host's opening is not waited for, the drawn one is",
+  { skip: SKIP_WITHOUT_CHROME },
+  async () => {
+    await withBrowser(async (page) => {
+      for (const kind of ["twin and photo", "twin alone"] as const) {
+        await page.open([1280, 800]);
+        const r = await page.evaluate<{ ready: boolean; ms: number; inside: boolean; asked: string[] }>(`(${async (v1: any, kind: string, pic: string, P: string) => {
+          const w = window as any;
+          w.fetch = async () => new Response("{}", { status: 503 });
+          // Only a picture that is drawn ever decodes.
+          const asked: string[] = [];
+          HTMLImageElement.prototype.decode = function () {
+            asked.push(this.id);
+            return this.getClientRects().length ? Promise.resolve() : new Promise(() => {});
+          };
+          const server = document.createElement("div");
+          const moved = document.createElement("section");
+          moved.setAttribute("data-sgiant-aiw-slot", "opening");
+          moved.innerHTML =
+            '<img id="twin" style="display:none" loading="lazy" width="40" height="30" alt="" src="' + pic + '"><h1>Ev</h1>' +
+            (kind === "twin alone" ? "" : '<img id="photo" width="40" height="30" alt="" src="' + pic + '">');
+          server.append(moved);
+          document.body.append(server);
+          const box = document.createElement("div");
+          box.style.cssText = "height:100vh";
+          document.body.append(box);
+          const t0 = performance.now();
+          const h = w.SgiantAiWidgetPage.createSitePage({
+            container: box,
+            apiBase: "https://api.example",
+            page: { ...v1, visitorPass: { required: false } },
+            adopt: { slots: [moved] },
+          });
+          const ready = await Promise.race([h.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 2200))]);
+          return { ready, ms: Math.round(performance.now() - t0), inside: !!document.querySelector("." + P + "-page")?.contains(moved), asked };
+        }})(${JSON.stringify(V1)}, ${JSON.stringify(kind)}, ${JSON.stringify(PIC)}, ${JSON.stringify(P)})`);
+        assert.equal(r.ready, true, `${kind}: ready`);
+        assert.equal(r.inside, true, `${kind}: moved into the page`);
+        assert.deepEqual(r.asked, kind === "twin alone" ? [] : ["photo"], `${kind}: the picture waited for`);
+        assert.ok(r.ms < 1000, `${kind}: ${r.ms} ms`);
+      }
+    }, BROWSER);
+  }
+);

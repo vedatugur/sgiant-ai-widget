@@ -2823,8 +2823,13 @@ function build(
       ? coverImg.decode().catch(() => undefined)
       : Promise.resolve();
   // The host's opening (3.18.0): its first picture, painted where it is
-  // first, as a taken cover is.
-  const openingImg = openingSlot?.querySelector<HTMLImageElement>("img") ?? null;
+  // first, as a taken cover is. Its first picture THAT IS DRAWN (3.55.1): a
+  // logo has a twin for the other colours and a design may hide the photo. A
+  // hidden picture never decodes, so the hand-over waited for the ceiling at
+  // every visit, with the opening's buttons still inert.
+  const openingImg =
+    [...(openingSlot?.querySelectorAll<HTMLImageElement>("img") ?? [])].find((im) => im.getClientRects().length > 0) ??
+    null;
   const paintedWhereItIs = (im: HTMLImageElement, dec: Promise<unknown> = decoded): Promise<void> =>
     new Promise<void>((done) => {
       let seen: PerformanceObserver | null = null;
